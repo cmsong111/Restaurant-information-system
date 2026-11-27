@@ -2,15 +2,12 @@ package org.example.rsis.dev;
 
 import jakarta.persistence.EntityManagerFactory;
 import org.example.rsis.application.store.StoreSearchService;
-import org.example.rsis.application.sync.CatalogImportService;
 import org.example.rsis.bootstrap.AppPaths;
 import org.example.rsis.bootstrap.DatabaseBootstrap;
 import org.example.rsis.domain.settings.ResolvedTheme;
 import org.example.rsis.domain.store.BusanDistrict;
-import org.example.rsis.domain.sync.PublicDataSource;
 import org.example.rsis.infrastructure.persistence.JpaTransactionRunner;
 import org.example.rsis.infrastructure.persistence.PersistenceEntities;
-import org.example.rsis.infrastructure.persistence.repository.JpaStoreCatalogRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaStoreQueryRepository;
 import org.example.rsis.ui.components.widget.AppShellSidebar;
 import org.example.rsis.ui.navigation.CardLayoutRouter;
@@ -38,7 +35,6 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Clock;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.AbstractExecutorService;
@@ -46,7 +42,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Consumer;
 
 /**
- * 개발용: 실측 539건을 넣은 임시 H2로 탐색 화면을 창 없이 그려 PNG로 저장한다(헤드리스 가능).
+ * 개발용: V3 초기 데이터(실측 539건)가 든 임시 H2로 탐색 화면을 창 없이 그려 PNG로 저장한다(헤드리스 가능).
  *
  * <pre>.\gradlew.bat exploreGallery   # build/screen-gallery/explore-*.png</pre>
  */
@@ -72,13 +68,11 @@ public final class ExploreScreenGallery {
         AppIcons.load();
 
         Path tmp = Files.createTempDirectory("rsis-gallery");
-        EntityManagerFactory seeded = open(tmp.resolve("seeded"));
+        EntityManagerFactory seeded = open(tmp.resolve("seeded"), null); // V3 초기 데이터(실측 539건) 포함
         var tx = new JpaTransactionRunner(seeded);
-        new CatalogImportService(tx, new JpaStoreCatalogRepository(tx), Clock.systemUTC())
-                .apply(PublicDataSource.BUSAN_FOOD, DevSeedBusanFood.loadAll());
         var seededSearch = new StoreSearchService(tx, new JpaStoreQueryRepository(tx));
 
-        EntityManagerFactory empty = open(tmp.resolve("empty"));
+        EntityManagerFactory empty = open(tmp.resolve("empty"), "2");
         var emptyTx = new JpaTransactionRunner(empty);
         var emptySearch = new StoreSearchService(emptyTx, new JpaStoreQueryRepository(emptyTx));
 
@@ -98,8 +92,9 @@ public final class ExploreScreenGallery {
         System.exit(0);
     }
 
-    private static EntityManagerFactory open(Path dir) {
-        return new DatabaseBootstrap(new AppPaths(dir.resolve("db"), dir.resolve("home")), PersistenceEntities.ALL).open();
+    private static EntityManagerFactory open(Path dir, String upToVersion) {
+        var bootstrap = new DatabaseBootstrap(new AppPaths(dir.resolve("db"), dir.resolve("home")), PersistenceEntities.ALL);
+        return (upToVersion == null ? bootstrap : bootstrap.migrateOnlyUpTo(upToVersion)).open();
     }
 
     private static void render(File outDir, String name, AppTheme theme, int width, int height,

@@ -82,21 +82,6 @@ tasks.named('test', Test) {
     systemProperty 'rsis.home', layout.buildDirectory.dir('test-rsis-home').get().asFile.absolutePath
 }
 
-// 개발용: 테스트 리소스의 부산맛집 실측 응답을 로컬 H2에 적재한다(공공 API 호출 없음, 출시 JAR 미포함).
-// .\gradlew.bat devSeedBusanFood [-Drsis.db.path=...] [-Drsis.home=...]
-tasks.register('devSeedBusanFood', JavaExec) {
-    group = 'rsis dev'
-    description = '부산맛집 실측 응답 539건을 로컬 H2에 적재한다'
-    classpath = sourceSets.test.runtimeClasspath
-    mainClass = 'org.example.rsis.dev.DevSeedBusanFood'
-    ['rsis.db.path', 'rsis.home'].each { key ->
-        def value = System.getProperty(key)
-        if (value) {
-            systemProperty key, value
-        }
-    }
-}
-
 // 개발용: 공통 컴포넌트 상태를 Light/Dark PNG로 그린다(창을 띄우지 않음). build/component-gallery/
 tasks.register('componentGallery', JavaExec) {
     group = 'rsis dev'
@@ -115,6 +100,16 @@ tasks.register('exploreGallery', JavaExec) {
     mainClass = 'org.example.rsis.dev.ExploreScreenGallery'
     args layout.buildDirectory.dir('screen-gallery').get().asFile.absolutePath
     systemProperty 'java.awt.headless', 'true'
+}
+
+// 개발용: 초기 데이터 Flyway 마이그레이션(db/migration/V3__seed_initial_data.sql)을 실측 응답으로 다시 생성한다.
+// 커밋된 V3는 수정하지 않는 것이 원칙이므로, 1.0 이전 개발 DB를 다시 만들 때만 쓴다.
+tasks.register('generateInitialData', JavaExec) {
+    group = 'rsis dev'
+    description = '초기 데이터(실측 가게 539·메뉴·리뷰·admin/user1~50) V3 마이그레이션을 생성한다'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'org.example.rsis.dev.InitialDataGenerator'
+    args file('src/main/resources/db/migration/V3__seed_initial_data.sql').absolutePath
 }
 
 tasks.named('shadowJar') {

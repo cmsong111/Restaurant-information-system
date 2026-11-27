@@ -40,10 +40,20 @@ public final class DatabaseBootstrap {
 
     private final AppPaths paths;
     private final List<Class<?>> managedClasses;
+    private String targetVersion;
 
     public DatabaseBootstrap(AppPaths paths, List<Class<?>> managedClasses) {
         this.paths = paths;
         this.managedClasses = List.copyOf(managedClasses);
+    }
+
+    /**
+     * 지정한 버전까지만 마이그레이션한다(예: {@code "2"} = 스키마·기본 설정만, V3 초기 데이터 제외).
+     * 초기 데이터 생성기와 빈 카탈로그가 필요한 테스트에서만 쓴다. 앱은 항상 최신까지 적용한다.
+     */
+    public DatabaseBootstrap migrateOnlyUpTo(String version) {
+        this.targetVersion = version;
+        return this;
     }
 
     public EntityManagerFactory open() {
@@ -62,13 +72,16 @@ public final class DatabaseBootstrap {
 
     private void migrate() {
         try {
-            var result = Flyway.configure()
+            var configuration = Flyway.configure()
                     .dataSource(paths.jdbcUrl(), USER, PASSWORD)
                     .locations(MIGRATION_LOCATION)
                     // 기본값("*:future")은 DB에만 있는 미래 버전을 무시한다. 구버전 앱이 새 DB를 열지 못하게 검증 오류로 만든다.
-                    .ignoreMigrationPatterns(new String[0])
-                    .load()
-                    .migrate();
+                    .ignoreMigrationPatterns(new String[0]);
+            if (targetVersion != null) {
+                // 아직 적용하지 않은 이후 버전은 검증에서 "대기 중"으로만 본다.
+                configuration.target(targetVersion).ignoreMigrationPatterns("*:pending");
+            }
+            var result = configuration.load().migrate();
             log.info("Flyway migrate 완료: 적용 {}건, 현재 버전 {}", result.migrationsExecuted, result.targetSchemaVersion);
         } catch (FlywayValidateException e) {
             throw failure(DatabaseInitFailure.Kind.MIGRATION_MISMATCH, e);

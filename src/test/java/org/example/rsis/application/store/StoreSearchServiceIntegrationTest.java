@@ -52,7 +52,7 @@ class StoreSearchServiceIntegrationTest {
 
     @BeforeAll
     static void seed() throws IOException {
-        emf = new DatabaseBootstrap(new AppPaths(tempDir.resolve("db"), tempDir.resolve("home")), PersistenceEntities.ALL).open();
+        emf = new DatabaseBootstrap(new AppPaths(tempDir.resolve("db"), tempDir.resolve("home")), PersistenceEntities.ALL).migrateOnlyUpTo("2").open(); // V3 초기 데이터 없이 빈 카탈로그로 시작
         tx = new JpaTransactionRunner(emf);
         var parser = new BusanFoodResponseParser();
         List<ImportedStoreRecord> all = new ArrayList<>();

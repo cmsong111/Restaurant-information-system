@@ -43,7 +43,7 @@ class CatalogImportServiceIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        emf = new DatabaseBootstrap(new AppPaths(tempDir.resolve("db"), tempDir.resolve("home")), PersistenceEntities.ALL).open();
+        emf = new DatabaseBootstrap(new AppPaths(tempDir.resolve("db"), tempDir.resolve("home")), PersistenceEntities.ALL).migrateOnlyUpTo("2").open(); // V3 초기 데이터 없이 빈 카탈로그로 시작
         tx = new JpaTransactionRunner(emf);
         service = new CatalogImportService(tx, new JpaStoreCatalogRepository(tx),
                 Clock.fixed(Instant.parse("2026-11-27T12:00:00Z"), ZoneOffset.UTC));
