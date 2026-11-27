@@ -91,19 +91,23 @@ public final class JpaStoreQueryRepository implements StoreQueryRepository {
     }
 
     static StoreSummary toSummary(StoreEntity s) {
-        Set<Certification> certs = EnumSet.noneOf(Certification.class);
-        if (s.isExemplary()) certs.add(Certification.EXEMPLARY);
-        if (s.isGoodPrice()) certs.add(Certification.GOOD_PRICE);
-        if (s.isKidsCard()) certs.add(Certification.KIDS_CARD);
-        if (s.isBusanFood()) certs.add(Certification.BUSAN_FOOD);
         return new StoreSummary(
                 s.getId(),
                 s.getName(),
                 BusanDistrict.fromCode(s.getDistrictCode()),
                 FoodType.fromCode(s.getCategoryCode()),
                 s.getRoadAddress() != null ? s.getRoadAddress() : s.getJibunAddress(),
-                certs,
+                certificationsOf(s),
                 GeoPoint.ofNullable(s.getLatitude(), s.getLongitude()));
+    }
+
+    static Set<Certification> certificationsOf(StoreEntity s) {
+        Set<Certification> certs = EnumSet.noneOf(Certification.class);
+        if (s.isExemplary()) certs.add(Certification.EXEMPLARY);
+        if (s.isGoodPrice()) certs.add(Certification.GOOD_PRICE);
+        if (s.isKidsCard()) certs.add(Certification.KIDS_CARD);
+        if (s.isBusanFood()) certs.add(Certification.BUSAN_FOOD);
+        return certs;
     }
 
     /** LIKE 와일드카드를 이스케이프한 부분 일치 패턴. */

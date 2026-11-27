@@ -1,6 +1,9 @@
 package org.example.rsis.infrastructure.persistence;
 
 import org.example.rsis.infrastructure.persistence.entity.StoreEntity;
+import org.example.rsis.infrastructure.persistence.entity.AppUserEntity;
+import org.example.rsis.infrastructure.persistence.entity.ReviewEntity;
+import org.example.rsis.infrastructure.persistence.entity.MenuItemEntity;
 import org.example.rsis.infrastructure.persistence.entity.StoreOverrideEntity;
 import org.example.rsis.infrastructure.persistence.entity.StoreSourceRecordEntity;
 import org.example.rsis.infrastructure.persistence.entity.SysPropEntity;
@@ -17,7 +20,10 @@ public final class PersistenceEntities {
             StoreEntity.class,
             StoreSourceRecordEntity.class,
             StoreOverrideEntity.class,
-            SysPropEntity.class);
+            SysPropEntity.class,
+            MenuItemEntity.class,
+            ReviewEntity.class,
+            AppUserEntity.class);
 
     private PersistenceEntities() {
     }
