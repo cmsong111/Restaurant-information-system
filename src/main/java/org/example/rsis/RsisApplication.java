@@ -5,11 +5,15 @@ import org.example.rsis.bootstrap.AppExecutors;
 import org.example.rsis.bootstrap.AppPaths;
 import org.example.rsis.bootstrap.DatabaseBootstrap;
 import org.example.rsis.bootstrap.DatabaseInitFailure;
+import org.example.rsis.bootstrap.KakaoMapSettings;
+import org.example.rsis.bootstrap.PackagedNotices;
 import org.example.rsis.bootstrap.ShutdownCoordinator;
 import org.example.rsis.bootstrap.SingleInstanceLock;
 import org.example.rsis.domain.settings.ResolvedTheme;
 import org.example.rsis.domain.settings.ThemeMode;
 import org.example.rsis.infrastructure.persistence.PersistenceEntities;
+import org.example.rsis.infrastructure.persistence.entity.SysPropEntity;
+import org.example.rsis.infrastructure.map.LoopbackMapHttpServer;
 import org.example.rsis.infrastructure.system.WindowsMacOsThemeDetector;
 import org.example.rsis.application.store.StoreDetailService;
 import org.example.rsis.application.store.StoreSearchService;
@@ -21,12 +25,15 @@ import org.example.rsis.domain.store.KakaoMapLinks;
 import org.example.rsis.infrastructure.persistence.JpaTransactionRunner;
 import org.example.rsis.infrastructure.persistence.repository.JpaStoreQueryRepository;
 import org.example.rsis.infrastructure.system.DesktopBrowserOpener;
+import org.example.rsis.ui.components.widget.KakaoMapPanel;
 import org.example.rsis.ui.navigation.CardLayoutRouter;
 import org.example.rsis.ui.navigation.NavigationRouter;
 import org.example.rsis.ui.navigation.ScreenLifecycle;
+import org.example.rsis.ui.screens.about.LicensesScreen;
 import org.example.rsis.ui.screens.explore.ExploreController;
 import org.example.rsis.ui.screens.explore.ExploreScreen;
 import org.example.rsis.ui.screens.explore.ExploreState;
+import org.example.rsis.ui.screens.settings.SettingsScreen;
 import org.example.rsis.ui.state.EdtStateStore;
 import org.example.rsis.ui.navigation.MainFrame;
 import org.example.rsis.ui.navigation.NavSection;
@@ -101,6 +108,8 @@ public final class RsisApplication {
         // 리소스 읽기·프로세스 실행은 EDT 밖에서 한다.
         AppTypography typography = AppTypography.from(AppFonts.load());
         AppIcons.load();
+        var packagedNotices = PackagedNotices.load();
+        String appVersion = RsisApplication.class.getPackage().getImplementationVersion();
         ThemeMode mode = ThemeMode.parse(System.getProperty(THEME_PROPERTY));
         ResolvedTheme resolved = mode.resolve(mode == ThemeMode.SYSTEM
                 ? new WindowsMacOsThemeDetector().detect()
@@ -115,9 +124,16 @@ public final class RsisApplication {
         var searchService = new StoreSearchService(tx, new JpaStoreQueryRepository(tx));
         var detailService = new StoreDetailService(tx, new JpaStoreDetailRepository(tx));
         var browser = new DesktopBrowserOpener();
+        var mapSettings = KakaoMapSettings.load(System::getenv, key -> tx.readOnly(() -> {
+            var property = tx.currentEntityManager().find(SysPropEntity.class, key);
+            return property == null ? null : property.getPropValue();
+        }));
+        var mapServer = new LoopbackMapHttpServer(mapSettings.jsKey());
 
         SwingUtilities.invokeLater(() -> {
             AppThemeDefaults.install(theme);
+            var mapPanel = new KakaoMapPanel(theme, mapServer, mapSettings.port(), executors.http(),
+                    browser::open, RsisApplication::copyToClipboard);
             // 탐색 흐름 상태는 앱 실행 동안 유지한다(상세 → 뒤로 가기에서 재조회하지 않음).
             var exploreStore = new EdtStateStore<>(ExploreState.INITIAL);
             var exploreController = new ExploreController(exploreStore, searchService::search,
@@ -125,7 +141,8 @@ public final class RsisApplication {
             AtomicReference<NavigationRouter> routerRef = new AtomicReference<>();
             Supplier<ScreenLifecycle> explore = () -> new ExploreScreen(theme, exploreStore, exploreController,
                     route -> routerRef.get().navigate(route),
-                    store -> store.coordinates().ifPresent(p -> browser.open(KakaoMapLinks.place(store.name(), p))));
+                    store -> store.coordinates().ifPresent(p -> browser.open(KakaoMapLinks.place(store.name(), p))),
+                    mapPanel);
             var detailStore = new EdtStateStore<>(StoreDetailState.INITIAL);
             var detailController = new StoreDetailController(detailStore, detailService::load, detailService::reviews,
                     executors.dbRead(), SwingUtilities::invokeLater);
@@ -136,9 +153,15 @@ public final class RsisApplication {
                         }
                     },
                     () -> exploreStore.current().retainedSearchLabel(),
-                    browser::open,
-                    RsisApplication::copyToClipboard);
-            CardLayoutRouter router = buildRouter(theme, explore, detail);
+                    mapPanel);
+            Supplier<ScreenLifecycle> settings = () -> new SettingsScreen(theme,
+                    () -> routerRef.get().navigate(new ScreenRoute.Licenses()));
+            Supplier<ScreenLifecycle> licenses = () -> new LicensesScreen(theme, appVersion, packagedNotices, () -> {
+                if (!routerRef.get().back()) {
+                    routerRef.get().navigateRoot(new ScreenRoute.Settings());
+                }
+            });
+            CardLayoutRouter router = buildRouter(theme, explore, detail, settings, licenses);
             routerRef.set(router);
             MainFrame frame = new MainFrame(theme, router, () -> {
                 // 종료 단계는 rsis-shutdown 스레드에서 실행한다. EDT에서 대기하지 않는다.
@@ -154,6 +177,9 @@ public final class RsisApplication {
                         frame.disposeScreens();
                         frame.dispose();
                     }))
+                    .register("지도 WebView 정리", mapPanel::awaitWebViewCleanup)
+                    .register("지도 루프백 서버 종료", mapServer::close)
+                    .register("JavaFX 종료", mapPanel::exitJavaFx)
                     .register("실행기 종료", () -> executors.awaitShutdown(5, TimeUnit.SECONDS))
                     .register("DB 종료", emf::close)
                     .register("실행 잠금 해제", instanceLock::close);
@@ -175,7 +201,8 @@ public final class RsisApplication {
     }
 
     private static CardLayoutRouter buildRouter(AppTheme theme, Supplier<ScreenLifecycle> explore,
-                                                Supplier<ScreenLifecycle> detail) {
+                                                Supplier<ScreenLifecycle> detail, Supplier<ScreenLifecycle> settings,
+                                                Supplier<ScreenLifecycle> licenses) {
         CardLayoutRouter.Builder builder = CardLayoutRouter.builder();
         for (NavSection section : NavSection.values()) {
             builder.screen(section.root().getClass(), () -> new PlaceholderScreen(section.label(), theme));
@@ -183,10 +210,11 @@ public final class RsisApplication {
         builder.screen(ScreenRoute.Explore.class, explore);
         return builder
                 .screen(ScreenRoute.StoreDetail.class, detail)
+                .screen(ScreenRoute.Settings.class, settings)
                 .screen(ScreenRoute.Login.class, () -> new PlaceholderScreen("로그인", theme))
                 .screen(ScreenRoute.SignUp.class, () -> new PlaceholderScreen("회원가입", theme))
                 .screen(ScreenRoute.AdminStoreDetail.class, () -> new PlaceholderScreen("관리자 매장 상세", theme))
-                .screen(ScreenRoute.Licenses.class, () -> new PlaceholderScreen("앱 정보 · 오픈소스 라이선스", theme))
+                .screen(ScreenRoute.Licenses.class, licenses)
                 .build();
     }
 

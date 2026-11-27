@@ -2,12 +2,11 @@ package org.example.rsis.ui.screens.explore;
 
 import org.example.rsis.domain.store.Certification;
 import org.example.rsis.domain.store.StoreSummary;
-import org.example.rsis.ui.components.Painting;
 import org.example.rsis.ui.components.base.Badge;
 import org.example.rsis.ui.components.base.CardPanel;
 import org.example.rsis.ui.components.base.RsisButton;
+import org.example.rsis.ui.components.widget.KakaoMapPanel;
 import org.example.rsis.ui.components.widget.StatePanel;
-import org.example.rsis.ui.theme.AppIcons;
 import org.example.rsis.ui.theme.AppMetrics;
 import org.example.rsis.ui.theme.AppTheme;
 
@@ -23,7 +22,6 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Graphics;
-import java.awt.Graphics2D;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
@@ -33,8 +31,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 /**
- * Figma 01 오른쪽 "선택한 음식점" 카드: 인증 배지, 이름(Title), 업종·구, 주소·데이터 출처, 위치(지도 자리), 상세·카카오맵 버튼.
- * 카카오 지도는 2-F에서 이 자리에 넣는다.
+ * Figma 01 오른쪽 "선택한 음식점" 카드: 인증, 매장 정보, 지도, 상세·카카오맵 버튼.
  */
 final class SelectedStorePanel extends CardPanel {
 
@@ -52,17 +49,21 @@ final class SelectedStorePanel extends CardPanel {
     private final JLabel sourceLabel = new JLabel("데이터 출처");
     private final JLabel source = new JLabel();
     private final JLabel locationTitle = new JLabel("위치");
-    private final MapPlaceholder map = new MapPlaceholder();
+    private final JPanel mapSlot = new JPanel(new BorderLayout());
+    private final KakaoMapPanel map;
     private final RsisButton openDetail;
     private final RsisButton openKakao;
     private AppTheme theme;
     private Optional<StoreSummary> shown = Optional.empty();
 
-    SelectedStorePanel(AppTheme theme, Consumer<StoreSummary> onOpenDetail, Consumer<StoreSummary> onOpenKakao) {
+    SelectedStorePanel(AppTheme theme, Consumer<StoreSummary> onOpenDetail, Consumer<StoreSummary> onOpenKakao,
+                       KakaoMapPanel map) {
         super(new BorderLayout(), theme);
         this.theme = theme;
+        this.map = map;
         setMinimumSize(new Dimension(MIN_WIDTH, 0));
         content.setOpaque(false);
+        mapSlot.setOpaque(false);
 
         empty = new StatePanel(theme);
         empty.show(StatePanel.Kind.EMPTY, "음식점을 선택하세요", "왼쪽 목록에서 음식점을 고르면 주소와 데이터 출처가 여기에 표시됩니다.", null, null);
@@ -86,13 +87,21 @@ final class SelectedStorePanel extends CardPanel {
         boolean same = store.equals(shown);
         shown = store;
         if (store.isEmpty()) {
+            clearMap();
             cards.show(content, "empty");
             return;
         }
+        StoreSummary s = store.orElseThrow();
+        String roadAddress = s.roadAddress();
+        String locationAddress = roadAddress == null || roadAddress.isBlank() ? ""
+                : roadAddress.startsWith("부산") ? roadAddress : "부산광역시 " + roadAddress;
+        if (map.getParent() != mapSlot) {
+            mapSlot.add(map, BorderLayout.CENTER);
+        }
+        map.showPreview(new KakaoMapPanel.Location(s.name(), locationAddress, s.coordinates()));
         if (same && isShowing()) {
             return;
         }
-        StoreSummary s = store.get();
         badges.removeAll();
         List<Certification> certs = new ArrayList<>(s.certifications());
         certs.sort(null);
@@ -102,16 +111,21 @@ final class SelectedStorePanel extends CardPanel {
         name.setText(s.name());
         name.setToolTipText(s.name());
         meta.setText(s.category().label() + "  ·  " + s.district().map(d -> d.label()).orElse("구·군 미상"));
-        address.setText(s.roadAddress() == null ? "주소 정보 없음" : "부산광역시 " + s.roadAddress());
+        address.setText(locationAddress.isEmpty() ? "주소 정보 없음" : locationAddress);
         address.setToolTipText(address.getText());
         source.setText(sourceText(s));
-        map.coordinates = s.coordinates().map(p -> "위도 " + p.latitude().toPlainString() + " · 경도 " + p.longitude().toPlainString())
-                .orElse("좌표 정보가 없어 지도를 표시할 수 없습니다");
         openKakao.setEnabled(s.coordinates().isPresent());
         getAccessibleContext().setAccessibleName("선택한 음식점: " + s.name());
         cards.show(content, "details");
         revalidate();
         repaint();
+    }
+
+    void clearMap() {
+        if (map.getParent() == mapSlot) {
+            map.clear();
+            mapSlot.remove(map);
+        }
     }
 
     static String sourceText(StoreSummary s) {
@@ -163,7 +177,7 @@ final class SelectedStorePanel extends CardPanel {
         buttons.add(openKakao);
 
         panel.add(top, BorderLayout.NORTH);
-        panel.add(map, BorderLayout.CENTER);
+        panel.add(mapSlot, BorderLayout.CENTER);
         panel.add(buttons, BorderLayout.SOUTH);
         return panel;
     }
@@ -204,6 +218,7 @@ final class SelectedStorePanel extends CardPanel {
         empty.applyTheme(theme);
         openDetail.applyTheme(theme);
         openKakao.applyTheme(theme);
+        map.applyTheme(theme);
         repaint();
     }
 
@@ -220,38 +235,4 @@ final class SelectedStorePanel extends CardPanel {
         }
     }
 
-    /** Figma "Kakao map preview" 자리: {@code map/land} 바탕, 핀 아이콘과 안내. 2-F에서 실제 지도로 바꾼다. */
-    private final class MapPlaceholder extends JComponent {
-        private String coordinates = "";
-
-        MapPlaceholder() {
-            setPreferredSize(new Dimension(400, 180));
-            setMinimumSize(new Dimension(200, 180));
-        }
-
-        @Override
-        protected void paintComponent(Graphics g) {
-            Graphics2D g2 = Painting.smooth(g);
-            try {
-                var p = theme.palette();
-                Painting.control(g2, 0, 0, getWidth(), getHeight(), AppMetrics.RADIUS_MD, p.map().land(), p.border().subtle(), 1f, null);
-                int cx = getWidth() / 2;
-                int cy = getHeight() / 2;
-                AppIcons.icon(AppIcons.Glyph.MAP_PIN, 24, p.text().accent()).paintIcon(this, g2, cx - 12, cy - 30);
-                g2.setFont(theme.type().label().font());
-                g2.setColor(p.text().secondary());
-                drawCentered(g2, "카카오 지도는 다음 단계에서 연결됩니다", cy + 12);
-                g2.setFont(theme.type().caption().font());
-                g2.setColor(p.text().muted());
-                drawCentered(g2, coordinates, cy + 32);
-            } finally {
-                g2.dispose();
-            }
-        }
-
-        private void drawCentered(Graphics2D g2, String text, int baseline) {
-            int w = g2.getFontMetrics().stringWidth(text);
-            g2.drawString(text, (getWidth() - w) / 2, baseline);
-        }
-    }
 }

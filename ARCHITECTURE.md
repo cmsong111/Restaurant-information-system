@@ -423,10 +423,11 @@ public interface ImageService {
     void clearDiskCache();
 }
 
-public interface MapContentServer {          // application.port.map — 루프백 HTML 제공만 추상화
-    MapServerStatus start(int port);          // RUNNING | PORT_IN_USE | FAILED
-    URI pageUri();                            // 카카오 콘솔에 등록한 호스트 문자열과 동일해야 함
-    void stop();
+public interface MapContentServer extends AutoCloseable { // application.port.map
+    Startup start(int port);                 // RUNNING | NO_KEY | PORT_IN_USE | FAILED
+    URI pageUri(GeoPoint point);              // 카카오 콘솔에 등록한 루프백 주소 + 좌표 프래그먼트
+    SdkFailure checkSdkFailure();            // QUOTA_EXCEEDED | KEY_REJECTED | UNAVAILABLE
+    @Override void close();
 }
 ```
 
@@ -591,8 +592,8 @@ sequenceDiagram
 ### 10.2 카카오 지도 (`ui` `KakaoMapPanel` + `infrastructure` `LoopbackMapHttpServer`)
 - **지연 초기화**: 앱 부팅 시 바로 JavaFX WebView를 띄우지 않고, 사용자가 상세 패널/지도 탭을 처음 열 때 초기화한다.
 - **지연 초기화 시 JavaFX 런타임 유지**: 첫 `JFXPanel` 생성 전에 `Platform.setImplicitExit(false)`를 호출한다. 그렇지 않으면 지도 탭을 닫아 마지막 JavaFX 장면이 사라질 때 런타임이 종료되고, 같은 프로세스에서 재시작할 수 없어 재열기가 실패한다.
-- **루프백 서버**: `com.sun.net.httpserver.HttpServer.create(new InetSocketAddress("127.0.0.1", port), 0)`으로 루프백에만 바인딩해 JAR 리소스 `map/kakao-map.html`을 서빙한다. 포트는 `system.kakao.loopback_port`(기본 `18765`)를 사용한다.
-  - 카카오 JavaScript 키는 **등록한 도메인(호스트+포트)**에서만 동작한다. 웹뷰가 여는 주소(`MapContentServer.pageUri()`)의 호스트 문자열을 카카오 콘솔 등록값과 일치시키고, `localhost`→`::1` 해석 문제에 대비해 `http://localhost:18765`와 `http://127.0.0.1:18765`를 모두 등록한다.
+- **루프백 서버**: JDK `HttpServer`를 `127.0.0.1`에 바인딩해 JAR 리소스 `map/kakao-map.html`을 제공한다. 포트는 `KAKAO_LOOPBACK_PORT`, `system.kakao.loopback_port`, 기본값 `18765` 순으로 정한다.
+  - 카카오 JavaScript 키는 **등록한 도메인(호스트+포트)**에서만 동작한다. 웹뷰가 여는 `http://127.0.0.1:18765`를 카카오 콘솔에 등록한다. 포트 설정을 바꾸면 등록 주소에도 해당 포트를 사용한다.
   - 포트를 바꾸면 카카오 콘솔 등록도 바꿔야 하므로, 포트 충돌 시 임의 포트로 자동 전환하지 않고 ④ 폴백 상태로 안내한다.
 - **5종 폴백 상태**: ① 카카오 JS 키 미설정(`NoKey`), ② 네트워크 오프라인/타일 로드 실패(`OfflineFallback`), ③ 일일 쿼터 소진, ④ 루프백 포트 충돌, ⑤ 좌표(`lat/lng`) 누락 시 각각 명확한 안내 문구 + 주소 복사 + (좌표가 있으면) 기본 브라우저 `https://map.kakao.com/link/map/...` 열기 버튼을 제공한다.
 

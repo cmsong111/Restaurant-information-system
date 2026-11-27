@@ -9,7 +9,9 @@ import org.example.rsis.domain.settings.ResolvedTheme;
 import org.example.rsis.infrastructure.persistence.JpaTransactionRunner;
 import org.example.rsis.infrastructure.persistence.PersistenceEntities;
 import org.example.rsis.infrastructure.persistence.repository.JpaStoreDetailRepository;
+import org.example.rsis.infrastructure.map.LoopbackMapHttpServer;
 import org.example.rsis.ui.components.widget.AppShellSidebar;
+import org.example.rsis.ui.components.widget.KakaoMapPanel;
 import org.example.rsis.ui.navigation.CardLayoutRouter;
 import org.example.rsis.ui.navigation.NavSection;
 import org.example.rsis.ui.navigation.ScreenRoute;
@@ -101,6 +103,8 @@ public final class StoreDetailScreenGallery {
         });
         render(outDir, "detail-info-nocoords", light, 1440, 920, loader, service, dbRead, noCoords, c -> c.selectTab(StoreDetailState.Tab.INFO));
         render(outDir, "detail-compact-1024", light, 1024, 700, loader, service, dbRead, rich, c -> { });
+        render(outDir, "detail-info-compact-1024", light, 1024, 700, loader, service, dbRead, rich,
+                c -> c.selectTab(StoreDetailState.Tab.INFO));
         render(outDir, "detail-not-found", light, 1440, 920, loader, service, dbRead, 999_999, c -> { });
         render(outDir, "detail-error", dark, 1440, 920, id -> {
             throw new IllegalStateException("미리보기용 오류");
@@ -136,8 +140,9 @@ public final class StoreDetailScreenGallery {
             for (NavSection s : NavSection.values()) {
                 builder.screen(s.root().getClass(), () -> new PlaceholderScreen(s.label(), theme));
             }
+            var mapPanel = new KakaoMapPanel(theme, new LoopbackMapHttpServer(""), 18765, dbRead, uri -> { }, text -> { });
             builder.screen(ScreenRoute.StoreDetail.class, () -> new StoreDetailScreen(theme, store, controller, () -> { },
-                    () -> "검색 상태 유지됨 · 해운대구 · 한식", uri -> { }, text -> { }));
+                    () -> "검색 상태 유지됨 · 해운대구 · 한식", mapPanel));
             CardLayoutRouter router = builder.build();
             AppShellSidebar sidebar = new AppShellSidebar(theme, router);
             JPanel root = new JPanel(new BorderLayout());

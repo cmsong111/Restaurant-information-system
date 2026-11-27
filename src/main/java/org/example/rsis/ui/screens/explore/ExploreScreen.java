@@ -15,6 +15,7 @@ import org.example.rsis.ui.components.base.SearchField;
 import org.example.rsis.ui.components.base.ToggleChip;
 import org.example.rsis.ui.components.widget.RefreshBanner;
 import org.example.rsis.ui.components.widget.RestaurantList;
+import org.example.rsis.ui.components.widget.KakaoMapPanel;
 import org.example.rsis.ui.components.widget.SkeletonList;
 import org.example.rsis.ui.components.widget.StatePanel;
 import org.example.rsis.ui.navigation.ScreenLifecycle;
@@ -111,7 +112,7 @@ public final class ExploreScreen implements ScreenLifecycle, ThemeAware {
     private final JSplitPane split;
 
     public ExploreScreen(AppTheme theme, StateStore<ExploreState> store, ExploreController controller,
-                         Consumer<ScreenRoute> navigate, Consumer<StoreSummary> openKakao) {
+                         Consumer<ScreenRoute> navigate, Consumer<StoreSummary> openKakao, KakaoMapPanel mapPanel) {
         this.theme = theme;
         this.store = store;
         this.controller = controller;
@@ -139,7 +140,7 @@ public final class ExploreScreen implements ScreenLifecycle, ThemeAware {
         pagination = new Pagination(theme);
         listCard = new CardPanel(new BorderLayout(0, AppMetrics.SPACE_MD), theme);
         selectedPanel = new SelectedStorePanel(theme,
-                s -> navigate.accept(new ScreenRoute.StoreDetail(s.id(), false)), openKakao);
+                s -> navigate.accept(new ScreenRoute.StoreDetail(s.id(), false)), openKakao, mapPanel);
 
         listScroll = new JScrollPane(list, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED, ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
         listScroll.setBorder(BorderFactory.createEmptyBorder());
@@ -247,6 +248,7 @@ public final class ExploreScreen implements ScreenLifecycle, ThemeAware {
         debounce.stop();
         refreshBanner.stop();
         subscriptions.close();
+        selectedPanel.clearMap();
         controller.leave();
     }
 

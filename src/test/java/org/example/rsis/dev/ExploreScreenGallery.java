@@ -6,10 +6,12 @@ import org.example.rsis.bootstrap.AppPaths;
 import org.example.rsis.bootstrap.DatabaseBootstrap;
 import org.example.rsis.domain.settings.ResolvedTheme;
 import org.example.rsis.domain.store.BusanDistrict;
+import org.example.rsis.infrastructure.map.LoopbackMapHttpServer;
 import org.example.rsis.infrastructure.persistence.JpaTransactionRunner;
 import org.example.rsis.infrastructure.persistence.PersistenceEntities;
 import org.example.rsis.infrastructure.persistence.repository.JpaStoreQueryRepository;
 import org.example.rsis.ui.components.widget.AppShellSidebar;
+import org.example.rsis.ui.components.widget.KakaoMapPanel;
 import org.example.rsis.ui.navigation.CardLayoutRouter;
 import org.example.rsis.ui.navigation.NavSection;
 import org.example.rsis.ui.navigation.ScreenRoute;
@@ -99,23 +101,28 @@ public final class ExploreScreenGallery {
 
     private static void render(File outDir, String name, AppTheme theme, int width, int height,
                                ExploreController.Searcher searcher, Consumer<ExploreController> scenario) throws Exception {
+        JPanel root = new JPanel(new BorderLayout());
         SwingUtilities.invokeAndWait(() -> {
             AppThemeDefaults.install(theme);
             var store = new EdtStateStore<>(ExploreState.INITIAL);
-            var controller = new ExploreController(store, searcher, new InlineExecutor(), Runnable::run, StoreSearchService.DEFAULT_PAGE_SIZE);
+            var executor = new InlineExecutor();
+            var controller = new ExploreController(store, searcher, executor, Runnable::run, StoreSearchService.DEFAULT_PAGE_SIZE);
+            var mapPanel = new KakaoMapPanel(theme, new LoopbackMapHttpServer(""), 18765, executor, uri -> { }, text -> { });
             CardLayoutRouter.Builder builder = CardLayoutRouter.builder();
             for (NavSection s : NavSection.values()) {
                 builder.screen(s.root().getClass(), () -> new PlaceholderScreen(s.label(), theme));
             }
-            builder.screen(ScreenRoute.Explore.class, () -> new ExploreScreen(theme, store, controller, r -> { }, s -> { }));
+            builder.screen(ScreenRoute.Explore.class, () -> new ExploreScreen(theme, store, controller, r -> { }, s -> { }, mapPanel));
             CardLayoutRouter router = builder.build();
-            JPanel root = new JPanel(new BorderLayout());
             root.add(new AppShellSidebar(theme, router), BorderLayout.WEST);
             root.add(router.container(), BorderLayout.CENTER);
             router.navigateRoot(new ScreenRoute.Explore());
             scenario.accept(controller);
 
             root.setSize(width, height);
+        });
+        // 키가 없는 지도 상태가 EDT에 반영된 뒤 그린다.
+        SwingUtilities.invokeAndWait(() -> {
             layoutTree(root);
             layoutTree(root); // 줄바꿈·분할 창 폭이 정해진 뒤 한 번 더 배치
             BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);

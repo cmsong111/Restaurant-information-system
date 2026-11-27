@@ -22,18 +22,17 @@ import java.awt.Graphics2D;
 import java.util.List;
 
 /**
- * Figma 21 "카카오 지도 패널 — 폴백 상태": 지도를 그릴 수 없을 때 원인 태그·위치 정보·안내·대체 동작(주소 복사, 브라우저 열기)을
- * 지도 자리 안에 인라인으로 보여 준다. 바탕 {@code surface/subtle}, 테두리 {@code border/subtle}, 반경 10, 여백 14·16.
+ * Figma 21 지도 상태: 원인이나 위치를 표시하고 주소 복사·브라우저 열기 동작을 제공한다.
  */
 public final class MapFallbackPanel extends JPanel {
 
-    /** 대체 동작 버튼 하나. {@code enabled}가 false면 흐리게 표시한다(예: 좌표 없음의 "브라우저 지도 열기"). */
+    /** 주소가 없는 경우처럼 동작에 필요한 데이터가 없으면 버튼을 비활성화한다. */
     public record Action(String label, RsisButton.Tone tone, boolean enabled, Runnable run) { }
 
     private final AppTheme theme;
 
     /**
-     * @param code    원인 태그 글자("NoCoordinates · 좌표 누락")
+     * @param code    지도 상태 태그
      * @param context 오른쪽 위 보조 정보(주소, 좌표)
      */
     public MapFallbackPanel(Tag.Tone tone, String code, String context, String message, List<Action> actions, AppTheme theme) {
@@ -57,13 +56,15 @@ public final class MapFallbackPanel extends JPanel {
         top.add(ctx, BorderLayout.CENTER);
         add(aligned(top));
 
-        add(Box.createVerticalStrut(AppMetrics.SPACE_SM));
-        WrappedLabel body = new WrappedLabel().followWidth();
-        body.setText(message);
-        body.setFont(t.caption().font());
-        body.setLineHeight(t.caption().lineHeight() + AppMetrics.SPACE_XS);
-        body.setForeground(p.text().secondary());
-        add(aligned(body));
+        if (!message.isBlank()) {
+            add(Box.createVerticalStrut(AppMetrics.SPACE_SM));
+            WrappedLabel body = new WrappedLabel().followWidth();
+            body.setText(message);
+            body.setFont(t.caption().font());
+            body.setLineHeight(t.caption().lineHeight() + AppMetrics.SPACE_XS);
+            body.setForeground(p.text().secondary());
+            add(aligned(body));
+        }
 
         if (!actions.isEmpty()) {
             add(Box.createVerticalStrut(AppMetrics.SPACE_MD));
@@ -78,7 +79,7 @@ public final class MapFallbackPanel extends JPanel {
             }
             add(aligned(buttons));
         }
-        getAccessibleContext().setAccessibleName("지도 표시 불가: " + code);
+        getAccessibleContext().setAccessibleName("카카오 지도: " + code);
     }
 
     private static JComponent aligned(JComponent c) {

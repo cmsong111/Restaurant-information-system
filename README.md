@@ -10,6 +10,16 @@
 
 ![메인화면](./img/capture1.png)
 
+## 앱 내 카카오 지도 (refactor-v2)
+
+1. 카카오 개발자 콘솔에서 카카오맵을 활성화하고 JavaScript 키의 SDK 도메인에 `http://127.0.0.1:18765`를 등록합니다.
+2. 앱 실행 환경에 `KAKAO_JS_KEY`를 설정합니다. 환경변수가 비어 있으면 로컬 H2의 `admin.data.api.kakao-map.js_key`를 읽습니다.
+3. Windows에서 Java 17로 `java -jar build/libs/restaurant-information-system-2.0.0-SNAPSHOT-all.jar`를 실행합니다. 탐색에서 음식점을 선택하거나 상세 화면의 **메뉴**, **정보 · 카카오 지도** 탭을 열면 매장 위치가 표시됩니다.
+
+지도 포트를 바꾸려면 `KAKAO_LOOPBACK_PORT` 또는 로컬 설정 `system.kakao.loopback_port`를 변경하고, 카카오에 같은 포트로 SDK 도메인을 등록합니다. 지도 연결에 실패해도 화면에서 주소를 복사할 수 있으며, 좌표가 있으면 브라우저에서 카카오맵을 열 수 있습니다. [카카오 지도 Web API 가이드](https://apis.map.kakao.com/web/guide/)
+
+단일 Fat JAR에서는 지도를 처음 열 때 JavaFX가 `Unsupported JavaFX configuration: classes were loaded from 'unnamed module'` 경고를 출력할 수 있습니다. 지도 연결 결과는 지도 영역에서 확인합니다. OpenJFX와 WebKit 고지는 **시스템 설정 → 오픈소스 라이선스 보기**에서 읽을 수 있습니다. [OpenJFX Fat JAR 안내](https://openjfx.io/openjfx-docs/modular.html) · [OpenJFX 배포본](https://gluonhq.com/products/javafx/)
+
 # 📌 프로젝트 소개
 
 **음식점 정보 시스템은 음식점의 정보를 관리하는 시스템입니다.**

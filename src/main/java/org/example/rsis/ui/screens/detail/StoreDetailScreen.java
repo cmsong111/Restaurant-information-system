@@ -1,5 +1,6 @@
 package org.example.rsis.ui.screens.detail;
 
+import java.net.URI;
 import org.example.rsis.application.store.StoreDetailService.StoreDetailView;
 import org.example.rsis.domain.common.GeoPoint;
 import org.example.rsis.domain.common.PageResult;
@@ -9,7 +10,6 @@ import org.example.rsis.domain.review.ReviewSort;
 import org.example.rsis.domain.review.ReviewStats;
 import org.example.rsis.domain.store.BusinessStatus;
 import org.example.rsis.domain.store.Certification;
-import org.example.rsis.domain.store.KakaoMapLinks;
 import org.example.rsis.domain.store.OverrideField;
 import org.example.rsis.domain.store.SourceLink;
 import org.example.rsis.domain.store.StoreDetail;
@@ -24,7 +24,7 @@ import org.example.rsis.ui.components.base.TabBar;
 import org.example.rsis.ui.components.base.Tag;
 import org.example.rsis.ui.components.base.ToggleChip;
 import org.example.rsis.ui.components.base.WrappedLabel;
-import org.example.rsis.ui.components.widget.MapFallbackPanel;
+import org.example.rsis.ui.components.widget.KakaoMapPanel;
 import org.example.rsis.ui.components.widget.MenuItemCard;
 import org.example.rsis.ui.components.widget.RatingStars;
 import org.example.rsis.ui.components.widget.ReviewCard;
@@ -61,14 +61,12 @@ import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
-import java.net.URI;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
-import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 /**
@@ -88,8 +86,7 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
     private final StoreDetailController controller;
     private final Runnable onBack;
     private final Supplier<String> backContext;
-    private final Consumer<URI> openBrowser;
-    private final Consumer<String> copyToClipboard;
+    private final KakaoMapPanel mapPanel;
     private final CompositeSubscription subscriptions = new CompositeSubscription();
     private AppTheme theme;
 
@@ -106,15 +103,13 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
     private StoreDetailState rendered;
 
     public StoreDetailScreen(AppTheme theme, StateStore<StoreDetailState> store, StoreDetailController controller,
-                             Runnable onBack, Supplier<String> backContext, Consumer<URI> openBrowser,
-                             Consumer<String> copyToClipboard) {
+                             Runnable onBack, Supplier<String> backContext, KakaoMapPanel mapPanel) {
         this.theme = theme;
         this.store = store;
         this.controller = controller;
         this.onBack = onBack;
         this.backContext = backContext;
-        this.openBrowser = openBrowser;
-        this.copyToClipboard = copyToClipboard;
+        this.mapPanel = mapPanel;
 
         back = new RsisButton("← 검색 목록으로", RsisButton.Tone.SECONDARY, theme);
         back.addActionListener(e -> onBack.run());
@@ -170,8 +165,8 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
         }
         context.setText(backContext.get());
         boolean otherStore = store.current().storeId() != detail.storeId();
-        subscriptions.add(store.subscribe(s -> s, this::render));
         controller.open(detail.storeId());
+        subscriptions.add(store.subscribe(s -> s, this::render));
         if (otherStore) {
             scroll.getViewport().setViewPosition(new java.awt.Point(0, 0));
         }
@@ -180,6 +175,7 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
     @Override
     public void onLeave() {
         subscriptions.close();
+        mapPanel.clear();
         controller.leave();
     }
 
@@ -209,6 +205,9 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
         StoreDetailState previous = rendered;
         rendered = s;
         boolean ready = s.view().isPresent();
+        if (!ready || s.tab() == StoreDetailState.Tab.REVIEW) {
+            mapPanel.clear();
+        }
         heroSlot.setVisible(ready);
         tabRow.setVisible(ready);
         writeReview.setVisible(ready);
@@ -500,32 +499,9 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
     private JComponent mapCard(StoreDetail d) {
         CardPanel card = new CardPanel(new BorderLayout(0, AppMetrics.SPACE_LG), theme);
         card.add(cardHeader("카카오 지도", null), BorderLayout.NORTH);
-        card.add(mapFallback(d), BorderLayout.CENTER);
+        mapPanel.showLocation(new KakaoMapPanel.Location(d.name(), fullAddress(d), d.coordinates()));
+        card.add(mapPanel, BorderLayout.CENTER);
         return card;
-    }
-
-    /**
-     * 앱 안 지도(JavaFX WebView, 2-F)가 붙기 전까지의 지도 자리. 좌표가 있으면 브라우저 카카오맵을, 없으면 Figma 21 NoCoordinates 폴백을 보여 준다.
-     */
-    private JComponent mapFallback(StoreDetail d) {
-        String address = fullAddress(d);
-        Runnable copy = () -> copyToClipboard.accept(address);
-        if (d.coordinates().isEmpty()) {
-            return new MapFallbackPanel(Tag.Tone.NEUTRAL, "NoCoordinates · 좌표 누락",
-                    address.isEmpty() ? "주소 없음" : address + " (좌표 없음)",
-                    "이 음식점 출처에 위도·경도 좌표가 없습니다. 주소를 복사해 지도 서비스에서 찾아 주세요.",
-                    List.of(new MapFallbackPanel.Action("주소 복사", RsisButton.Tone.PRIMARY, !address.isEmpty(), copy),
-                            new MapFallbackPanel.Action("브라우저 지도 열기 (좌표 없음)", RsisButton.Tone.SECONDARY, false, () -> { })),
-                    theme);
-        }
-        GeoPoint point = d.coordinates().get();
-        return new MapFallbackPanel(Tag.Tone.INFO, "앱 내 지도 준비 중",
-                coordinateText(point),
-                "앱 안 지도는 아직 연결되지 않았습니다. 브라우저의 카카오맵에서 위치를 확인하거나 주소를 복사할 수 있습니다.",
-                List.of(new MapFallbackPanel.Action("주소 복사", RsisButton.Tone.SECONDARY, !address.isEmpty(), copy),
-                        new MapFallbackPanel.Action("브라우저에서 카카오맵 열기 ↗", RsisButton.Tone.PRIMARY, true,
-                                () -> openBrowser.accept(KakaoMapLinks.place(d.name(), point)))),
-                theme);
     }
 
     // ---- 메뉴 탭 (Figma 04) ----
@@ -565,7 +541,7 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
         recent.add(reviews, BorderLayout.CENTER);
         right.add(aligned(recent));
         right.add(Box.createVerticalStrut(AppMetrics.SPACE_XL));
-        right.add(aligned(mapFallback(view.store())));
+        right.add(aligned(mapCard(view.store())));
         return twoColumns(menus, right, 0.5);
     }
 
@@ -798,6 +774,7 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
     @Override
     public void applyTheme(AppTheme theme) {
         this.theme = theme;
+        mapPanel.applyTheme(theme);
         var p = theme.palette();
         root.setBackground(p.surface().canvas());
         scroll.getViewport().setBackground(p.surface().canvas());

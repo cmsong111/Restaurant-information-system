@@ -26,6 +26,8 @@ public final class AppMetrics {
     public static final int NAV_ROW = 40;
     public static final int STORE_ROW = 72;
     public static final int INPUT_MULTILINE = 96;
+    public static final int MAP_VIEW_HEIGHT = 320;
+    public static final int MAP_PREVIEW_HEIGHT = 180;
     public static final int DIALOG_WIDTH = 480;
     public static final int SIDEBAR_WIDTH = 224;
     /** Figma 29 컴팩트(창 폭 1024~1279, 150% 배율 1080p 포함) 사이드바 폭. */

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ko">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>카카오 지도</title>
+    <style>html, body, #map { width: 100%; height: 100%; margin: 0; }</style>
+</head>
+<body data-key="__KAKAO_KEY__" data-status="loading">
+<div id="map" aria-label="음식점 위치"></div>
+<script nonce="__SCRIPT_NONCE__">
+    (() => {
+        const body = document.body;
+        const position = location.hash.slice(1).split(",").map(Number);
+        const mapElement = document.getElementById("map");
+        const sdk = document.createElement("script");
+        sdk.src = "https://dapi.kakao.com/v2/maps/sdk.js?autoload=false&appkey=" + body.dataset.key;
+        delete body.dataset.key;
+        sdk.onerror = () => { body.dataset.status = "sdk-error"; };
+        sdk.onload = () => {
+            if (!window.kakao || !kakao.maps || !kakao.maps.load) {
+                body.dataset.status = "sdk-error";
+                return;
+            }
+            kakao.maps.load(() => {
+                try {
+                    const point = new kakao.maps.LatLng(position[0], position[1]);
+                    body.dataset.status = "tiles-loading";
+                    const map = new kakao.maps.Map(mapElement, { center: point, level: 3 });
+                    new kakao.maps.Marker({ position: point, map: map });
+                    kakao.maps.event.addListener(map, "tilesloaded", () => {
+                        body.dataset.status = "ready";
+                    });
+                    if (window.ResizeObserver) {
+                        new ResizeObserver(() => {
+                            const center = map.getCenter();
+                            map.relayout();
+                            map.setCenter(center);
+                        }).observe(mapElement);
+                    }
+                } catch (error) {
+                    body.dataset.status = "sdk-error";
+                }
+            });
+        };
+        document.head.appendChild(sdk);
+    })();
+</script>
+</body>
+</html>
