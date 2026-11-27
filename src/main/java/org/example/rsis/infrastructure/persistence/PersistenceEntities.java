@@ -1,0 +1,20 @@
+package org.example.rsis.infrastructure.persistence;
+
+import org.example.rsis.infrastructure.persistence.entity.StoreEntity;
+import org.example.rsis.infrastructure.persistence.entity.SysPropEntity;
+
+import java.util.List;
+
+/**
+ * Hibernate에 등록할 Entity 목록. Fat JAR에서 클래스패스 스캔에 의존하지 않도록 명시한다.
+ * 테이블은 Flyway V1에 모두 있으므로 Entity는 기능 단계마다 추가해도 {@code validate}가 통과한다.
+ */
+public final class PersistenceEntities {
+
+    public static final List<Class<?>> ALL = List.of(
+            StoreEntity.class,
+            SysPropEntity.class);
+
+    private PersistenceEntities() {
+    }
+}

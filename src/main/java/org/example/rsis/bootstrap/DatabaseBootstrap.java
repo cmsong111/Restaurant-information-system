@@ -65,6 +65,8 @@ public final class DatabaseBootstrap {
             var result = Flyway.configure()
                     .dataSource(paths.jdbcUrl(), USER, PASSWORD)
                     .locations(MIGRATION_LOCATION)
+                    // 기본값("*:future")은 DB에만 있는 미래 버전을 무시한다. 구버전 앱이 새 DB를 열지 못하게 검증 오류로 만든다.
+                    .ignoreMigrationPatterns(new String[0])
                     .load()
                     .migrate();
             log.info("Flyway migrate 완료: 적용 {}건, 현재 버전 {}", result.migrationsExecuted, result.targetSchemaVersion);
@@ -86,17 +88,34 @@ public final class DatabaseBootstrap {
         managedClasses.forEach(config::managedClass);
         try {
             return config.createEntityManagerFactory();
-        } catch (SchemaManagementException e) {
-            throw failure(DatabaseInitFailure.Kind.SCHEMA_MISMATCH, e);
         } catch (RuntimeException e) {
-            throw failure(isLockedOrReadOnly(e)
-                    ? DatabaseInitFailure.Kind.LOCKED_OR_READONLY
-                    : DatabaseInitFailure.Kind.UNKNOWN, e);
+            // Hibernate는 검증 실패를 PersistenceException 등으로 감싸서 던지므로 원인 체인에서 찾는다.
+            DatabaseInitFailure.Kind kind;
+            if (hasCause(e, SchemaManagementException.class)) {
+                kind = DatabaseInitFailure.Kind.SCHEMA_MISMATCH;
+            } else if (isLockedOrReadOnly(e)) {
+                kind = DatabaseInitFailure.Kind.LOCKED_OR_READONLY;
+            } else {
+                kind = DatabaseInitFailure.Kind.UNKNOWN;
+            }
+            throw failure(kind, e);
         }
     }
 
     private DatabaseInitFailure failure(DatabaseInitFailure.Kind kind, Throwable cause) {
         return new DatabaseInitFailure(kind, paths.databaseFile(), cause);
+    }
+
+    private static boolean hasCause(Throwable error, Class<? extends Throwable> type) {
+        for (Throwable t = error; t != null; t = t.getCause()) {
+            if (type.isInstance(t)) {
+                return true;
+            }
+            if (t.getCause() == t) {
+                break;
+            }
+        }
+        return false;
     }
 
     static boolean isLockedOrReadOnly(Throwable error) {

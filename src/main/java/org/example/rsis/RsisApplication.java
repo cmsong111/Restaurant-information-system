@@ -4,6 +4,8 @@ import jakarta.persistence.EntityManagerFactory;
 import org.example.rsis.bootstrap.AppPaths;
 import org.example.rsis.bootstrap.DatabaseBootstrap;
 import org.example.rsis.bootstrap.DatabaseInitFailure;
+import org.example.rsis.bootstrap.SingleInstanceLock;
+import org.example.rsis.infrastructure.persistence.PersistenceEntities;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -16,17 +18,20 @@ import javax.swing.WindowConstants;
 import java.awt.BorderLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
-import java.util.List;
+import java.io.IOException;
 
 /**
  * refactor-v2 Fat JAR 진입점.
  *
- * <p>Phase 1-A 골격: DB를 연 뒤 빈 메인 창을 띄운다. 조립은 이후 {@code ApplicationContext},
+ * <p>Phase 1 골격: 단일 인스턴스 잠금 → DB 열기 → 빈 메인 창. 조립은 이후 {@code ApplicationContext},
  * 종료 순서는 {@code ShutdownCoordinator}로 옮긴다.
  */
 public final class RsisApplication {
 
     private static final Logger log = LoggerFactory.getLogger(RsisApplication.class);
+
+    /** 프로세스가 끝날 때까지 잠금을 유지하기 위해 참조를 보관한다. */
+    private static SingleInstanceLock instanceLock;
 
     private RsisApplication() {
     }
@@ -38,9 +43,25 @@ public final class RsisApplication {
         AppPaths paths = AppPaths.fromEnvironment();
         log.info("RSIS 시작: DB={}, 앱 홈={}", paths.databaseFile(), paths.appHome());
 
+        try {
+            var acquired = SingleInstanceLock.tryAcquire(paths.instanceLockFile());
+            if (acquired.isEmpty()) {
+                log.warn("이미 실행 중인 인스턴스가 있어 종료합니다: {}", paths.instanceLockFile());
+                showMessageAndExit("음식점 정보 시스템이 이미 실행 중입니다.",
+                        "이미 실행 중", JOptionPane.INFORMATION_MESSAGE, 0);
+                return;
+            }
+            instanceLock = acquired.get();
+        } catch (IOException e) {
+            log.error("실행 잠금 파일을 만들 수 없습니다: {}", paths.instanceLockFile(), e);
+            showMessageAndExit("앱 폴더에 쓸 수 없습니다.\n\n폴더: " + paths.appHome(),
+                    "시작할 수 없습니다", JOptionPane.ERROR_MESSAGE, 1);
+            return;
+        }
+
         EntityManagerFactory emf;
         try {
-            emf = new DatabaseBootstrap(paths, List.of()).open();
+            emf = new DatabaseBootstrap(paths, PersistenceEntities.ALL).open();
         } catch (DatabaseInitFailure failure) {
             log.error("DB 초기화 실패: {}", failure.kind(), failure);
             showStartupFailureAndExit(failure);
@@ -86,13 +107,17 @@ public final class RsisApplication {
             case SCHEMA_MISMATCH -> "DB 구조가 앱이 기대하는 구조와 다릅니다.";
             case UNKNOWN -> "DB를 여는 중 알 수 없는 오류가 발생했습니다.";
         };
-        String message = reason + "\n\nDB 파일: " + failure.databaseFile();
+        showMessageAndExit(reason + "\n\nDB 파일: " + failure.databaseFile(),
+                "DB를 열 수 없습니다", JOptionPane.ERROR_MESSAGE, 1);
+    }
+
+    /** 메인 창을 만들기 전의 시작 실패 안내. 헤드리스 환경에서는 로그만 남기고 종료한다. */
+    private static void showMessageAndExit(String message, String title, int messageType, int exitCode) {
         try {
-            SwingUtilities.invokeAndWait(() -> JOptionPane.showMessageDialog(
-                    null, message, "DB를 열 수 없습니다", JOptionPane.ERROR_MESSAGE));
+            SwingUtilities.invokeAndWait(() -> JOptionPane.showMessageDialog(null, message, title, messageType));
         } catch (Exception dialogError) {
-            log.error("오류 대화상자 표시 실패", dialogError);
+            log.error("안내 대화상자 표시 실패", dialogError);
         }
-        System.exit(1);
+        System.exit(exitCode);
     }
 }
