@@ -19,12 +19,17 @@ public interface StoreCatalogRepository {
 
     Optional<SourceRecordState> findSourceRecord(PublicDataSource source, String externalKey);
 
-    /** 출처 값으로 새 음식점을 만들고 ID를 돌려준다. 출처별 인증 플래그(부산맛집 등재 등)를 켠다. */
+    /** 출처 값으로 새 음식점을 만들고 ID를 돌려준다. 출처별 인증 플래그를 켜고, 이미지가 없으면 고정 seed 대체 이미지를 넣는다. */
     long createStore(ImportedStoreRecord record, Instant now);
 
     /**
-     * 출처 값으로 음식점 대표값을 갱신한다. {@code protectedFields}(관리자 수정)는 건너뛰고,
-     * 숨김({@code hidden_at})과 생성 출처는 바꾸지 않는다.
+     * 출처 값으로 음식점 대표값을 갱신한다.
+     * <ul>
+     *   <li>삭제(숨김)한 음식점은 갱신하지 않는다.</li>
+     *   <li>{@code protectedFields}(관리자 수정)는 덮어쓰지 않는다.</li>
+     *   <li>이미지는 출처에 값이 있을 때만 바꾸고, 비어 있으면 기존 값을 유지한다.</li>
+     *   <li>숨김 상태와 생성 출처({@code origin_type})는 바꾸지 않는다.</li>
+     * </ul>
      */
     void updateStoreFromSource(long storeId, ImportedStoreRecord record, Set<OverrideField> protectedFields, Instant now);
 

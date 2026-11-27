@@ -3,6 +3,7 @@ package org.example.rsis.infrastructure.persistence.repository;
 import jakarta.persistence.EntityManager;
 import org.example.rsis.application.port.persistence.StoreCatalogRepository;
 import org.example.rsis.domain.store.BusanDistrict;
+import org.example.rsis.domain.store.StoreImages;
 import org.example.rsis.domain.store.OverrideField;
 import org.example.rsis.domain.store.StoreText;
 import org.example.rsis.domain.sync.ImportedStoreRecord;
@@ -46,14 +47,19 @@ public final class JpaStoreCatalogRepository implements StoreCatalogRepository {
         markSource(store, record.source());
         em().persist(store);
         em().flush();
+        if (store.getImageUrl() == null) {
+            // 가게 이미지를 주는 API가 없어 고정 seed 무작위 이미지를 넣는다. 관리자가 바꿀 수 있다.
+            store.setImageUrl(StoreImages.placeholderFor(store.getId()));
+        }
         return store.getId();
     }
 
     @Override
     public void updateStoreFromSource(long storeId, ImportedStoreRecord record, Set<OverrideField> protectedFields, Instant now) {
         StoreEntity store = em().find(StoreEntity.class, storeId);
-        if (store == null) {
-            return; // 논리 참조라 음식점이 없을 수 있다. 출처 레코드만 갱신한다.
+        if (store == null || store.getHiddenAt() != null) {
+            // 없는 음식점(논리 참조)이나 삭제(숨김)한 음식점은 갱신하지 않는다. 출처 레코드만 갱신된다.
+            return;
         }
         store.setName(name(record));
         store.setNormalizedName(normalizedName(record));
@@ -129,7 +135,8 @@ public final class JpaStoreCatalogRepository implements StoreCatalogRepository {
         if (!skip.contains(OverrideField.REPRESENTATIVE_MENU)) {
             store.setRepresentativeMenu(StoreText.truncate(r.representativeMenu(), 200));
         }
-        if (!skip.contains(OverrideField.IMAGE_URL)) {
+        if (!skip.contains(OverrideField.IMAGE_URL) && r.imageUrl() != null) {
+            // 출처에 이미지가 있을 때만 바꾼다. 출처 이미지가 빠져도 기존 값(대체 이미지 포함)은 지우지 않는다.
             store.setImageUrl(StoreText.truncate(r.imageUrl(), 500));
         }
     }

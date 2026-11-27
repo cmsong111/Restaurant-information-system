@@ -3,6 +3,7 @@ package org.example.rsis.application.sync;
 import jakarta.persistence.EntityManagerFactory;
 import org.example.rsis.bootstrap.AppPaths;
 import org.example.rsis.bootstrap.DatabaseBootstrap;
+import org.example.rsis.domain.store.StoreImages;
 import org.example.rsis.domain.sync.ImportedStoreRecord;
 import org.example.rsis.domain.sync.PublicDataSource;
 import org.example.rsis.infrastructure.external.datago.BusanFoodResponseParser;
@@ -27,9 +28,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
-/** 실측 539건을 임시 H2 파일 DB에 반영한다: 중복 방지, 변경 감지, 관리자 수정 보호, 숨김 유지. */
+/** 실측 539건을 임시 H2 파일 DB에 반영한다: 중복 방지, 변경 감지, 관리자 수정 보호, 삭제 음식점 미갱신, 대체 이미지. */
 class CatalogImportServiceIntegrationTest {
 
     @TempDir
@@ -68,33 +69,79 @@ class CatalogImportServiceIntegrationTest {
     }
 
     @Test
-    void changedSourceUpdatesStoreButKeepsAdminOverrideAndHiddenState() throws IOException {
+    void changedSourceUpdatesStoreButKeepsAdminOverride() throws IOException {
         String page = resource("page-3-items.json");
         service.apply(PublicDataSource.BUSAN_FOOD, parser.parse(page).records());
         long storeId = storeIdOf("만드리곤드레밥");
-
-        // 관리자가 전화번호를 수정하고 매장을 숨겼다.
-        tx.writeTxVoid(() -> {
-            var em = tx.currentEntityManager();
-            StoreEntity store = em.find(StoreEntity.class, storeId);
-            store.setPhone("051-000-0000");
-            store.setHiddenAt(Instant.parse("2026-11-01T00:00:00Z"));
-            StoreOverrideEntity override = new StoreOverrideEntity(storeId, "phone");
-            override.setFieldValue("051-000-0000");
-            override.setUpdatedBy(1L);
-            override.setUpdatedAt(Instant.parse("2026-11-01T00:00:00Z"));
-            em.persist(override);
-        });
+        overridePhone(storeId, "051-000-0000");
 
         // 출처에서 전화번호와 영업시간이 바뀌었다.
         String changed = page.replaceFirst("051-941-3669", "051-941-9999").replaceFirst("10:00-20:00", "11:00-21:00");
         var result = service.apply(PublicDataSource.BUSAN_FOOD, parser.parse(changed).records());
 
         assertEquals(new CatalogImportService.ImportResult(0, 1, 2), result);
-        StoreEntity store = tx.readOnly(() -> tx.currentEntityManager().find(StoreEntity.class, storeId));
+        StoreEntity store = find(storeId);
         assertEquals("051-000-0000", store.getPhone(), "관리자 수정 필드는 재동기화가 덮어쓰지 않는다");
         assertEquals("11:00-21:00\n(19:50 라스트오더)", store.getBusinessHours(), "보호되지 않은 필드는 출처 값으로 갱신한다");
-        assertNotNull(store.getHiddenAt(), "숨긴 매장을 재동기화가 되살리지 않는다");
+    }
+
+    @Test
+    void deletedStoreIsNeitherRecreatedNorUpdated() throws IOException {
+        String page = resource("page-3-items.json");
+        service.apply(PublicDataSource.BUSAN_FOOD, parser.parse(page).records());
+        long storeId = storeIdOf("만드리곤드레밥");
+        Instant deletedAt = Instant.parse("2026-11-01T00:00:00Z");
+        tx.writeTxVoid(() -> tx.currentEntityManager().find(StoreEntity.class, storeId).setHiddenAt(deletedAt));
+
+        String changed = page.replaceFirst("10:00-20:00", "11:00-21:00");
+        var result = service.apply(PublicDataSource.BUSAN_FOOD, parser.parse(changed).records());
+
+        assertEquals(new CatalogImportService.ImportResult(0, 1, 2), result, "출처 레코드 변경은 이력으로 남는다");
+        StoreEntity store = find(storeId);
+        assertEquals(deletedAt, store.getHiddenAt(), "삭제한 음식점을 되살리지 않는다");
+        assertEquals("10:00-20:00\n(19:50 라스트오더)", store.getBusinessHours(), "삭제한 음식점은 갱신하지 않는다");
+        assertEquals(3L, count("select count(s) from StoreEntity s"), "같은 출처 레코드로 음식점을 새로 만들지 않는다");
+    }
+
+    @Test
+    void storesWithoutSourceImageGetStablePlaceholderThatSourceImageCanReplace() throws IOException {
+        String page = resource("page-3-items.json");
+        String noImage = page.replaceFirst("\"MAIN_IMG_THUMB\":\"[^\"]*\"", "\"MAIN_IMG_THUMB\":\"\"");
+        service.apply(PublicDataSource.BUSAN_FOOD, parser.parse(noImage).records());
+        long storeId = storeIdOf("만드리곤드레밥");
+        assertEquals(StoreImages.placeholderFor(storeId), find(storeId).getImageUrl(), "이미지가 없으면 고정 seed 대체 이미지");
+
+        // 출처에 이미지가 생기면 바꾸고, 다시 빠지면 기존 값을 지우지 않는다.
+        service.apply(PublicDataSource.BUSAN_FOOD, parser.parse(page).records());
+        String sourceImage = find(storeId).getImageUrl();
+        assertFalse(StoreImages.isPlaceholder(sourceImage));
+        service.apply(PublicDataSource.BUSAN_FOOD, parser.parse(noImage).records());
+        assertEquals(sourceImage, find(storeId).getImageUrl());
+    }
+
+    @Test
+    void fullDatasetGivesEveryStoreAnImage() throws IOException {
+        service.apply(PublicDataSource.BUSAN_FOOD, fullDataset());
+
+        assertEquals(0L, count("select count(s) from StoreEntity s where s.imageUrl is null"));
+        assertEquals(47L, count("select count(s) from StoreEntity s where s.imageUrl like 'https://picsum.photos/seed/rsis-store-%'"),
+                "실측에서 썸네일이 없던 47건에 대체 이미지가 들어간다");
+    }
+
+    private void overridePhone(long storeId, String phone) {
+        tx.writeTxVoid(() -> {
+            var em = tx.currentEntityManager();
+            em.find(StoreEntity.class, storeId).setPhone(phone);
+            StoreOverrideEntity override = new StoreOverrideEntity(storeId, "phone");
+            override.setFieldValue(phone);
+            override.setUpdatedBy(1L);
+            override.setUpdatedAt(Instant.parse("2026-11-01T00:00:00Z"));
+            em.persist(override);
+        });
+    }
+
+    private StoreEntity find(long storeId) {
+        return tx.readOnly(() -> tx.currentEntityManager().find(StoreEntity.class, storeId));
     }
 
     private long storeIdOf(String name) {
