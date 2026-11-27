@@ -1,12 +1,12 @@
 package org.example.data.dto
 
-import com.google.gson.annotations.SerializedName
+import com.fasterxml.jackson.annotation.JsonProperty
 
 data class NaverApi(
-    @SerializedName("X-NCP-APIGW-API-KEY-ID")
+    @JsonProperty("X-NCP-APIGW-API-KEY-ID")
     val apiKeyId: String,
 
-    @SerializedName("X-NCP-APIGW-API-KEY")
+    @JsonProperty("X-NCP-APIGW-API-KEY")
     val apiKey: String
 ) {
     override fun toString(): String {

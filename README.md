@@ -1,7 +1,6 @@
 # 음식점 정보 시스템 (Restaurant Information System)
 
-[![Dokka](https://img.shields.io/badge/Dokka-7F52FF.svg?style=for-the-badge&logo=kotlin&logoColor=white)](https://cmsong111.github.io/Restaurant-information-system/)
-![Dokka](https://img.shields.io/badge/Swing%20GUI-000000.svg?style=for-the-badge&logo=openjdk&logoColor=white)
+![Swing GUI](https://img.shields.io/badge/Swing%20GUI-000000.svg?style=for-the-badge&logo=openjdk&logoColor=white)
 
 
 > 해당 프로젝트는 동의대학교 2022학년도 2학기 객체지향프로그래밍Ⅱ 수업의 텀프로젝트로 진행되었습니다.
@@ -37,8 +36,7 @@
 # 📌 프로젝트에 적용된 라이브버리
 
 - **Retrofit2**: 서버와 통신을 위한 라이브러리
-    - **Gson**: JSON 데이터를 자바 객체로 변환하기 위한 라이브러리
-- **Dokka**: 문서화를 위한 라이브러리
+    - **Jackson**: Java와 Kotlin 객체의 JSON 직렬화·역직렬화
 - **SLF4J**: 로깅을 위한 라이브러리
     - **Logback**: SLF4J의 구현체
 - **Lombok**: 코드를 간결하게 작성하기 위한 라이브러리

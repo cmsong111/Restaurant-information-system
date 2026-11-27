@@ -1,81 +1,77 @@
-import org.jetbrains.dokka.gradle.DokkaTask
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
-    id 'java'
-    id 'org.jetbrains.kotlin.jvm' version '2.0.0'
-    id "org.jetbrains.dokka" version "1.9.10"
+    id 'application'
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.shadow)
 }
 
 group = 'org.example'
-version = '1.0-SNAPSHOT'
+version = '2.0.0-SNAPSHOT'
 
 repositories {
     mavenCentral()
 }
 
+application {
+    mainClass = 'org.example.Main'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(17)
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = JvmTarget.JVM_17
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
 dependencies {
-    implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk8"
-    implementation 'com.google.guava:guava:33.2.1-jre'
+    implementation libs.retrofit.core
+    implementation libs.retrofit.jackson
+    implementation platform(libs.jackson.bom)
+    implementation libs.jackson.databind
+    implementation libs.jackson.kotlin
+    implementation platform(libs.okhttp.bom)
+    implementation libs.okhttp.client
 
-    // Test
-    testImplementation platform('org.junit:junit-bom:5.10.0')
-    testImplementation 'org.junit.jupiter:junit-jupiter'
+    compileOnly libs.lombok
+    annotationProcessor libs.lombok
 
-    // RESTful API
-    implementation 'com.squareup.retrofit2:retrofit:2.11.0'
-    implementation 'com.squareup.retrofit2:converter-gson:2.11.0'
+    implementation libs.slf4j
+    implementation libs.kotlin.logging
+    runtimeOnly libs.logback
 
-    implementation 'com.squareup.okhttp3:okhttp:4.12.0'
-    implementation 'com.squareup.okhttp3:logging-interceptor:4.12.0'
-
-    // Lombok dependencies
-    compileOnly 'org.projectlombok:lombok:1.18.32'
-    annotationProcessor 'org.projectlombok:lombok:1.18.32'
-    testCompileOnly 'org.projectlombok:lombok:1.18.32'
-    testAnnotationProcessor 'org.projectlombok:lombok:1.18.32'
-
-    // Logging
-    implementation 'ch.qos.logback:logback-classic:1.5.6'
-    implementation 'ch.qos.logback:logback-core:1.5.6'
-    implementation 'org.slf4j:slf4j-api:2.1.0-alpha1'
-    implementation 'io.github.oshai:kotlin-logging-jvm:5.1.0'
+    testImplementation platform(libs.junit.bom)
+    testImplementation libs.junit.jupiter
+    testImplementation libs.okhttp.mockwebserver
+    testRuntimeOnly libs.junit.launcher
 }
 
-configurations.matching { it.name.startsWith("dokka") }.configureEach {
-    resolutionStrategy.eachDependency {
-        if (requested.group.startsWith("com.fasterxml.jackson")) {
-            useVersion("2.15.3")
-        }
-    }
+dependencyLocking {
+    lockAllConfigurations()
 }
 
-tasks.withType(DokkaTask.class) {
-    moduleName.set(rootProject.name)
-    moduleVersion.set(version)
-    dokkaSourceSets {
-        configureEach {
-            includes.from("docs.md")
-            sourceLink {
-                localDirectory.set(file("src/main/kotlin"))
-                remoteUrl.set(URL("https://github.com/cmsong111/Restaurant-information-system/tree/master/src"))
-                remoteLineSuffix.set("#L")
-            }
-        }
-    }
-}
-
-
-test {
+tasks.named('test', Test) {
     useJUnitPlatform()
 }
 
-compileKotlin {
-    kotlinOptions {
-        jvmTarget = "17"
+tasks.named('shadowJar') {
+    archiveBaseName = 'restaurant-information-system'
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    filesMatching('META-INF/services/**') {
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
     }
-}
-compileTestKotlin {
-    kotlinOptions {
-        jvmTarget = "17"
+    filesMatching('META-INF/*.kotlin_module') {
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
     }
+    mergeServiceFiles()
+    failOnDuplicateEntries = true
 }

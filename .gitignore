@@ -236,3 +236,6 @@ gradle-app.setting
 .idea/misc.xml
 .idea/misc.xml
 src/main/resources/NaverAPI-KEY.json
+
+
+.env

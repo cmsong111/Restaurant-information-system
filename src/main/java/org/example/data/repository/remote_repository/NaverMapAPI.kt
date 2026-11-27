@@ -1,12 +1,10 @@
 package org.example.data.repository.remote_repository
 
-import com.google.gson.Gson
 import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.example.common.logger
 import org.example.data.dto.NaverApi
-import org.example.data.repository.remote_repository.NaverMapAPI.naverApi
 import java.awt.image.BufferedImage
 import javax.imageio.ImageIO
 
@@ -17,10 +15,10 @@ import javax.imageio.ImageIO
  */
 object NaverMapAPI {
 
-    private var naverApi: NaverApi = Gson().fromJson(
-        javaClass.getResource("./NaverAPI-KEY.json").readText(),
-        NaverApi::class.java
-    )
+    private val naverApi: NaverApi =
+        checkNotNull(javaClass.getResourceAsStream("NaverAPI-KEY.json")) {
+            "NaverAPI-KEY.json resource is missing"
+        }.use { apiJsonMapper.readValue(it, NaverApi::class.java) }
 
     /**
      * 네이버 지도 API 호출

@@ -1,8 +1,13 @@
 package org.example.data.repository.remote_repository
 
 import retrofit2.Retrofit
-import retrofit2.converter.gson.GsonConverterFactory
+import retrofit2.converter.jackson.JacksonConverterFactory
 
+internal fun createApiRetrofit(baseUrl: String): Retrofit =
+    Retrofit.Builder()
+        .baseUrl(baseUrl)
+        .addConverterFactory(JacksonConverterFactory.create(apiJsonMapper))
+        .build()
 
 /**
  * Retrofit 객체를 제공하는 싱글톤 객체
@@ -14,16 +19,10 @@ object RetrofitProvider {
      */
     private const val BASE_URL = "http://localhost:8080"
     
-    private val mainServer = Retrofit.Builder()
-        .baseUrl(BASE_URL)
-        .addConverterFactory(GsonConverterFactory.create())
-        .build()
+    private val mainServer = createApiRetrofit(BASE_URL)
 
 
-    private val locationServer = Retrofit.Builder()
-        .baseUrl("https://ifconfig.co/")
-        .addConverterFactory(GsonConverterFactory.create())
-        .build()
+    private val locationServer = createApiRetrofit("https://ifconfig.co/")
 
     /** User 관련 API 호출 Repository */
     val userRetrofit: UserRemoteRepository = mainServer.create(UserRemoteRepository::class.java)

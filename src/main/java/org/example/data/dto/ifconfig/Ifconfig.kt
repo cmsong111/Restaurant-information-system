@@ -1,11 +1,13 @@
 package org.example.data.dto.ifconfig
 
-import com.google.gson.annotations.SerializedName
+import com.fasterxml.jackson.databind.PropertyNamingStrategies
+import com.fasterxml.jackson.databind.annotation.JsonNaming
 
 
 /**
  * IP 정보 조회(위치 정보 조회)
  */
+@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy::class)
 data class Ifconfig(
     /**
      * IP 주소
@@ -14,41 +16,35 @@ data class Ifconfig(
     /**
      * IP 주소(10진수)
      */
-    @SerializedName("ip_decimal")
-    val ipDecimal: Long,
+    val ipDecimal: Long? = null,
     /**
      * 국가명
      */
-    val country: String,
+    val country: String? = null,
     /**
      * 국가 코드
      */
-    @SerializedName("country_iso")
-    val countryIso: String,
+    val countryIso: String? = null,
     /**
      * EU 국가 여부
      */
-    @SerializedName("country_eu")
-    val countryEu: Boolean,
+    val countryEu: Boolean = false,
     /**
      * 지역명
      */
-    @SerializedName("region_name")
-    val regionName: String,
+    val regionName: String? = null,
     /**
      * 지역 코드
      */
-    @SerializedName("region_code")
-    val regionCode: String,
+    val regionCode: String? = null,
     /**
      * 우편번호
      */
-    @SerializedName("zip_code")
-    val zipCode: String,
+    val zipCode: String? = null,
     /**
      * 도시명
      */
-    val city: String,
+    val city: String? = null,
     /**
      * 위도
      */
@@ -60,14 +56,11 @@ data class Ifconfig(
     /**
      * 시간대
      */
-    @SerializedName("time_zone")
-    val timeZone: String,
-    val asn: String,
-    @SerializedName("asn_org")
-    val asnOrg: String,
+    val timeZone: String? = null,
+    val asn: String? = null,
+    val asnOrg: String? = null,
     /**
      * User Agent 정보
      */
-    @SerializedName("user_agent")
-    val userAgent: UserAgent,
+    val userAgent: UserAgent? = null,
 )
