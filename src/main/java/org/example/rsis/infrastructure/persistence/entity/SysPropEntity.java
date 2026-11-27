@@ -6,12 +6,20 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
 import java.time.Instant;
 
 /**
  * {@code SYS_PROPS}: 계층형 키 설정·API 토큰 저장소(물리 FK 없음).
  * {@code isSecret}이 true인 값은 로그·예외·{@link #toString()}에 절대 포함하지 않는다.
  */
+@Getter
+@Setter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(name = "SYS_PROPS")
 public class SysPropEntity {
@@ -50,21 +58,6 @@ public class SysPropEntity {
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
-
-    protected SysPropEntity() {
-    }
-
-    public String getPropKey() { return propKey; }
-    public String getScopeType() { return scopeType; }
-    public Long getOwnerUserId() { return ownerUserId; }
-    public String getRequiredRole() { return requiredRole; }
-    public String getCategory() { return category; }
-    public String getPropValue() { return propValue; }
-    public String getValueType() { return valueType; }
-    public boolean isSecret() { return secret; }
-    public String getDescription() { return description; }
-    public Long getUpdatedBy() { return updatedBy; }
-    public Instant getUpdatedAt() { return updatedAt; }
 
     public void changeValue(String newValue, Long changedBy, Instant now) {
         this.propValue = newValue;

@@ -60,6 +60,12 @@ java -jar ".\build\libs\restaurant-information-system-2.0.0-SNAPSHOT-all.jar"
 - 새 공공데이터 제공자를 추가할 때 기존 검색 화면이나 동기화 흐름에 분기를 추가하지 말고, 제공자·파서 인터페이스 구현체를 `bootstrap`에 등록해 확장한다.
 - `application` 서비스 단위 테스트는 가짜(Fake) 저장소·제공자를 주입해 실제 HTTP·H2 없이 실행할 수 있어야 한다.
 
+### Java 코드 작성 규칙
+- 새 코드는 Java 17로 작성한다. 불변 값·상태·화면 모델은 `record`를 사용한다.
+- JPA Entity 등 가변 클래스의 접근자는 Lombok `@Getter`·`@Setter`·`@NoArgsConstructor(access = AccessLevel.PROTECTED)`를 사용한다. DB가 발급하는 ID는 `@Setter(AccessLevel.NONE)`으로 막는다.
+- `@Data`·`@ToString`·`@EqualsAndHashCode`는 사용하지 않는다(지연 로딩·식별자 없는 Entity 문제, 비밀값 출력 위험). 비밀값을 가진 클래스는 `toString()`을 직접 작성해 값을 제외한다.
+- Lombok 제거나 Kotlin 전환 같은 기술 선택은 문서 문구만으로 결정하지 말고 사용자에게 확인한다.
+
 ---
 
 ## 4. Swing UI, 스레딩 및 상태 관리 규칙

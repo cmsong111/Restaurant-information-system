@@ -40,5 +40,4 @@
 - **SLF4J**: 로깅을 위한 라이브러리
     - **Logback**: SLF4J의 구현체
 - **Lombok**: 코드를 간결하게 작성하기 위한 라이브러리
- 
-  *(Java->Kotlin으로 전환하면서 제거 예정)*
+  - 새 Java 코드(JPA Entity 등)는 `@Getter`·`@Setter`·`@NoArgsConstructor(access = PROTECTED)`만 사용하고 `@Data`·`@ToString`·`@EqualsAndHashCode`는 사용하지 않습니다.

@@ -8,6 +8,11 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Lob;
 import jakarta.persistence.Table;
 
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 
@@ -15,6 +20,9 @@ import java.time.Instant;
  * {@code STORE}: 검색·목록·상세의 기준이 되는 음식점 대표값. 스키마 원본은 {@code db/migration/V1__create_schema.sql}.
  * 이 클래스는 {@code infrastructure} 밖으로 노출하지 않고 저장소 어댑터에서 도메인 모델로 변환한다.
  */
+@Getter
+@Setter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Entity
 @Table(name = "STORE")
 public class StoreEntity {
@@ -22,6 +30,7 @@ public class StoreEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id")
+    @Setter(AccessLevel.NONE) // DB가 발급하는 ID는 변경하지 않는다.
     private Long id;
 
     @Column(name = "name", nullable = false, length = 150)
@@ -91,37 +100,10 @@ public class StoreEntity {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
-    protected StoreEntity() {
-    }
-
     public StoreEntity(String name, String normalizedName, Instant now) {
         this.name = name;
         this.normalizedName = normalizedName;
         this.createdAt = now;
         this.updatedAt = now;
     }
-
-    public Long getId() { return id; }
-    public String getName() { return name; }
-    public String getNormalizedName() { return normalizedName; }
-    public String getRoadAddress() { return roadAddress; }
-    public String getJibunAddress() { return jibunAddress; }
-    public String getDistrictCode() { return districtCode; }
-    public String getCategoryCode() { return categoryCode; }
-    public String getBusinessStatus() { return businessStatus; }
-    public String getPhone() { return phone; }
-    public String getBusinessHours() { return businessHours; }
-    public String getDescription() { return description; }
-    public String getRepresentativeMenu() { return representativeMenu; }
-    public BigDecimal getLatitude() { return latitude; }
-    public BigDecimal getLongitude() { return longitude; }
-    public String getImageUrl() { return imageUrl; }
-    public boolean isExemplary() { return exemplary; }
-    public boolean isGoodPrice() { return goodPrice; }
-    public boolean isKidsCard() { return kidsCard; }
-    public boolean isBusanFood() { return busanFood; }
-    public String getOriginType() { return originType; }
-    public Instant getHiddenAt() { return hiddenAt; }
-    public Instant getCreatedAt() { return createdAt; }
-    public Instant getUpdatedAt() { return updatedAt; }
 }
