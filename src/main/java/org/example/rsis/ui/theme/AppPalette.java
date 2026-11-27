@@ -6,7 +6,8 @@ import java.awt.Color;
  * Figma {@code RSIS · Semantic} 컬렉션(37개 변수, Light/Dark 모드)을 그대로 옮긴 역할별 색상.
  * 화면·위젯 코드는 {@code new Color(...)} 대신 이 값만 사용한다.
  *
- * <p>Figma 원본의 Dark 모드는 status·map·rating·overlay 값을 Light와 같게 두고 있다. 디자인이 바뀌면 여기만 고친다.
+ * <p>Figma 값 스냅샷은 {@code src/test/resources/design/rsis-semantic-colors.tsv}에 있고,
+ * {@code AppPaletteFigmaSyncTest}가 37색 전부 일치하는지 검사한다. 디자인이 바뀌면 스냅샷과 이 파일을 함께 고친다.
  */
 public record AppPalette(
         Surface surface,
@@ -31,40 +32,29 @@ public record AppPalette(
 
     public record MapColors(Color land, Color water, Color park) { }
 
-    public record Rating(Color star, Color starBackground) { }
+    public record Rating(Color star, Color starBg) { }
 
     public static final AppPalette LIGHT = new AppPalette(
             new Surface(hex("f4f6f2"), hex("ffffff"), hex("fafbf8"), hex("18362b"), hex("e6f4eb"), hex("e8ede8")),
             new Text(hex("162820"), hex("505e55"), hex("59675f"), hex("ffffff"), hex("c5d9cf"), hex("176346")),
             new Border(hex("dce4dd"), hex("85958a"), hex("176346"), hex("176346"), hex("a43a36")),
             new Action(hex("176346"), hex("124f39"), hex("cbe9d6"), hex("a43a36"), hex("882d2a"), hex("fff0ef")),
-            sharedStatus(),
-            sharedMap(),
-            sharedRating(),
+            new Status(hex("e6f4eb"), hex("176346"), hex("fff1db"), hex("875007"),
+                    hex("fff0ef"), hex("a43a36"), hex("eaf2fc"), hex("305c83")),
+            new MapColors(hex("eef1e8"), hex("b8d9de"), hex("d7e5cd")),
+            new Rating(hex("d99b26"), hex("fff7e6")),
             hex("1628206b"));
 
     public static final AppPalette DARK = new AppPalette(
-            new Surface(hex("0f1713"), hex("16221c"), hex("1d2c25"), hex("0f1713"), hex("183e2e"), hex("1d2c25")),
-            new Text(hex("eef4f0"), hex("a9bdb2"), hex("a9bdb2"), hex("eef4f0"), hex("a9bdb2"), hex("42b883")),
-            new Border(hex("2c4036"), hex("2c4036"), hex("42b883"), hex("42b883"), hex("a43a36")),
-            new Action(hex("228a60"), hex("176346"), hex("183e2e"), hex("a43a36"), hex("882d2a"), hex("fff0ef")),
-            sharedStatus(),
-            sharedMap(),
-            sharedRating(),
-            hex("1628206b"));
-
-    private static Status sharedStatus() {
-        return new Status(hex("e6f4eb"), hex("176346"), hex("fff1db"), hex("875007"),
-                hex("fff0ef"), hex("a43a36"), hex("eaf2fc"), hex("305c83"));
-    }
-
-    private static MapColors sharedMap() {
-        return new MapColors(hex("eef1e8"), hex("b8d9de"), hex("d7e5cd"));
-    }
-
-    private static Rating sharedRating() {
-        return new Rating(hex("d99b26"), hex("fff7e6"));
-    }
+            new Surface(hex("101915"), hex("17241e"), hex("1e2e26"), hex("0a110e"), hex("163b2c"), hex("1a2420")),
+            new Text(hex("eef4f0"), hex("b5c7bd"), hex("82998d"), hex("ffffff"), hex("82998d"), hex("4ac991")),
+            new Border(hex("2a3d33"), hex("415b4e"), hex("4ac991"), hex("4ac991"), hex("f0807b")),
+            new Action(hex("21825b"), hex("2b9a6d"), hex("163b2c"), hex("c94b46"), hex("df5e59"), hex("361b1a")),
+            new Status(hex("143326"), hex("5ad49e"), hex("362914"), hex("f2b857"),
+                    hex("361b1a"), hex("f0807b"), hex("172c3d"), hex("70b5ea")),
+            new MapColors(hex("1b2621"), hex("15323c"), hex("1b3224")),
+            new Rating(hex("f4bc46"), hex("302612")),
+            hex("050a08ad"));
 
     /** {@code rrggbb} 또는 {@code rrggbbaa}. 테마 정의 안에서만 사용한다. */
     static Color hex(String value) {

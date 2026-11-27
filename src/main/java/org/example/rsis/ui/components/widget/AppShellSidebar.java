@@ -121,6 +121,9 @@ public final class AppShellSidebar extends JPanel implements ThemeAware {
     protected void paintComponent(Graphics g) {
         g.setColor(theme.palette().surface().inverse());
         g.fillRect(0, 0, getWidth(), getHeight());
+        // Figma 14 · 탐색(Dark): 사이드바 오른쪽 1px border/subtle. 다크 모드에서 본문과의 경계를 만든다.
+        g.setColor(theme.palette().border().subtle());
+        g.fillRect(getWidth() - 1, 0, 1, getHeight());
     }
 
     private JComponent brandRow() {

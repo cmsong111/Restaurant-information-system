@@ -27,8 +27,10 @@ class AppThemeTest {
     void paletteValuesMatchFigmaSamples() {
         assertEquals(new Color(0xf4, 0xf6, 0xf2), AppPalette.LIGHT.surface().canvas());
         assertEquals(new Color(0x17, 0x63, 0x46), AppPalette.LIGHT.action().primary());
-        assertEquals(new Color(0x0f, 0x17, 0x13), AppPalette.DARK.surface().canvas());
-        assertEquals(new Color(0x42, 0xb8, 0x83), AppPalette.DARK.text().accent());
+        assertEquals(new Color(0x10, 0x19, 0x15), AppPalette.DARK.surface().canvas());
+        assertEquals(new Color(0x4a, 0xc9, 0x91), AppPalette.DARK.text().accent());
+        assertNotEquals(AppPalette.DARK.surface().canvas(), AppPalette.DARK.surface().inverse(),
+                "다크 모드에서도 사이드바와 본문 배경이 구분되어야 한다");
         assertEquals(0x6b, AppPalette.LIGHT.overlayScrim().getAlpha());
         assertNotEquals(AppPalette.LIGHT.surface().panel(), AppPalette.DARK.surface().panel());
     }
