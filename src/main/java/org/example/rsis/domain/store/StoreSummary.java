@@ -13,7 +13,8 @@ public record StoreSummary(
         FoodType category,
         String roadAddress,
         Set<Certification> certifications,
-        Optional<GeoPoint> coordinates) {
+        Optional<GeoPoint> coordinates,
+        Optional<String> imageUrl) {
 
     public StoreSummary {
         certifications = Set.copyOf(certifications);

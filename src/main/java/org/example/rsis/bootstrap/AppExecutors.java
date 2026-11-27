@@ -25,7 +25,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  *
  * <p>큐가 가득 차면 {@link RejectedExecutionException}을 던진다({@code AbortPolicy}). 호출자는 이를 화면 오류 상태로 바꾼다.
  * {@code DiscardOldestPolicy}는 버려진 Future가 끝나지 않아 화면이 로딩 상태로 멈추므로 쓰지 않는다.
- * 이미지 실행기는 우선순위 큐가 필요해 {@code ImageService}와 함께 추가한다.
+ * 이미지 전용 실행기의 대기열과 종료는 이미지 서비스가 관리한다.
  */
 public final class AppExecutors {
 

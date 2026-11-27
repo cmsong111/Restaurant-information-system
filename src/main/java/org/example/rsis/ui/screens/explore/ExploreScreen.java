@@ -1,5 +1,6 @@
 package org.example.rsis.ui.screens.explore;
 
+import org.example.rsis.application.port.media.ImageService;
 import org.example.rsis.domain.common.PageResult;
 import org.example.rsis.domain.store.BusanDistrict;
 import org.example.rsis.domain.store.Certification;
@@ -112,7 +113,8 @@ public final class ExploreScreen implements ScreenLifecycle, ThemeAware {
     private final JSplitPane split;
 
     public ExploreScreen(AppTheme theme, StateStore<ExploreState> store, ExploreController controller,
-                         Consumer<ScreenRoute> navigate, Consumer<StoreSummary> openKakao, KakaoMapPanel mapPanel) {
+                         Consumer<ScreenRoute> navigate, Consumer<StoreSummary> openKakao, KakaoMapPanel mapPanel,
+                         ImageService images) {
         this.theme = theme;
         this.store = store;
         this.controller = controller;
@@ -134,7 +136,7 @@ public final class ExploreScreen implements ScreenLifecycle, ThemeAware {
         openOnly = new RsisCheckBox("영업 중 매장만 보기", theme);
         sort = new FilterChip<>(StoreSearchCriteria.Sort.NAME_ASC.label(),
                 List.of(new FilterChip.Option<>(StoreSearchCriteria.Sort.UPDATED_DESC.label(), StoreSearchCriteria.Sort.UPDATED_DESC)), theme);
-        list = new RestaurantList(theme);
+        list = new RestaurantList(theme, images);
         skeleton = new SkeletonList(theme);
         statePanel = new StatePanel(theme);
         pagination = new Pagination(theme);
@@ -231,6 +233,7 @@ public final class ExploreScreen implements ScreenLifecycle, ThemeAware {
 
     @Override
     public void onEnter(ScreenRoute route) {
+        list.startImages(listScroll.getViewport());
         if (resumeQueryInput) {
             resumeQueryInput = false;
             debounce.restart();
@@ -248,6 +251,7 @@ public final class ExploreScreen implements ScreenLifecycle, ThemeAware {
         debounce.stop();
         refreshBanner.stop();
         subscriptions.close();
+        list.stopImages();
         selectedPanel.clearMap();
         controller.leave();
     }
@@ -257,6 +261,7 @@ public final class ExploreScreen implements ScreenLifecycle, ThemeAware {
         debounce.stop();
         refreshBanner.stop();
         subscriptions.close();
+        list.stopImages();
     }
 
     // ---- 화면 구성 ----

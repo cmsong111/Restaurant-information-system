@@ -198,11 +198,11 @@ public final class ComponentGallery {
         RestaurantList list = new RestaurantList(theme);
         list.setItems(List.of(
                 new StoreSummary(1, "만드리곤드레밥", Optional.of(BusanDistrict.GANGSEO), FoodType.KOREAN,
-                        "강서구 공항앞길 85번길 13", Set.of(Certification.BUSAN_FOOD), Optional.empty()),
+                        "강서구 공항앞길 85번길 13", Set.of(Certification.BUSAN_FOOD), Optional.empty(), Optional.empty()),
                 new StoreSummary(2, "아주 긴 이름을 가진 음식점 해운대 바다 전망 본점 2층 테라스", Optional.of(BusanDistrict.HAEUNDAE),
-                        FoodType.JAPANESE, "해운대구 해운대해변로 45 아주 긴 주소가 이어지는 경우", Set.of(), Optional.empty()),
+                        FoodType.JAPANESE, "해운대구 해운대해변로 45 아주 긴 주소가 이어지는 경우", Set.of(), Optional.empty(), Optional.empty()),
                 new StoreSummary(3, "온기 베이커리", Optional.of(BusanDistrict.HAEUNDAE), FoodType.DESSERT,
-                        "해운대구 우동1로 28", Set.of(), Optional.empty())));
+                        "해운대구 우동1로 28", Set.of(), Optional.empty(), Optional.empty())));
         list.setSelectedIndex(0);
         CardPanel card = new CardPanel(new BorderLayout(), theme);
         card.add(list, BorderLayout.CENTER);

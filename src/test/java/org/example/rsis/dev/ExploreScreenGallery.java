@@ -1,6 +1,7 @@
 package org.example.rsis.dev;
 
 import jakarta.persistence.EntityManagerFactory;
+import org.example.rsis.application.port.media.ImageService;
 import org.example.rsis.application.store.StoreSearchService;
 import org.example.rsis.bootstrap.AppPaths;
 import org.example.rsis.bootstrap.DatabaseBootstrap;
@@ -112,7 +113,8 @@ public final class ExploreScreenGallery {
             for (NavSection s : NavSection.values()) {
                 builder.screen(s.root().getClass(), () -> new PlaceholderScreen(s.label(), theme));
             }
-            builder.screen(ScreenRoute.Explore.class, () -> new ExploreScreen(theme, store, controller, r -> { }, s -> { }, mapPanel));
+            builder.screen(ScreenRoute.Explore.class, () -> new ExploreScreen(theme, store, controller, r -> { }, s -> { },
+                    mapPanel, ImageService.NONE));
             CardLayoutRouter router = builder.build();
             root.add(new AppShellSidebar(theme, router), BorderLayout.WEST);
             root.add(router.container(), BorderLayout.CENTER);

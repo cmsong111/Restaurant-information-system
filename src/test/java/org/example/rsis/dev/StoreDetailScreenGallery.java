@@ -1,6 +1,7 @@
 package org.example.rsis.dev;
 
 import jakarta.persistence.EntityManagerFactory;
+import org.example.rsis.application.port.media.ImageService;
 import org.example.rsis.application.store.StoreDetailService;
 import org.example.rsis.bootstrap.AppPaths;
 import org.example.rsis.bootstrap.DatabaseBootstrap;
@@ -142,7 +143,7 @@ public final class StoreDetailScreenGallery {
             }
             var mapPanel = new KakaoMapPanel(theme, new LoopbackMapHttpServer(""), 18765, dbRead, uri -> { }, text -> { });
             builder.screen(ScreenRoute.StoreDetail.class, () -> new StoreDetailScreen(theme, store, controller, () -> { },
-                    () -> "검색 상태 유지됨 · 해운대구 · 한식", mapPanel));
+                    () -> "검색 상태 유지됨 · 해운대구 · 한식", mapPanel, ImageService.NONE));
             CardLayoutRouter router = builder.build();
             AppShellSidebar sidebar = new AppShellSidebar(theme, router);
             JPanel root = new JPanel(new BorderLayout());

@@ -418,9 +418,8 @@ public interface ImageMemoryCache {
 
 public interface ImageService {
     Optional<BufferedImage> getCachedSync(String url, int width, int height); // EDT 안전 (메모리 캐시 조회만!)
-    Subscription loadAsync(String url, int width, int height, int priority, Consumer<BufferedImage> onReadyOnEdt);
-    long diskCacheSizeBytes();
-    void clearDiskCache();
+    Subscription loadAsync(String url, int width, int height, Priority priority,
+                           Consumer<Optional<BufferedImage>> onReadyOnEdt);
 }
 
 public interface MapContentServer extends AutoCloseable { // application.port.map
@@ -586,8 +585,8 @@ sequenceDiagram
 
 ### 10.1 2단계 `ImageService`
 - **메모리 캐시 (`LruImageMemoryCache`)**: `LinkedHashMap(16, 0.75f, true)` 기반 접근 순서 LRU. 키는 `(url, targetWidth, targetHeight)`이며 디코딩된 `BufferedImage`의 예상 바이트(`w * h * 4`) 합계가 상한(예: 48MB)을 넘으면 가장 오래 미사용된 항목을 제거한다. 동기화 잠금 안에서는 메모리 조회·갱신만 수행하고 **절대 I/O를 수행하지 않는다**.
-- **디스크 캐시**: 이미지 전용 OkHttp `Cache` (`${user.home}/.restaurant-information-system/cache/images/`, 기본 200MB — `system.cache.image.max_mb` 연동). HTTP `ETag`/`Cache-Control` 조건부 재검증과 오프라인 캐시 재사용을 지원한다.
-- **중복 요청 병합 & 가시 행 우선**: 동일 `ImageCacheKey`가 이미 다운로드 중이면 `ConcurrentHashMap<ImageCacheKey, CompletableFuture<BufferedImage>>`에 합류한다. `JList` 렌더러는 `getCachedSync()`로 메모리 히트만 즉시 그리고, 미스 시 `loadAsync(..., priority)`를 요청한 뒤 완료 시 **해당 행이 여전히 같은 `storeId`/URL을 표시 중일 때만** 부분 `repaint(cellBounds)`한다.
+- **디스크 캐시**: 이미지 전용 OkHttp `Cache` (`${user.home}/.restaurant-information-system/cache/images/`). 용량은 `RSIS_IMAGE_CACHE_MAX_MB`, `system.cache.image.max_mb`, 기본값 200MB 순으로 결정한다. HTTP `ETag`/`Cache-Control` 조건부 재검증과 오프라인 캐시 재사용을 지원한다.
+- **중복 요청 병합과 우선순위**: 같은 URL의 요청은 원본 다운로드를 공유하고 요청 크기별로 디코딩한다. 서로 다른 URL 작업은 최대 64개, 동시 실행은 3개로 제한하며 대기 중인 상세 사진에 우선순위를 준다. 탐색은 뷰포트에 보이는 행만 구독한다. 렌더러는 `getCachedSync()`로 준비된 사진을 그리고, 완료 시 같은 URL을 표시하는 가시 행에만 `repaint(cellBounds)`를 호출한다.
 
 ### 10.2 카카오 지도 (`ui` `KakaoMapPanel` + `infrastructure` `LoopbackMapHttpServer`)
 - **지연 초기화**: 앱 부팅 시 바로 JavaFX WebView를 띄우지 않고, 사용자가 상세 패널/지도 탭을 처음 열 때 초기화한다.

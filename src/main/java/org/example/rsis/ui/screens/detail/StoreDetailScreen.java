@@ -1,9 +1,11 @@
 package org.example.rsis.ui.screens.detail;
 
+import org.example.rsis.application.port.media.ImageService;
 import java.net.URI;
 import org.example.rsis.application.store.StoreDetailService.StoreDetailView;
 import org.example.rsis.domain.common.GeoPoint;
 import org.example.rsis.domain.common.PageResult;
+import org.example.rsis.domain.common.Subscription;
 import org.example.rsis.domain.menu.MenuItem;
 import org.example.rsis.domain.review.Review;
 import org.example.rsis.domain.review.ReviewSort;
@@ -61,6 +63,8 @@ import java.awt.Rectangle;
 import java.awt.event.ActionEvent;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -87,6 +91,7 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
     private final Runnable onBack;
     private final Supplier<String> backContext;
     private final KakaoMapPanel mapPanel;
+    private final ImageService images;
     private final CompositeSubscription subscriptions = new CompositeSubscription();
     private AppTheme theme;
 
@@ -101,15 +106,17 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
     private final JPanel heroSlot = new JPanel(new BorderLayout());
     private final JPanel tabRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
     private StoreDetailState rendered;
+    private PhotoSlot photoSlot;
 
     public StoreDetailScreen(AppTheme theme, StateStore<StoreDetailState> store, StoreDetailController controller,
-                             Runnable onBack, Supplier<String> backContext, KakaoMapPanel mapPanel) {
+                             Runnable onBack, Supplier<String> backContext, KakaoMapPanel mapPanel, ImageService images) {
         this.theme = theme;
         this.store = store;
         this.controller = controller;
         this.onBack = onBack;
         this.backContext = backContext;
         this.mapPanel = mapPanel;
+        this.images = images;
 
         back = new RsisButton("← 검색 목록으로", RsisButton.Tone.SECONDARY, theme);
         back.addActionListener(e -> onBack.run());
@@ -176,6 +183,9 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
     public void onLeave() {
         subscriptions.close();
         mapPanel.clear();
+        if (photoSlot != null) {
+            photoSlot.release();
+        }
         controller.leave();
     }
 
@@ -215,6 +225,7 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
         tabs.setSelectedIndex(s.tab().ordinal());
 
         if (!ready) {
+            discardPhoto();
             heroSlot.removeAll();
             showBodyState(s);
             refresh();
@@ -223,11 +234,13 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
         StoreDetailView view = s.view().get();
         boolean viewChanged = previous == null || !previous.view().equals(s.view());
         if (viewChanged) {
+            discardPhoto();
             heroSlot.removeAll();
             heroSlot.add(hero(view), BorderLayout.CENTER);
             tabs.setLabel(1, "메뉴 (" + view.menus().size() + ")");
             tabs.setLabel(2, "리뷰 (" + view.reviewStats().count() + ")");
         }
+        photoSlot.load();
         body.removeAll();
         body.add(switch (s.tab()) {
             case INFO -> infoTab(view.store());
@@ -269,7 +282,8 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
         var p = theme.palette();
         var t = theme.type();
         CardPanel card = new CardPanel(new BorderLayout(AppMetrics.SPACE_XL, 0), theme);
-        card.add(new PhotoSlot(d.imageUrl()), BorderLayout.WEST);
+        photoSlot = new PhotoSlot(d.imageUrl());
+        card.add(photoSlot, BorderLayout.WEST);
 
         JPanel info = column();
         JPanel badges = row();
@@ -337,15 +351,48 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
         return s.source().filter(src -> src == PublicDataSource.BUSAN_FOOD).map(src -> "UC_SEQ").orElse("외부 키");
     }
 
-    /** Figma 머리 카드의 112px "대표 사진" 자리. 사진은 이미지 서비스(2-E)가 붙으면 그린다. */
+    private void discardPhoto() {
+        if (photoSlot != null) {
+            photoSlot.release();
+            photoSlot = null;
+        }
+    }
+
+    /** Figma 머리 카드 대표 사진. 화면에 남아 있는 동안에만 요청을 유지한다. */
     private final class PhotoSlot extends JLabel {
-        static final int SIZE = 112;
+        private static final int SIZE = 112;
+        private static final int IMAGE_PIXELS = SIZE * 2;
+        private final Optional<String> url;
+        private final boolean placeholder;
         private final String caption;
+        private BufferedImage image;
+        private Subscription request;
 
         PhotoSlot(Optional<String> imageUrl) {
             setPreferredSize(new Dimension(SIZE, SIZE));
+            url = imageUrl;
+            placeholder = imageUrl.filter(StoreImages::isPlaceholder).isPresent();
             caption = imageUrl.map(url -> StoreImages.isPlaceholder(url) ? "대체 이미지" : hostOf(url)).orElse("사진 없음");
             getAccessibleContext().setAccessibleName("대표 사진: " + caption);
+        }
+
+        void load() {
+            if (request != null || url.isEmpty()) {
+                return;
+            }
+            String source = url.get();
+            request = images.loadAsync(source, IMAGE_PIXELS, IMAGE_PIXELS, ImageService.Priority.DETAIL, result -> {
+                image = result.orElse(null);
+                repaint();
+            });
+        }
+
+        void release() {
+            if (request != null) {
+                request.close();
+                request = null;
+            }
+            image = null;
         }
 
         @Override
@@ -355,6 +402,20 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
                 var p = theme.palette();
                 int y = (getHeight() - SIZE) / 2;
                 Painting.control(g2, 0, y, SIZE, SIZE, AppMetrics.RADIUS_MD, p.surface().selected(), null, 0, null);
+                if (image != null) {
+                    g2.clip(new RoundRectangle2D.Double(0, y, SIZE, SIZE,
+                            2.0 * AppMetrics.RADIUS_MD, 2.0 * AppMetrics.RADIUS_MD));
+                    g2.drawImage(image, 0, y, SIZE, SIZE, null);
+                    if (placeholder) {
+                        int labelHeight = theme.type().caption().lineHeight() + AppMetrics.SPACE_XS;
+                        g2.setColor(p.surface().panel());
+                        g2.fillRect(0, y + SIZE - labelHeight, SIZE, labelHeight);
+                        g2.setFont(theme.type().caption().font());
+                        g2.setColor(p.text().secondary());
+                        drawCentered(g2, "대체 이미지", y + SIZE - g2.getFontMetrics().getDescent());
+                    }
+                    return;
+                }
                 g2.setFont(theme.type().label().font());
                 g2.setColor(p.text().accent());
                 drawCentered(g2, "대표 사진", y + SIZE / 2 - 4);

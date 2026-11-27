@@ -1,5 +1,7 @@
 package org.example.rsis.ui.components.widget;
 
+import org.example.rsis.application.port.media.ImageService;
+import org.example.rsis.domain.common.Subscription;
 import org.example.rsis.domain.store.StoreSummary;
 import org.example.rsis.ui.components.Painting;
 import org.example.rsis.ui.theme.AppIcons;
@@ -12,18 +14,28 @@ import javax.swing.BorderFactory;
 import javax.swing.DefaultListModel;
 import javax.swing.JLabel;
 import javax.swing.JList;
+import javax.swing.JViewport;
 import javax.swing.KeyStroke;
 import javax.swing.ListCellRenderer;
 import javax.swing.ListSelectionModel;
+import javax.swing.SwingUtilities;
+import javax.swing.event.ChangeListener;
 import java.awt.Component;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.event.HierarchyEvent;
+import java.awt.event.HierarchyListener;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.RoundRectangle2D;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 /**
@@ -37,14 +49,30 @@ public final class RestaurantList extends JList<StoreSummary> implements ThemeAw
 
     static final int ROW_GAP = AppMetrics.SPACE_XS;
     private static final int TILE = 44;
+    private static final int IMAGE_PIXELS = TILE * 2;
 
     private final DefaultListModel<StoreSummary> model = new DefaultListModel<>();
+    private final ImageService images;
+    private final Map<String, Subscription> visibleImages = new HashMap<>();
+    private final ChangeListener viewportListener = event -> scheduleImageRefresh();
+    private final HierarchyListener visibilityListener = event -> {
+        if ((event.getChangeFlags() & HierarchyEvent.SHOWING_CHANGED) != 0) {
+            scheduleImageRefresh();
+        }
+    };
+    private JViewport viewport;
+    private boolean refreshScheduled;
     private Consumer<StoreSummary> onOpen = s -> { };
     private AppTheme theme;
     private int hoverIndex = -1;
 
     public RestaurantList(AppTheme theme) {
+        this(theme, ImageService.NONE);
+    }
+
+    public RestaurantList(AppTheme theme, ImageService images) {
         this.theme = theme;
+        this.images = images;
         setModel(model);
         setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         setFixedCellHeight(AppMetrics.STORE_ROW + ROW_GAP);
@@ -103,6 +131,70 @@ public final class RestaurantList extends JList<StoreSummary> implements ThemeAw
         model.clear();
         model.addAll(items);
         hoverIndex = -1;
+        scheduleImageRefresh();
+    }
+
+    /** 화면이 열려 있을 때만 뷰포트를 구독한다. 렌더러는 조회 요청을 만들지 않는다. */
+    public void startImages(JViewport viewport) {
+        this.viewport = viewport;
+        viewport.addChangeListener(viewportListener);
+        addHierarchyListener(visibilityListener);
+        scheduleImageRefresh();
+    }
+
+    public void stopImages() {
+        if (viewport != null) {
+            viewport.removeChangeListener(viewportListener);
+            viewport = null;
+            removeHierarchyListener(visibilityListener);
+        }
+        visibleImages.values().forEach(Subscription::close);
+        visibleImages.clear();
+    }
+
+    private void scheduleImageRefresh() {
+        if (viewport == null || refreshScheduled) {
+            return;
+        }
+        refreshScheduled = true;
+        SwingUtilities.invokeLater(() -> {
+            refreshScheduled = false;
+            if (viewport != null) {
+                refreshVisibleImages();
+            }
+        });
+    }
+
+    private void refreshVisibleImages() {
+        Set<String> urls = new LinkedHashSet<>();
+        int first = isShowing() ? getFirstVisibleIndex() : -1;
+        int last = getLastVisibleIndex();
+        for (int row = first; row >= 0 && row <= last; row++) {
+            model.get(row).imageUrl().ifPresent(urls::add);
+        }
+        visibleImages.entrySet().removeIf(entry -> {
+            if (urls.contains(entry.getKey())) {
+                return false;
+            }
+            entry.getValue().close();
+            return true;
+        });
+        urls.forEach(url -> visibleImages.computeIfAbsent(url,
+                key -> images.loadAsync(key, IMAGE_PIXELS, IMAGE_PIXELS, ImageService.Priority.VISIBLE, result -> {
+                    if (result.isPresent()) {
+                        repaintImageRows(key);
+                    }
+                })));
+    }
+
+    private void repaintImageRows(String url) {
+        int first = isShowing() && viewport != null ? getFirstVisibleIndex() : -1;
+        int last = getLastVisibleIndex();
+        for (int row = first; row >= 0 && row <= last; row++) {
+            if (model.get(row).imageUrl().filter(url::equals).isPresent()) {
+                repaint(getCellBounds(row, row));
+            }
+        }
     }
 
     /** 해당 ID의 행을 선택한다. 없으면 선택을 지운다. */
@@ -164,7 +256,16 @@ public final class RestaurantList extends JList<StoreSummary> implements ThemeAw
                 int x = AppMetrics.SPACE_MD;
                 int tileY = (h - TILE) / 2;
                 Painting.control(g2, x, tileY, TILE, TILE, AppMetrics.RADIUS_MD, p.action().soft(), null, 0, null);
-                AppIcons.icon(AppIcons.Glyph.STORE, 22, p.text().secondary()).paintIcon(this, g2, x + 11, tileY + 11);
+                var thumbnail = value.imageUrl().flatMap(url -> images.getCachedSync(url, IMAGE_PIXELS, IMAGE_PIXELS));
+                if (thumbnail.isPresent()) {
+                    var clip = g2.getClip();
+                    g2.clip(new RoundRectangle2D.Double(x, tileY, TILE, TILE,
+                            2.0 * AppMetrics.RADIUS_MD, 2.0 * AppMetrics.RADIUS_MD));
+                    g2.drawImage(thumbnail.get(), x, tileY, TILE, TILE, null);
+                    g2.setClip(clip);
+                } else {
+                    AppIcons.icon(AppIcons.Glyph.STORE, 22, p.text().secondary()).paintIcon(this, g2, x + 11, tileY + 11);
+                }
                 x += TILE + AppMetrics.SPACE_MD;
 
                 int chevronX = w - AppMetrics.SPACE_MD - 16;

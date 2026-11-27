@@ -18,6 +18,7 @@ import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -98,7 +99,8 @@ public final class JpaStoreQueryRepository implements StoreQueryRepository {
                 FoodType.fromCode(s.getCategoryCode()),
                 s.getRoadAddress() != null ? s.getRoadAddress() : s.getJibunAddress(),
                 certificationsOf(s),
-                GeoPoint.ofNullable(s.getLatitude(), s.getLongitude()));
+                GeoPoint.ofNullable(s.getLatitude(), s.getLongitude()),
+                Optional.ofNullable(s.getImageUrl()).filter(url -> !url.isBlank()));
     }
 
     static Set<Certification> certificationsOf(StoreEntity s) {

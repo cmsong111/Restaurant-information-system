@@ -1,6 +1,8 @@
 package org.example.rsis;
 
 import jakarta.persistence.EntityManagerFactory;
+import okhttp3.Cache;
+import okhttp3.OkHttpClient;
 import org.example.rsis.bootstrap.AppExecutors;
 import org.example.rsis.bootstrap.AppPaths;
 import org.example.rsis.bootstrap.DatabaseBootstrap;
@@ -14,6 +16,7 @@ import org.example.rsis.domain.settings.ThemeMode;
 import org.example.rsis.infrastructure.persistence.PersistenceEntities;
 import org.example.rsis.infrastructure.persistence.entity.SysPropEntity;
 import org.example.rsis.infrastructure.map.LoopbackMapHttpServer;
+import org.example.rsis.infrastructure.media.DefaultImageService;
 import org.example.rsis.infrastructure.system.WindowsMacOsThemeDetector;
 import org.example.rsis.application.store.StoreDetailService;
 import org.example.rsis.application.store.StoreSearchService;
@@ -50,6 +53,8 @@ import org.slf4j.LoggerFactory;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import java.io.IOException;
+import java.nio.file.Files;
+import java.time.Duration;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
@@ -124,11 +129,9 @@ public final class RsisApplication {
         var searchService = new StoreSearchService(tx, new JpaStoreQueryRepository(tx));
         var detailService = new StoreDetailService(tx, new JpaStoreDetailRepository(tx));
         var browser = new DesktopBrowserOpener();
-        var mapSettings = KakaoMapSettings.load(System::getenv, key -> tx.readOnly(() -> {
-            var property = tx.currentEntityManager().find(SysPropEntity.class, key);
-            return property == null ? null : property.getPropValue();
-        }));
+        var mapSettings = KakaoMapSettings.load(System::getenv, key -> readLocalSetting(tx, key));
         var mapServer = new LoopbackMapHttpServer(mapSettings.jsKey());
+        var images = buildImageService(paths, tx);
 
         SwingUtilities.invokeLater(() -> {
             AppThemeDefaults.install(theme);
@@ -142,7 +145,7 @@ public final class RsisApplication {
             Supplier<ScreenLifecycle> explore = () -> new ExploreScreen(theme, exploreStore, exploreController,
                     route -> routerRef.get().navigate(route),
                     store -> store.coordinates().ifPresent(p -> browser.open(KakaoMapLinks.place(store.name(), p))),
-                    mapPanel);
+                    mapPanel, images);
             var detailStore = new EdtStateStore<>(StoreDetailState.INITIAL);
             var detailController = new StoreDetailController(detailStore, detailService::load, detailService::reviews,
                     executors.dbRead(), SwingUtilities::invokeLater);
@@ -153,7 +156,7 @@ public final class RsisApplication {
                         }
                     },
                     () -> exploreStore.current().retainedSearchLabel(),
-                    mapPanel);
+                    mapPanel, images);
             Supplier<ScreenLifecycle> settings = () -> new SettingsScreen(theme,
                     () -> routerRef.get().navigate(new ScreenRoute.Licenses()));
             Supplier<ScreenLifecycle> licenses = () -> new LicensesScreen(theme, appVersion, packagedNotices, () -> {
@@ -171,7 +174,10 @@ public final class RsisApplication {
                 }));
             });
 
-            shutdown.register("신규 작업 차단", executors::beginShutdown)
+            shutdown.register("신규 작업 차단", () -> {
+                        images.stopAccepting();
+                        executors.beginShutdown();
+                    })
                     .register("화면 정리", () -> SwingUtilities.invokeAndWait(() -> {
                         frame.setVisible(false);
                         frame.disposeScreens();
@@ -180,6 +186,7 @@ public final class RsisApplication {
                     .register("지도 WebView 정리", mapPanel::awaitWebViewCleanup)
                     .register("지도 루프백 서버 종료", mapServer::close)
                     .register("JavaFX 종료", mapPanel::exitJavaFx)
+                    .register("이미지 작업 및 캐시 종료", images::close)
                     .register("실행기 종료", () -> executors.awaitShutdown(5, TimeUnit.SECONDS))
                     .register("DB 종료", emf::close)
                     .register("실행 잠금 해제", instanceLock::close);
@@ -189,6 +196,46 @@ public final class RsisApplication {
             frame.setVisible(true);
             log.info("메인 창 표시");
         });
+    }
+
+    private static String readLocalSetting(JpaTransactionRunner tx, String key) {
+        return tx.readOnly(() -> {
+            var property = tx.currentEntityManager().find(SysPropEntity.class, key);
+            return property == null ? null : property.getPropValue();
+        });
+    }
+
+    private static DefaultImageService buildImageService(AppPaths paths, JpaTransactionRunner tx) {
+        var http = new OkHttpClient.Builder()
+                .callTimeout(Duration.ofSeconds(8))
+                .connectTimeout(Duration.ofSeconds(3))
+                .readTimeout(Duration.ofSeconds(5));
+        try {
+            var directory = Files.createDirectories(paths.imageCacheDir());
+            http.cache(new Cache(directory.toFile(), imageDiskCacheBytes(tx)));
+        } catch (IOException | SecurityException e) {
+            log.warn("이미지 디스크 캐시 폴더를 열 수 없어 메모리 캐시를 사용합니다");
+        }
+        return new DefaultImageService(http.build(), SwingUtilities::invokeLater, 48L * 1024 * 1024);
+    }
+
+    private static long imageDiskCacheBytes(JpaTransactionRunner tx) {
+        long sizeMb = 200;
+        try {
+            String configured = System.getenv("RSIS_IMAGE_CACHE_MAX_MB");
+            if (configured == null || configured.isBlank()) {
+                configured = readLocalSetting(tx, "system.cache.image.max_mb");
+            }
+            if (configured != null) {
+                int value = Integer.parseInt(configured.strip());
+                if (value > 0) {
+                    sizeMb = value;
+                }
+            }
+        } catch (RuntimeException e) {
+            log.warn("이미지 캐시 용량 설정을 읽지 못해 기본값을 사용합니다");
+        }
+        return sizeMb * 1024 * 1024;
     }
 
     private static void copyToClipboard(String text) {

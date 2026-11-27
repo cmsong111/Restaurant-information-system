@@ -58,7 +58,7 @@ class ExploreControllerTest {
             List<StoreSummary> items = new ArrayList<>();
             for (int i = page.offset(); i < Math.min(total, page.offset() + page.size()); i++) {
                 items.add(new StoreSummary(i + 1, criteria.query() + "가게" + (i + 1), Optional.of(BusanDistrict.JUNG),
-                        FoodType.KOREAN, "중구 광복로 " + (i + 1), Set.of(), Optional.empty()));
+                        FoodType.KOREAN, "중구 광복로 " + (i + 1), Set.of(), Optional.empty(), Optional.empty()));
             }
             return new PageResult<>(items, page, total);
         }
