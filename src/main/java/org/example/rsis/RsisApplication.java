@@ -1,9 +1,11 @@
 package org.example.rsis;
 
 import jakarta.persistence.EntityManagerFactory;
+import org.example.rsis.bootstrap.AppExecutors;
 import org.example.rsis.bootstrap.AppPaths;
 import org.example.rsis.bootstrap.DatabaseBootstrap;
 import org.example.rsis.bootstrap.DatabaseInitFailure;
+import org.example.rsis.bootstrap.ShutdownCoordinator;
 import org.example.rsis.bootstrap.SingleInstanceLock;
 import org.example.rsis.infrastructure.persistence.PersistenceEntities;
 import org.slf4j.Logger;
@@ -19,6 +21,7 @@ import java.awt.BorderLayout;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.io.IOException;
+import java.util.concurrent.TimeUnit;
 
 /**
  * refactor-v2 Fat JAR 진입점.
@@ -68,10 +71,18 @@ public final class RsisApplication {
             return;
         }
 
-        SwingUtilities.invokeLater(() -> showMainFrame(paths, emf));
+        AppExecutors executors = new AppExecutors();
+        ShutdownCoordinator shutdown = new ShutdownCoordinator()
+                .register("신규 작업 차단", executors::beginShutdown)
+                .register("실행기 종료", () -> executors.awaitShutdown(5, TimeUnit.SECONDS))
+                .register("DB 종료", emf::close)
+                .register("실행 잠금 해제", instanceLock::close);
+        shutdown.installShutdownHook(emf::close);
+
+        SwingUtilities.invokeLater(() -> showMainFrame(paths, shutdown));
     }
 
-    private static void showMainFrame(AppPaths paths, EntityManagerFactory emf) {
+    private static void showMainFrame(AppPaths paths, ShutdownCoordinator shutdown) {
         JFrame frame = new JFrame("음식점 정보 시스템");
         frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         frame.getContentPane().add(
@@ -81,16 +92,12 @@ public final class RsisApplication {
             @Override
             public void windowClosing(WindowEvent e) {
                 frame.setVisible(false);
-                // EDT에서 DB를 닫지 않는다.
-                Thread shutdown = new Thread(() -> {
-                    emf.close();
+                // 종료 단계는 rsis-shutdown 스레드에서 실행한다. EDT에서 대기하지 않는다.
+                shutdown.startAsync(() -> SwingUtilities.invokeLater(() -> {
                     log.info("RSIS 종료");
-                    SwingUtilities.invokeLater(() -> {
-                        frame.dispose();
-                        System.exit(0);
-                    });
-                }, "rsis-shutdown");
-                shutdown.start();
+                    frame.dispose();
+                    System.exit(0);
+                }));
             }
         });
         frame.pack();

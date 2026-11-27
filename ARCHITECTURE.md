@@ -221,10 +221,11 @@ sequenceDiagram
 ```java
 public final class RequestGate {
     private final AtomicLong seq = new AtomicLong(0);
-    private final boolean interruptOnCancel; // DB 조회 게이트는 false, HTTP·이미지 게이트만 true
+    private final boolean interruptOnCancel;
     private volatile Future<?> inFlight;
 
-    public RequestGate(boolean interruptOnCancel) { this.interruptOnCancel = interruptOnCancel; }
+    public static RequestGate forDatabase() { return new RequestGate(false); } // H2 보호: 인터럽트 없이 취소
+    public static RequestGate forNetwork()  { return new RequestGate(true); }  // HTTP·이미지
 
     public long nextToken() {
         Future<?> prev = this.inFlight;
