@@ -39,7 +39,10 @@ public final class AppIcons {
         MAP_PIN("map-pin"),
         ARROW_LEFT("arrow-left"),
         ARROW_RIGHT("arrow-right"),
-        CLOSE("x");
+        CLOSE("x"),
+        UTENSILS("utensils"),
+        COPY("copy"),
+        EXTERNAL_LINK("external-link");
 
         private final String file;
 

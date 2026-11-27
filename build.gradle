@@ -102,6 +102,16 @@ tasks.register('exploreGallery', JavaExec) {
     systemProperty 'java.awt.headless', 'true'
 }
 
+// 개발용: 임시 DB로 상세 탭과 오류 상태를 그린다. build/screen-gallery/
+tasks.register('detailGallery', JavaExec) {
+    group = 'rsis dev'
+    description = '음식점 상세 화면 미리보기 PNG를 build/screen-gallery에 만든다'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'org.example.rsis.dev.StoreDetailScreenGallery'
+    args layout.buildDirectory.dir('screen-gallery').get().asFile.absolutePath
+    systemProperty 'java.awt.headless', 'true'
+}
+
 // 개발용: 초기 데이터 Flyway 마이그레이션(db/migration/V3__seed_initial_data.sql)을 실측 응답으로 다시 생성한다.
 // 커밋된 V3는 수정하지 않는 것이 원칙이므로, 1.0 이전 개발 DB를 다시 만들 때만 쓴다.
 tasks.register('generateInitialData', JavaExec) {

@@ -11,7 +11,12 @@ import org.example.rsis.domain.settings.ResolvedTheme;
 import org.example.rsis.domain.settings.ThemeMode;
 import org.example.rsis.infrastructure.persistence.PersistenceEntities;
 import org.example.rsis.infrastructure.system.WindowsMacOsThemeDetector;
+import org.example.rsis.application.store.StoreDetailService;
 import org.example.rsis.application.store.StoreSearchService;
+import org.example.rsis.infrastructure.persistence.repository.JpaStoreDetailRepository;
+import org.example.rsis.ui.screens.detail.StoreDetailController;
+import org.example.rsis.ui.screens.detail.StoreDetailScreen;
+import org.example.rsis.ui.screens.detail.StoreDetailState;
 import org.example.rsis.domain.store.KakaoMapLinks;
 import org.example.rsis.infrastructure.persistence.JpaTransactionRunner;
 import org.example.rsis.infrastructure.persistence.repository.JpaStoreQueryRepository;
@@ -108,6 +113,7 @@ public final class RsisApplication {
 
         var tx = new JpaTransactionRunner(emf);
         var searchService = new StoreSearchService(tx, new JpaStoreQueryRepository(tx));
+        var detailService = new StoreDetailService(tx, new JpaStoreDetailRepository(tx));
         var browser = new DesktopBrowserOpener();
 
         SwingUtilities.invokeLater(() -> {
@@ -120,7 +126,19 @@ public final class RsisApplication {
             Supplier<ScreenLifecycle> explore = () -> new ExploreScreen(theme, exploreStore, exploreController,
                     route -> routerRef.get().navigate(route),
                     store -> store.coordinates().ifPresent(p -> browser.open(KakaoMapLinks.place(store.name(), p))));
-            CardLayoutRouter router = buildRouter(theme, explore);
+            var detailStore = new EdtStateStore<>(StoreDetailState.INITIAL);
+            var detailController = new StoreDetailController(detailStore, detailService::load, detailService::reviews,
+                    executors.dbRead(), SwingUtilities::invokeLater);
+            Supplier<ScreenLifecycle> detail = () -> new StoreDetailScreen(theme, detailStore, detailController,
+                    () -> {
+                        if (!routerRef.get().back()) {
+                            routerRef.get().navigateRoot(new ScreenRoute.Explore());
+                        }
+                    },
+                    () -> exploreStore.current().retainedSearchLabel(),
+                    browser::open,
+                    RsisApplication::copyToClipboard);
+            CardLayoutRouter router = buildRouter(theme, explore, detail);
             routerRef.set(router);
             MainFrame frame = new MainFrame(theme, router, () -> {
                 // 종료 단계는 rsis-shutdown 스레드에서 실행한다. EDT에서 대기하지 않는다.
@@ -147,14 +165,24 @@ public final class RsisApplication {
         });
     }
 
-    private static CardLayoutRouter buildRouter(AppTheme theme, Supplier<ScreenLifecycle> explore) {
+    private static void copyToClipboard(String text) {
+        try {
+            java.awt.Toolkit.getDefaultToolkit().getSystemClipboard()
+                    .setContents(new java.awt.datatransfer.StringSelection(text), null);
+        } catch (IllegalStateException e) {
+            log.warn("클립보드를 사용할 수 없어 복사하지 못했습니다");
+        }
+    }
+
+    private static CardLayoutRouter buildRouter(AppTheme theme, Supplier<ScreenLifecycle> explore,
+                                                Supplier<ScreenLifecycle> detail) {
         CardLayoutRouter.Builder builder = CardLayoutRouter.builder();
         for (NavSection section : NavSection.values()) {
             builder.screen(section.root().getClass(), () -> new PlaceholderScreen(section.label(), theme));
         }
         builder.screen(ScreenRoute.Explore.class, explore);
         return builder
-                .screen(ScreenRoute.StoreDetail.class, () -> new PlaceholderScreen("음식점 상세", theme))
+                .screen(ScreenRoute.StoreDetail.class, detail)
                 .screen(ScreenRoute.Login.class, () -> new PlaceholderScreen("로그인", theme))
                 .screen(ScreenRoute.SignUp.class, () -> new PlaceholderScreen("회원가입", theme))
                 .screen(ScreenRoute.AdminStoreDetail.class, () -> new PlaceholderScreen("관리자 매장 상세", theme))

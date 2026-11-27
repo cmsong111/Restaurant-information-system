@@ -14,5 +14,8 @@
 | `map-pin.svg` | 지도 마커 |
 | `arrow-left.svg`, `arrow-right.svg` | 뒤로 가기, 상세로 이동 |
 | `x.svg` | 닫기, 입력 지우기 |
+| `utensils.svg` | 메뉴 카드 썸네일 |
+| `copy.svg` | 주소 복사 |
+| `external-link.svg` | 외부 브라우저로 열기 |
 
 아이콘은 `ui.theme.AppIcons`가 JSVG로 그리며, `stroke="currentColor"`를 테마 색으로, 선 두께를 Figma와 같은 1.65(24px 기준)로 바꿔 렌더링한다.

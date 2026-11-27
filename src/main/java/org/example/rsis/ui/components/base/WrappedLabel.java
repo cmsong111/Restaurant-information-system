@@ -21,6 +21,7 @@ public final class WrappedLabel extends JLabel {
 
     private int wrapWidth = 300;
     private int lineHeight = 22;
+    private boolean following;
 
     public WrappedLabel() {
         setOpaque(false);
@@ -40,6 +41,23 @@ public final class WrappedLabel extends JLabel {
             return true;
         }
         return false;
+    }
+
+    /**
+     * 배치된 폭을 따라 줄 나눔 폭을 바꾼다(카드 본문처럼 부모 폭에 맞춰 늘어나는 텍스트).
+     * 폭이 바뀌면 부모 배치를 무효화해 다음 배치에서 높이가 맞춰진다.
+     */
+    public WrappedLabel followWidth() {
+        following = true;
+        return this;
+    }
+
+    @Override
+    public void setBounds(int x, int y, int width, int height) {
+        super.setBounds(x, y, width, height);
+        if (following && setWrapWidth(width) && getParent() != null) {
+            getParent().invalidate();
+        }
     }
 
     public void setLineHeight(int lineHeight) {

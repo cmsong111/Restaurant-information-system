@@ -66,4 +66,20 @@ public record ExploreState(
     ExploreState withSelected(StoreSummary store) {
         return new ExploreState(criteria, page, phase, result, errorCode, Optional.ofNullable(store), catalogEmpty, requestNo);
     }
+
+    /** 상세 화면 상단에 보여 줄 유지된 검색 조건: "검색 상태 유지됨 · 해운대구 · 한식 · ‘국밥’ · 2페이지". */
+    public String retainedSearchLabel() {
+        java.util.List<String> parts = new java.util.ArrayList<>();
+        parts.add("검색 상태 유지됨");
+        criteria.district().ifPresent(d -> parts.add(d.label()));
+        criteria.category().ifPresent(c -> parts.add(c.label()));
+        criteria.certifications().stream().sorted().forEach(c -> parts.add(c.label()));
+        if (!criteria.query().isBlank()) {
+            parts.add("‘" + criteria.query().strip() + "’");
+        }
+        if (page > 1) {
+            parts.add(page + "페이지");
+        }
+        return String.join(" · ", parts);
+    }
 }
