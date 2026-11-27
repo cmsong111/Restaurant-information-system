@@ -1,0 +1,1569 @@
+{
+  "$schema": "https://raw.githubusercontent.com/dineug/erd-editor/main/json-schema/schema.json",
+  "version": "3.0.0",
+  "settings": {
+    "originX": 0,
+    "originY": 0,
+    "zoomLevel": 1,
+    "show": 431,
+    "database": 16,
+    "databaseName": "restaurant_information_system",
+    "canvasType": "ERD",
+    "language": 1,
+    "tableNameCase": 4,
+    "columnNameCase": 2,
+    "bracketType": 1,
+    "relationshipDataTypeSync": true,
+    "columnOrder": [
+      1,
+      2,
+      4,
+      8,
+      16,
+      32,
+      64
+    ],
+    "maxWidthComment": -1,
+    "lockSettings": 63
+  },
+  "doc": {
+    "tableIds": [
+      "03hbawanipn83bdoqfs3ejue5",
+      "03hbawanipn83bdoqgd1ayd8v",
+      "03hbawanipn83bdoqgnebctm6",
+      "03hbawanipn83bdoqgv34u3k3",
+      "03hbawanipn83bdoqi43g2bss",
+      "03hbawanipn83bdoqifk5k7ca",
+      "03hbawaniv2u6g7a1khi9jva5",
+      "03hbawaniv2u6g7a1l5wog6k5",
+      "03hbawaniv2u6g7a1lt41ww8c",
+      "03hbawaniv2u6g7a1moctw4g4"
+    ],
+    "relationshipIds": [
+      "03hbawanj0kbysbgv1vaq69w6",
+      "03hbawanj0kbysbgv1x1e0iy3",
+      "03hbawanj0kbysbgv1zsnny7y"
+    ],
+    "indexIds": [
+      "03hbawanj0kbysbgv216wvb7r",
+      "03hbawanj0kbysbgv24vsnmrh",
+      "03hbawanj0kbysbgv2fw0ydll",
+      "03hbawanj0kbysbgv2mhw3b91",
+      "03hbawanj0kbysbgv2sg3wk4i",
+      "03hbawanj0kbysbgv2zadcgqd",
+      "03hbawanj0kbysbgv34mzeupz",
+      "03hbawanj0kbysbgv3bp5ca4i",
+      "03hbawanj0kbysbgv3eg9go83",
+      "03hbawanj0kbysbgv3j0zh6sf",
+      "03hbawanj0kbysbgv3rj4uvz3",
+      "03hbawanj0kbysbgv3xnb6y5l"
+    ],
+    "memoIds": [
+      "03hbawfyyajmyviaoialeibfh",
+      "03hbawfyyfzfo86umzz51gpum"
+    ],
+    "tableGroupIds": [
+      "03hbawanj0kbysbgv432h2m05",
+      "03hbawanj0kbysbgv44yc31b7",
+      "03hbawanj0kbysbgv46bkhxvd",
+      "03hbawanj0kbysbgv48qbv7pb",
+      "03hbawanj0kbysbgv49uusudi"
+    ]
+  },
+  "collections": {
+    "tableEntities": {
+      "03hbawanipn83bdoqfs3ejue5": {
+        "id": "03hbawanipn83bdoqfs3ejue5",
+        "name": "APP_USER",
+        "comment": "앱 계정 (3단계 권한: USER / STORE_ADMIN / SYSTEM_ADMIN)",
+        "columnIds": [
+          "03hbawanipn83bdoqfu277njh",
+          "03hbawanipn83bdoqfvn5jktg",
+          "03hbawanipn83bdoqfxtaisku",
+          "03hbawanipn83bdoqg0gcbyhi",
+          "03hbawanipn83bdoqg28ojr88",
+          "03hbawanipn83bdoqg4jtv2gq",
+          "03hbawanipn83bdoqg66vyhsg",
+          "03hbawanipn83bdoqg7fab08y",
+          "03hbawanipn83bdoqgalvk01u"
+        ],
+        "groupId": "03hbawanj0kbysbgv46bkhxvd",
+        "ui": {
+          "x": 74,
+          "y": 332
+        }
+      },
+      "03hbawanipn83bdoqgd1ayd8v": {
+        "id": "03hbawanipn83bdoqgd1ayd8v",
+        "name": "STORE_MANAGER",
+        "comment": "매장 관리자 <-> 매장 소유 매핑 (1명의 STORE_ADMIN이 복수 매장 소유 가능)",
+        "columnIds": [
+          "03hbawanipn83bdoqgepq349j",
+          "03hbawanipn83bdoqgg0wnq5a",
+          "03hbawanipn83bdoqgicfaeka",
+          "03hbawanipn83bdoqgj93a3bm",
+          "03hbawanipn83bdoqgldm4a1g"
+        ],
+        "groupId": "03hbawanj0kbysbgv46bkhxvd",
+        "ui": {
+          "x": 745,
+          "y": 102
+        }
+      },
+      "03hbawanipn83bdoqgnebctm6": {
+        "id": "03hbawanipn83bdoqgnebctm6",
+        "name": "USER_BOOKMARK",
+        "comment": "사용자 즐겨찾기 (오프라인 조회 지원)",
+        "columnIds": [
+          "03hbawanipn83bdoqgpbxi14f",
+          "03hbawanipn83bdoqgrr0ur2v",
+          "03hbawanipn83bdoqgtzi7ypu"
+        ],
+        "groupId": "03hbawanj0kbysbgv46bkhxvd",
+        "ui": {
+          "x": 74,
+          "y": 102
+        }
+      },
+      "03hbawanipn83bdoqgv34u3k3": {
+        "id": "03hbawanipn83bdoqgv34u3k3",
+        "name": "STORE",
+        "comment": "음식점 대표 카탈로그 (검색·목록·상세 기준, 내부 ID 고정)",
+        "columnIds": [
+          "03hbawanipn83bdoqgy2tty2h",
+          "03hbawanipn83bdoqh0exgmob",
+          "03hbawanipn83bdoqh1mgrqsc",
+          "03hbawanipn83bdoqh3vmk3me",
+          "03hbawanipn83bdoqh4vx5tvc",
+          "03hbawanipn83bdoqh7jpkf06",
+          "03hbawanipn83bdoqha6ijk2h",
+          "03hbawanipn83bdoqhcdpifo9",
+          "03hbawanipn83bdoqhdjhzj8p",
+          "03hbawanipn83bdoqhfcjbggd",
+          "03hbawanipn83bdoqhhm6onge",
+          "03hbawanipn83bdoqhjeayrde",
+          "03hbawanipn83bdoqhku54229",
+          "03hbawanipn83bdoqhnvzry1k",
+          "03hbawanipn83bdoqhol4ueor",
+          "03hbawanipn83bdoqhs7sjgcv",
+          "03hbawanipn83bdoqhu0bplf5",
+          "03hbawanipn83bdoqhv7z4mbp",
+          "03hbawanipn83bdoqhxse98if",
+          "03hbawrsisv2xm7be5t02oxha",
+          "03hbawrsisv2wwyhudm9366zr",
+          "03hbawanipn83bdoqhyicjiea",
+          "03hbawanipn83bdoqi1mwn8ea"
+        ],
+        "groupId": "03hbawanj0kbysbgv432h2m05",
+        "ui": {
+          "x": 74,
+          "y": 962
+        }
+      },
+      "03hbawanipn83bdoqi43g2bss": {
+        "id": "03hbawanipn83bdoqi43g2bss",
+        "name": "STORE_OVERRIDE",
+        "comment": "관리자 수정값 보호 테이블 (공공데이터 재동기화가 덮어쓰지 않음)",
+        "columnIds": [
+          "03hbawanipn83bdoqi60uspmx",
+          "03hbawanipn83bdoqi68s11go",
+          "03hbawanipn83bdoqi9mqd91r",
+          "03hbawanipn83bdoqiblkzpw0",
+          "03hbawanipn83bdoqid4a1egn"
+        ],
+        "groupId": "03hbawanj0kbysbgv432h2m05",
+        "ui": {
+          "x": 74,
+          "y": 732
+        }
+      },
+      "03hbawanipn83bdoqifk5k7ca": {
+        "id": "03hbawanipn83bdoqifk5k7ca",
+        "name": "MENU_ITEM",
+        "comment": "매장 메뉴 및 가격 (STORE_ADMIN / SYSTEM_ADMIN 관리)",
+        "columnIds": [
+          "03hbawanipn83bdoqigd9vijq",
+          "03hbawaniv2u6g7a1k01o5c5l",
+          "03hbawaniv2u6g7a1k2cd8s4p",
+          "03hbawaniv2u6g7a1k3n0sy67",
+          "03hbawaniv2u6g7a1k6ze5pkh",
+          "03hbawaniv2u6g7a1k8979wuu",
+          "03hbawaniv2u6g7a1k9uwc9w5",
+          "03hbawaniv2u6g7a1kd0rhj2m",
+          "03hbawaniv2u6g7a1keefffao",
+          "03hbawaniv2u6g7a1kgvx7g7h"
+        ],
+        "groupId": "03hbawanj0kbysbgv48qbv7pb",
+        "ui": {
+          "x": 74,
+          "y": 1652
+        }
+      },
+      "03hbawaniv2u6g7a1khi9jva5": {
+        "id": "03hbawaniv2u6g7a1khi9jva5",
+        "name": "REVIEW",
+        "comment": "사용자 방문 리뷰 (회원 탈퇴 시 삭제 안 함 -> 미존재 작성자는 탈퇴한 사용자 표시)",
+        "columnIds": [
+          "03hbawaniv2u6g7a1kjm3cxc0",
+          "03hbawaniv2u6g7a1km5k1m58",
+          "03hbawaniv2u6g7a1knumw8xo",
+          "03hbawaniv2u6g7a1kqajeu92",
+          "03hbawaniv2u6g7a1kr53k7g2",
+          "03hbawaniv2u6g7a1kuhs47d6",
+          "03hbawaniv2u6g7a1kwnknz94",
+          "03hbawaniv2u6g7a1ky84clud",
+          "03hbawaniv2u6g7a1l0u72nvb",
+          "03hbawaniv2u6g7a1l2is67lr",
+          "03hbawaniv2u6g7a1l4t9b8tx"
+        ],
+        "groupId": "03hbawanj0kbysbgv48qbv7pb",
+        "ui": {
+          "x": 835,
+          "y": 1652
+        }
+      },
+      "03hbawaniv2u6g7a1l5wog6k5": {
+        "id": "03hbawaniv2u6g7a1l5wog6k5",
+        "name": "STORE_SOURCE_RECORD",
+        "comment": "출처별 원천 레코드 및 복수 출처 병합 후보 (정적 API 스펙은 코드 Enum/Retrofit2에서 관리)",
+        "columnIds": [
+          "03hbawaniv2u6g7a1l6y5gr6v",
+          "03hbawaniv2u6g7a1l9o9n959",
+          "03hbawaniv2u6g7a1lcsdtg45",
+          "03hbawaniv2u6g7a1lde2bxsq",
+          "03hbawaniv2u6g7a1lf256jic",
+          "03hbawaniv2u6g7a1li3nkehn",
+          "03hbawaniv2u6g7a1ljvnsxs6",
+          "03hbawaniv2u6g7a1lkxnt8t1",
+          "03hbawaniv2u6g7a1lneyd3g7",
+          "03hbawaniv2u6g7a1lqb0511p",
+          "03hbawaniv2u6g7a1lrhz51l0"
+        ],
+        "groupId": "03hbawanj0kbysbgv44yc31b7",
+        "ui": {
+          "x": 1714,
+          "y": 552
+        }
+      },
+      "03hbawaniv2u6g7a1lt41ww8c": {
+        "id": "03hbawaniv2u6g7a1lt41ww8c",
+        "name": "SYNC_RUN",
+        "comment": "공공데이터 동기화 실행 이력 (성공·부분성공·실패·취소 요약 · 상세 diff는 Logback 기록)",
+        "columnIds": [
+          "03hbawaniv2u6g7a1lvd4018j",
+          "03hbawaniv2u6g7a1lxiooc4q",
+          "03hbawaniv2u6g7a1lyzopgfn",
+          "03hbawrsisv28aufximpsyrpr",
+          "03hbawaniv2u6g7a1m0r8dbqo",
+          "03hbawaniv2u6g7a1m3g8p3nc",
+          "03hbawaniv2u6g7a1m5ntjz3d",
+          "03hbawaniv2u6g7a1m6o5bkik",
+          "03hbawaniv2u6g7a1m9yoy8cu",
+          "03hbawaniv2u6g7a1mbizaqtq",
+          "03hbawaniv2u6g7a1mdbgkwgz",
+          "03hbawaniv2u6g7a1mebfraqd",
+          "03hbawaniv2u6g7a1mgnqj8nr",
+          "03hbawaniv2u6g7a1mjg0g4yc",
+          "03hbawaniv2u6g7a1mkcs0bng",
+          "03hbawaniv2u6g7a1mmwn80yt"
+        ],
+        "groupId": "03hbawanj0kbysbgv44yc31b7",
+        "ui": {
+          "x": 1714,
+          "y": 926
+        }
+      },
+      "03hbawaniv2u6g7a1moctw4g4": {
+        "id": "03hbawaniv2u6g7a1moctw4g4",
+        "name": "SYS_PROPS",
+        "comment": "독립 계층형 설정·API 토큰 저장소 (물리 FK 없음 · 환경변수 우선 -> H2 폴백)",
+        "columnIds": [
+          "03hbawaniv2u6g7a1mrhmeoon",
+          "03hbawaniv2u6g7a1mt3jiytv",
+          "03hbawaniv2u6g7a1muagge2e",
+          "03hbawaniv2u6g7a1mxm46wje",
+          "03hbawaniv2u6g7a1mzb96n83",
+          "03hbawaniv2u6g7a1n151n23s",
+          "03hbawaniv2u6g7a1n249pcle",
+          "03hbawanj0kbysbgv1o5878tv",
+          "03hbawanj0kbysbgv1pzlk4uo",
+          "03hbawanj0kbysbgv1r5fndo0",
+          "03hbawanj0kbysbgv1u5yuefx"
+        ],
+        "groupId": "03hbawanj0kbysbgv49uusudi",
+        "ui": {
+          "x": 1714,
+          "y": 102
+        }
+      }
+    },
+    "tableColumnEntities": {
+      "03hbawanipn83bdoqfu277njh": {
+        "id": "03hbawanipn83bdoqfu277njh",
+        "tableId": "03hbawanipn83bdoqfs3ejue5",
+        "name": "id",
+        "comment": "내부 사용자 ID",
+        "dataType": "bigint",
+        "options": 3
+      },
+      "03hbawanipn83bdoqfvn5jktg": {
+        "id": "03hbawanipn83bdoqfvn5jktg",
+        "tableId": "03hbawanipn83bdoqfs3ejue5",
+        "name": "email",
+        "comment": "로그인 아이디 (이메일)",
+        "dataType": "varchar(180)",
+        "options": 12
+      },
+      "03hbawanipn83bdoqfxtaisku": {
+        "id": "03hbawanipn83bdoqfxtaisku",
+        "tableId": "03hbawanipn83bdoqfs3ejue5",
+        "name": "password_hash",
+        "comment": "비밀번호 해시 (평문 저장·로그 금지)",
+        "dataType": "varchar(255)",
+        "options": 8
+      },
+      "03hbawanipn83bdoqg0gcbyhi": {
+        "id": "03hbawanipn83bdoqg0gcbyhi",
+        "tableId": "03hbawanipn83bdoqfs3ejue5",
+        "name": "display_name",
+        "comment": "표시 이름 (리뷰 작성자·수정자 표기)",
+        "dataType": "varchar(80)",
+        "options": 8
+      },
+      "03hbawanipn83bdoqg28ojr88": {
+        "id": "03hbawanipn83bdoqg28ojr88",
+        "tableId": "03hbawanipn83bdoqfs3ejue5",
+        "name": "role",
+        "comment": "USER | STORE_ADMIN | SYSTEM_ADMIN",
+        "dataType": "varchar(20)",
+        "default": "'USER'",
+        "options": 8
+      },
+      "03hbawanipn83bdoqg4jtv2gq": {
+        "id": "03hbawanipn83bdoqg4jtv2gq",
+        "tableId": "03hbawanipn83bdoqfs3ejue5",
+        "name": "external_user_id",
+        "comment": "외부 백엔드 연동 ID (이름 자동 매칭 금지)",
+        "dataType": "varchar(100)",
+        "options": 4
+      },
+      "03hbawanipn83bdoqg66vyhsg": {
+        "id": "03hbawanipn83bdoqg66vyhsg",
+        "tableId": "03hbawanipn83bdoqfs3ejue5",
+        "name": "status",
+        "comment": "ACTIVE | SUSPENDED | WITHDRAWN (탈퇴 시 행 유지 + email·password_hash·display_name 익명화, 즐겨찾기·매장권한·개인설정 삭제)",
+        "dataType": "varchar(20)",
+        "default": "'ACTIVE'",
+        "options": 8
+      },
+      "03hbawanipn83bdoqg7fab08y": {
+        "id": "03hbawanipn83bdoqg7fab08y",
+        "tableId": "03hbawanipn83bdoqfs3ejue5",
+        "name": "created_at",
+        "comment": "가입 시각",
+        "dataType": "timestamp",
+        "options": 8
+      },
+      "03hbawanipn83bdoqgalvk01u": {
+        "id": "03hbawanipn83bdoqgalvk01u",
+        "tableId": "03hbawanipn83bdoqfs3ejue5",
+        "name": "updated_at",
+        "comment": "수정 시각",
+        "dataType": "timestamp",
+        "options": 8
+      },
+      "03hbawanipn83bdoqgepq349j": {
+        "id": "03hbawanipn83bdoqgepq349j",
+        "tableId": "03hbawanipn83bdoqgd1ayd8v",
+        "name": "store_id",
+        "comment": "관리 대상 음식점 ID (논리 참조, FK 없음)",
+        "dataType": "bigint",
+        "options": 10
+      },
+      "03hbawanipn83bdoqgg0wnq5a": {
+        "id": "03hbawanipn83bdoqgg0wnq5a",
+        "tableId": "03hbawanipn83bdoqgd1ayd8v",
+        "name": "user_id",
+        "comment": "매장 관리자(STORE_ADMIN) ID (도메인 내부 FK)",
+        "dataType": "bigint",
+        "options": 10
+      },
+      "03hbawanipn83bdoqgicfaeka": {
+        "id": "03hbawanipn83bdoqgicfaeka",
+        "tableId": "03hbawanipn83bdoqgd1ayd8v",
+        "name": "manager_role",
+        "comment": "OWNER | STAFF",
+        "dataType": "varchar(20)",
+        "default": "'OWNER'",
+        "options": 8
+      },
+      "03hbawanipn83bdoqgj93a3bm": {
+        "id": "03hbawanipn83bdoqgj93a3bm",
+        "tableId": "03hbawanipn83bdoqgd1ayd8v",
+        "name": "assigned_by",
+        "comment": "권한 부여한 SYSTEM_ADMIN ID (감사 논리 ID)",
+        "dataType": "bigint",
+        "options": 0
+      },
+      "03hbawanipn83bdoqgldm4a1g": {
+        "id": "03hbawanipn83bdoqgldm4a1g",
+        "tableId": "03hbawanipn83bdoqgd1ayd8v",
+        "name": "assigned_at",
+        "comment": "권한 부여 시각",
+        "dataType": "timestamp",
+        "options": 8
+      },
+      "03hbawanipn83bdoqgpbxi14f": {
+        "id": "03hbawanipn83bdoqgpbxi14f",
+        "tableId": "03hbawanipn83bdoqgnebctm6",
+        "name": "user_id",
+        "comment": "사용자 ID (도메인 내부 FK)",
+        "dataType": "bigint",
+        "options": 10
+      },
+      "03hbawanipn83bdoqgrr0ur2v": {
+        "id": "03hbawanipn83bdoqgrr0ur2v",
+        "tableId": "03hbawanipn83bdoqgnebctm6",
+        "name": "store_id",
+        "comment": "음식점 ID (논리 참조, FK 없음)",
+        "dataType": "bigint",
+        "options": 10
+      },
+      "03hbawanipn83bdoqgtzi7ypu": {
+        "id": "03hbawanipn83bdoqgtzi7ypu",
+        "tableId": "03hbawanipn83bdoqgnebctm6",
+        "name": "created_at",
+        "comment": "즐겨찾기 등록 시각",
+        "dataType": "timestamp",
+        "options": 8
+      },
+      "03hbawanipn83bdoqgy2tty2h": {
+        "id": "03hbawanipn83bdoqgy2tty2h",
+        "tableId": "03hbawanipn83bdoqgv34u3k3",
+        "name": "id",
+        "comment": "내부 음식점 ID",
+        "dataType": "bigint",
+        "options": 3
+      },
+      "03hbawanipn83bdoqh0exgmob": {
+        "id": "03hbawanipn83bdoqh0exgmob",
+        "tableId": "03hbawanipn83bdoqgv34u3k3",
+        "name": "name",
+        "comment": "대표 상호명",
+        "dataType": "varchar(150)",
+        "options": 8
+      },
+      "03hbawanipn83bdoqh1mgrqsc": {
+        "id": "03hbawanipn83bdoqh1mgrqsc",
+        "tableId": "03hbawanipn83bdoqgv34u3k3",
+        "name": "normalized_name",
+        "comment": "공백·특수문자 제거 정규화 상호명 (검색·출처 병합용)",
+        "dataType": "varchar(150)",
+        "options": 8
+      },
+      "03hbawanipn83bdoqh3vmk3me": {
+        "id": "03hbawanipn83bdoqh3vmk3me",
+        "tableId": "03hbawanipn83bdoqgv34u3k3",
+        "name": "road_address",
+        "comment": "도로명 주소",
+        "dataType": "varchar(255)",
+        "options": 0
+      },
+      "03hbawanipn83bdoqh4vx5tvc": {
+        "id": "03hbawanipn83bdoqh4vx5tvc",
+        "tableId": "03hbawanipn83bdoqgv34u3k3",
+        "name": "jibun_address",
+        "comment": "지번 주소 (모범음식점 addrJibun 폴백)",
+        "dataType": "varchar(255)",
+        "options": 0
+      },
+      "03hbawanipn83bdoqh7jpkf06": {
+        "id": "03hbawanipn83bdoqh7jpkf06",
+        "tableId": "03hbawanipn83bdoqgv34u3k3",
+        "name": "district_code",
+        "comment": "시군구 코드 (부산 16개 구·군 표준화)",
+        "dataType": "varchar(30)",
+        "options": 0
+      },
+      "03hbawanipn83bdoqha6ijk2h": {
+        "id": "03hbawanipn83bdoqha6ijk2h",
+        "tableId": "03hbawanipn83bdoqgv34u3k3",
+        "name": "category_code",
+        "comment": "FoodType 9종: KOREAN|CHINESE|JAPANESE|WESTERN|FASTFOOD|SNACK|DESSERT|DRINK|ETC",
+        "dataType": "varchar(30)",
+        "default": "'ETC'",
+        "options": 8
+      },
+      "03hbawanipn83bdoqhcdpifo9": {
+        "id": "03hbawanipn83bdoqhcdpifo9",
+        "tableId": "03hbawanipn83bdoqgv34u3k3",
+        "name": "business_status",
+        "comment": "OPEN | CLOSED | UNKNOWN (공적 인허가 출처 우선)",
+        "dataType": "varchar(20)",
+        "default": "'OPEN'",
+        "options": 8
+      },
+      "03hbawanipn83bdoqhdjhzj8p": {
+        "id": "03hbawanipn83bdoqhdjhzj8p",
+        "tableId": "03hbawanipn83bdoqgv34u3k3",
+        "name": "phone",
+        "comment": "대표 전화번호",
+        "dataType": "varchar(40)",
+        "options": 0
+      },
+      "03hbawanipn83bdoqhfcjbggd": {
+        "id": "03hbawanipn83bdoqhfcjbggd",
+        "tableId": "03hbawanipn83bdoqgv34u3k3",
+        "name": "business_hours",
+        "comment": "영업시간 안내",
+        "dataType": "varchar(150)",
+        "options": 0
+      },
+      "03hbawanipn83bdoqhhm6onge": {
+        "id": "03hbawanipn83bdoqhhm6onge",
+        "tableId": "03hbawanipn83bdoqgv34u3k3",
+        "name": "description",
+        "comment": "매장 소개",
+        "dataType": "text",
+        "options": 0
+      },
+      "03hbawanipn83bdoqhjeayrde": {
+        "id": "03hbawanipn83bdoqhjeayrde",
+        "tableId": "03hbawanipn83bdoqgv34u3k3",
+        "name": "representative_menu",
+        "comment": "대표 메뉴 요약 (부산맛집 RPRSNTV_MENU)",
+        "dataType": "varchar(200)",
+        "options": 0
+      },
+      "03hbawanipn83bdoqhku54229": {
+        "id": "03hbawanipn83bdoqhku54229",
+        "tableId": "03hbawanipn83bdoqgv34u3k3",
+        "name": "latitude",
+        "comment": "위도 (위·경도 쌍 유효 시만 저장)",
+        "dataType": "decimal(10,7)",
+        "options": 0
+      },
+      "03hbawanipn83bdoqhnvzry1k": {
+        "id": "03hbawanipn83bdoqhnvzry1k",
+        "tableId": "03hbawanipn83bdoqgv34u3k3",
+        "name": "longitude",
+        "comment": "경도 (위·경도 쌍 유효 시만 저장)",
+        "dataType": "decimal(10,7)",
+        "options": 0
+      },
+      "03hbawanipn83bdoqhol4ueor": {
+        "id": "03hbawanipn83bdoqhol4ueor",
+        "tableId": "03hbawanipn83bdoqgv34u3k3",
+        "name": "image_url",
+        "comment": "대표 썸네일 URL (visitbusan.net 등)",
+        "dataType": "varchar(500)",
+        "options": 0
+      },
+      "03hbawanipn83bdoqhs7sjgcv": {
+        "id": "03hbawanipn83bdoqhs7sjgcv",
+        "tableId": "03hbawanipn83bdoqgv34u3k3",
+        "name": "is_exemplary",
+        "comment": "구·군 모범음식점 여부",
+        "dataType": "boolean",
+        "default": "false",
+        "options": 8
+      },
+      "03hbawanipn83bdoqhu0bplf5": {
+        "id": "03hbawanipn83bdoqhu0bplf5",
+        "tableId": "03hbawanipn83bdoqgv34u3k3",
+        "name": "is_good_price",
+        "comment": "착한가격업소 여부",
+        "dataType": "boolean",
+        "default": "false",
+        "options": 8
+      },
+      "03hbawanipn83bdoqhv7z4mbp": {
+        "id": "03hbawanipn83bdoqhv7z4mbp",
+        "tableId": "03hbawanipn83bdoqgv34u3k3",
+        "name": "is_kids_card",
+        "comment": "아동급식카드 가맹 여부",
+        "dataType": "boolean",
+        "default": "false",
+        "options": 8
+      },
+      "03hbawanipn83bdoqhxse98if": {
+        "id": "03hbawanipn83bdoqhxse98if",
+        "tableId": "03hbawanipn83bdoqgv34u3k3",
+        "name": "is_busan_food",
+        "comment": "부산맛집정보 등재 여부",
+        "dataType": "boolean",
+        "default": "false",
+        "options": 8
+      },
+      "03hbawanipn83bdoqhyicjiea": {
+        "id": "03hbawanipn83bdoqhyicjiea",
+        "tableId": "03hbawanipn83bdoqgv34u3k3",
+        "name": "created_at",
+        "comment": "최초 생성 시각",
+        "dataType": "timestamp",
+        "options": 8
+      },
+      "03hbawanipn83bdoqi1mwn8ea": {
+        "id": "03hbawanipn83bdoqi1mwn8ea",
+        "tableId": "03hbawanipn83bdoqgv34u3k3",
+        "name": "updated_at",
+        "comment": "최종 갱신 시각",
+        "dataType": "timestamp",
+        "options": 8
+      },
+      "03hbawanipn83bdoqi60uspmx": {
+        "id": "03hbawanipn83bdoqi60uspmx",
+        "tableId": "03hbawanipn83bdoqi43g2bss",
+        "name": "store_id",
+        "comment": "음식점 ID (도메인 내부 FK)",
+        "dataType": "bigint",
+        "options": 10
+      },
+      "03hbawanipn83bdoqi68s11go": {
+        "id": "03hbawanipn83bdoqi68s11go",
+        "tableId": "03hbawanipn83bdoqi43g2bss",
+        "name": "field_name",
+        "comment": "허용 필드명: business_hours | phone | description | image_url | representative_menu",
+        "dataType": "varchar(60)",
+        "options": 10
+      },
+      "03hbawanipn83bdoqi9mqd91r": {
+        "id": "03hbawanipn83bdoqi9mqd91r",
+        "tableId": "03hbawanipn83bdoqi43g2bss",
+        "name": "field_value",
+        "comment": "관리자 수정값",
+        "dataType": "text",
+        "options": 0
+      },
+      "03hbawanipn83bdoqiblkzpw0": {
+        "id": "03hbawanipn83bdoqiblkzpw0",
+        "tableId": "03hbawanipn83bdoqi43g2bss",
+        "name": "updated_by",
+        "comment": "수정 관리자 ID (논리 참조, FK 없음)",
+        "dataType": "bigint",
+        "options": 8
+      },
+      "03hbawanipn83bdoqid4a1egn": {
+        "id": "03hbawanipn83bdoqid4a1egn",
+        "tableId": "03hbawanipn83bdoqi43g2bss",
+        "name": "updated_at",
+        "comment": "수정 시각",
+        "dataType": "timestamp",
+        "options": 8
+      },
+      "03hbawanipn83bdoqigd9vijq": {
+        "id": "03hbawanipn83bdoqigd9vijq",
+        "tableId": "03hbawanipn83bdoqifk5k7ca",
+        "name": "id",
+        "comment": "메뉴 ID",
+        "dataType": "bigint",
+        "options": 3
+      },
+      "03hbawaniv2u6g7a1k01o5c5l": {
+        "id": "03hbawaniv2u6g7a1k01o5c5l",
+        "tableId": "03hbawanipn83bdoqifk5k7ca",
+        "name": "store_id",
+        "comment": "소속 음식점 ID (논리 참조, FK 없음)",
+        "dataType": "bigint",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1k2cd8s4p": {
+        "id": "03hbawaniv2u6g7a1k2cd8s4p",
+        "tableId": "03hbawanipn83bdoqifk5k7ca",
+        "name": "name",
+        "comment": "메뉴명",
+        "dataType": "varchar(120)",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1k3n0sy67": {
+        "id": "03hbawaniv2u6g7a1k3n0sy67",
+        "tableId": "03hbawanipn83bdoqifk5k7ca",
+        "name": "price_krw",
+        "comment": "가격 (원)",
+        "dataType": "bigint",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1k6ze5pkh": {
+        "id": "03hbawaniv2u6g7a1k6ze5pkh",
+        "tableId": "03hbawanipn83bdoqifk5k7ca",
+        "name": "description",
+        "comment": "메뉴 설명",
+        "dataType": "varchar(300)",
+        "options": 0
+      },
+      "03hbawaniv2u6g7a1k8979wuu": {
+        "id": "03hbawaniv2u6g7a1k8979wuu",
+        "tableId": "03hbawanipn83bdoqifk5k7ca",
+        "name": "image_url",
+        "comment": "메뉴 이미지 URL (선택)",
+        "dataType": "varchar(500)",
+        "options": 0
+      },
+      "03hbawaniv2u6g7a1k9uwc9w5": {
+        "id": "03hbawaniv2u6g7a1k9uwc9w5",
+        "tableId": "03hbawanipn83bdoqifk5k7ca",
+        "name": "is_signature",
+        "comment": "대표 메뉴 배지 여부",
+        "dataType": "boolean",
+        "default": "false",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1kd0rhj2m": {
+        "id": "03hbawaniv2u6g7a1kd0rhj2m",
+        "tableId": "03hbawanipn83bdoqifk5k7ca",
+        "name": "display_order",
+        "comment": "정렬 순서",
+        "dataType": "int",
+        "default": "0",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1keefffao": {
+        "id": "03hbawaniv2u6g7a1keefffao",
+        "tableId": "03hbawanipn83bdoqifk5k7ca",
+        "name": "created_at",
+        "comment": "등록 시각",
+        "dataType": "timestamp",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1kgvx7g7h": {
+        "id": "03hbawaniv2u6g7a1kgvx7g7h",
+        "tableId": "03hbawanipn83bdoqifk5k7ca",
+        "name": "updated_at",
+        "comment": "수정 시각",
+        "dataType": "timestamp",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1kjm3cxc0": {
+        "id": "03hbawaniv2u6g7a1kjm3cxc0",
+        "tableId": "03hbawaniv2u6g7a1khi9jva5",
+        "name": "id",
+        "comment": "리뷰 ID",
+        "dataType": "bigint",
+        "options": 3
+      },
+      "03hbawaniv2u6g7a1km5k1m58": {
+        "id": "03hbawaniv2u6g7a1km5k1m58",
+        "tableId": "03hbawaniv2u6g7a1khi9jva5",
+        "name": "store_id",
+        "comment": "대상 음식점 ID (논리 참조, FK 없음)",
+        "dataType": "bigint",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1knumw8xo": {
+        "id": "03hbawaniv2u6g7a1knumw8xo",
+        "tableId": "03hbawaniv2u6g7a1khi9jva5",
+        "name": "author_id",
+        "comment": "작성자 ID (논리 참조, FK 없음 · 탈퇴 시 유지)",
+        "dataType": "bigint",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1kqajeu92": {
+        "id": "03hbawaniv2u6g7a1kqajeu92",
+        "tableId": "03hbawaniv2u6g7a1khi9jva5",
+        "name": "title",
+        "comment": "리뷰 한 줄 제목",
+        "dataType": "varchar(150)",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1kr53k7g2": {
+        "id": "03hbawaniv2u6g7a1kr53k7g2",
+        "tableId": "03hbawaniv2u6g7a1khi9jva5",
+        "name": "body",
+        "comment": "리뷰 본문",
+        "dataType": "text",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1kuhs47d6": {
+        "id": "03hbawaniv2u6g7a1kuhs47d6",
+        "tableId": "03hbawaniv2u6g7a1khi9jva5",
+        "name": "rating",
+        "comment": "별점 (1~5)",
+        "dataType": "int",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1kwnknz94": {
+        "id": "03hbawaniv2u6g7a1kwnknz94",
+        "tableId": "03hbawaniv2u6g7a1khi9jva5",
+        "name": "image_url",
+        "comment": "리뷰 첨부 이미지 URL (선택)",
+        "dataType": "varchar(500)",
+        "options": 0
+      },
+      "03hbawaniv2u6g7a1ky84clud": {
+        "id": "03hbawaniv2u6g7a1ky84clud",
+        "tableId": "03hbawaniv2u6g7a1khi9jva5",
+        "name": "deleted_at",
+        "comment": "삭제 시각 (NULL이면 게시 중)",
+        "dataType": "timestamp",
+        "options": 0
+      },
+      "03hbawaniv2u6g7a1l0u72nvb": {
+        "id": "03hbawaniv2u6g7a1l0u72nvb",
+        "tableId": "03hbawaniv2u6g7a1khi9jva5",
+        "name": "deleted_by",
+        "comment": "삭제 수행자 ID (본인/매장관리자/시스템관리자, 논리 ID)",
+        "dataType": "bigint",
+        "options": 0
+      },
+      "03hbawaniv2u6g7a1l2is67lr": {
+        "id": "03hbawaniv2u6g7a1l2is67lr",
+        "tableId": "03hbawaniv2u6g7a1khi9jva5",
+        "name": "created_at",
+        "comment": "작성 시각",
+        "dataType": "timestamp",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1l4t9b8tx": {
+        "id": "03hbawaniv2u6g7a1l4t9b8tx",
+        "tableId": "03hbawaniv2u6g7a1khi9jva5",
+        "name": "updated_at",
+        "comment": "수정 시각",
+        "dataType": "timestamp",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1l6y5gr6v": {
+        "id": "03hbawaniv2u6g7a1l6y5gr6v",
+        "tableId": "03hbawaniv2u6g7a1l5wog6k5",
+        "name": "id",
+        "comment": "출처 레코드 ID",
+        "dataType": "bigint",
+        "options": 3
+      },
+      "03hbawaniv2u6g7a1l9o9n959": {
+        "id": "03hbawaniv2u6g7a1l9o9n959",
+        "tableId": "03hbawaniv2u6g7a1l5wog6k5",
+        "name": "store_id",
+        "comment": "연결된 대표 음식점 ID (논리 참조, 검토 대기 시 NULL)",
+        "dataType": "bigint",
+        "options": 0
+      },
+      "03hbawaniv2u6g7a1lcsdtg45": {
+        "id": "03hbawaniv2u6g7a1lcsdtg45",
+        "tableId": "03hbawaniv2u6g7a1l5wog6k5",
+        "name": "source_code",
+        "comment": "코드 PublicDataSource enum 키: BUSAN_FOOD | BUSAN_EXEMPLARY",
+        "dataType": "varchar(50)",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1lde2bxsq": {
+        "id": "03hbawaniv2u6g7a1lde2bxsq",
+        "tableId": "03hbawaniv2u6g7a1l5wog6k5",
+        "name": "external_key",
+        "comment": "출처별 외부 식별자 (UC_SEQ 또는 정규화 조합 키)",
+        "dataType": "varchar(150)",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1lf256jic": {
+        "id": "03hbawaniv2u6g7a1lf256jic",
+        "tableId": "03hbawaniv2u6g7a1l5wog6k5",
+        "name": "match_status",
+        "comment": "LINKED | PENDING_REVIEW | REJECTED_MERGE | UNLINKED",
+        "dataType": "varchar(25)",
+        "default": "'LINKED'",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1li3nkehn": {
+        "id": "03hbawaniv2u6g7a1li3nkehn",
+        "tableId": "03hbawaniv2u6g7a1l5wog6k5",
+        "name": "match_confidence",
+        "comment": "자동 매칭 유사도 점수 (0.00~100.00)",
+        "dataType": "decimal(5,2)",
+        "options": 0
+      },
+      "03hbawaniv2u6g7a1ljvnsxs6": {
+        "id": "03hbawaniv2u6g7a1ljvnsxs6",
+        "tableId": "03hbawaniv2u6g7a1l5wog6k5",
+        "name": "source_status",
+        "comment": "출처 기준 영업·지정 상태",
+        "dataType": "varchar(30)",
+        "options": 0
+      },
+      "03hbawaniv2u6g7a1lkxnt8t1": {
+        "id": "03hbawaniv2u6g7a1lkxnt8t1",
+        "tableId": "03hbawaniv2u6g7a1l5wog6k5",
+        "name": "source_updated_at",
+        "comment": "출처 기준일 (dataDay / specDate)",
+        "dataType": "timestamp",
+        "options": 0
+      },
+      "03hbawaniv2u6g7a1lneyd3g7": {
+        "id": "03hbawaniv2u6g7a1lneyd3g7",
+        "tableId": "03hbawaniv2u6g7a1l5wog6k5",
+        "name": "last_seen_at",
+        "comment": "마지막 수집 확인 시각",
+        "dataType": "timestamp",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1lqb0511p": {
+        "id": "03hbawaniv2u6g7a1lqb0511p",
+        "tableId": "03hbawaniv2u6g7a1l5wog6k5",
+        "name": "content_hash",
+        "comment": "변경 감지용 SHA-256 해시",
+        "dataType": "varchar(64)",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1lrhz51l0": {
+        "id": "03hbawaniv2u6g7a1lrhz51l0",
+        "tableId": "03hbawaniv2u6g7a1l5wog6k5",
+        "name": "normalized_payload",
+        "comment": "출처별 정규화 JSON 스냅샷",
+        "dataType": "text",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1lvd4018j": {
+        "id": "03hbawaniv2u6g7a1lvd4018j",
+        "tableId": "03hbawaniv2u6g7a1lt41ww8c",
+        "name": "id",
+        "comment": "동기화 실행 ID",
+        "dataType": "bigint",
+        "options": 3
+      },
+      "03hbawaniv2u6g7a1lxiooc4q": {
+        "id": "03hbawaniv2u6g7a1lxiooc4q",
+        "tableId": "03hbawaniv2u6g7a1lt41ww8c",
+        "name": "source_code",
+        "comment": "코드 PublicDataSource enum 키: BUSAN_FOOD | BUSAN_EXEMPLARY",
+        "dataType": "varchar(50)",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1lyzopgfn": {
+        "id": "03hbawaniv2u6g7a1lyzopgfn",
+        "tableId": "03hbawaniv2u6g7a1lt41ww8c",
+        "name": "operation_code",
+        "comment": "Retrofit 오퍼레이션 코드: BUSAN_FOOD_KR | BUSAN_EXEMPLARY_LIST",
+        "dataType": "varchar(60)",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1m0r8dbqo": {
+        "id": "03hbawaniv2u6g7a1m0r8dbqo",
+        "tableId": "03hbawaniv2u6g7a1lt41ww8c",
+        "name": "triggered_by",
+        "comment": "수동 실행한 SYSTEM_ADMIN ID (논리 ID, 자동 실행 시 NULL)",
+        "dataType": "bigint",
+        "options": 0
+      },
+      "03hbawaniv2u6g7a1m3g8p3nc": {
+        "id": "03hbawaniv2u6g7a1m3g8p3nc",
+        "tableId": "03hbawaniv2u6g7a1lt41ww8c",
+        "name": "trigger_type",
+        "comment": "MANUAL | SCHEDULED",
+        "dataType": "varchar(20)",
+        "default": "'MANUAL'",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1m5ntjz3d": {
+        "id": "03hbawaniv2u6g7a1m5ntjz3d",
+        "tableId": "03hbawaniv2u6g7a1lt41ww8c",
+        "name": "scope_key",
+        "comment": "조회 범위 키 (ALL / 구군 코드 등)",
+        "dataType": "varchar(100)",
+        "default": "'ALL'",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1m6o5bkik": {
+        "id": "03hbawaniv2u6g7a1m6o5bkik",
+        "tableId": "03hbawaniv2u6g7a1lt41ww8c",
+        "name": "status",
+        "comment": "RUNNING | SUCCESS | PARTIAL_SUCCESS | FAILED | CANCELLED",
+        "dataType": "varchar(20)",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1m9yoy8cu": {
+        "id": "03hbawaniv2u6g7a1m9yoy8cu",
+        "tableId": "03hbawaniv2u6g7a1lt41ww8c",
+        "name": "started_at",
+        "comment": "시작 시각",
+        "dataType": "timestamp",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1mbizaqtq": {
+        "id": "03hbawaniv2u6g7a1mbizaqtq",
+        "tableId": "03hbawaniv2u6g7a1lt41ww8c",
+        "name": "finished_at",
+        "comment": "종료 시각",
+        "dataType": "timestamp",
+        "options": 0
+      },
+      "03hbawaniv2u6g7a1mdbgkwgz": {
+        "id": "03hbawaniv2u6g7a1mdbgkwgz",
+        "tableId": "03hbawaniv2u6g7a1lt41ww8c",
+        "name": "inserted_count",
+        "comment": "신규 추가 건수",
+        "dataType": "int",
+        "default": "0",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1mebfraqd": {
+        "id": "03hbawaniv2u6g7a1mebfraqd",
+        "tableId": "03hbawaniv2u6g7a1lt41ww8c",
+        "name": "updated_count",
+        "comment": "수정 반영 건수",
+        "dataType": "int",
+        "default": "0",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1mgnqj8nr": {
+        "id": "03hbawaniv2u6g7a1mgnqj8nr",
+        "tableId": "03hbawaniv2u6g7a1lt41ww8c",
+        "name": "unchanged_count",
+        "comment": "변경 없음 건수",
+        "dataType": "int",
+        "default": "0",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1mjg0g4yc": {
+        "id": "03hbawaniv2u6g7a1mjg0g4yc",
+        "tableId": "03hbawaniv2u6g7a1lt41ww8c",
+        "name": "failed_count",
+        "comment": "실패 건수",
+        "dataType": "int",
+        "default": "0",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1mkcs0bng": {
+        "id": "03hbawaniv2u6g7a1mkcs0bng",
+        "tableId": "03hbawaniv2u6g7a1lt41ww8c",
+        "name": "error_code",
+        "comment": "실패 오류 코드 (TIMEOUT, HTTP_429 등)",
+        "dataType": "varchar(60)",
+        "options": 0
+      },
+      "03hbawaniv2u6g7a1mmwn80yt": {
+        "id": "03hbawaniv2u6g7a1mmwn80yt",
+        "tableId": "03hbawaniv2u6g7a1lt41ww8c",
+        "name": "error_message",
+        "comment": "민감정보 제거된 오류 요약",
+        "dataType": "varchar(500)",
+        "options": 0
+      },
+      "03hbawaniv2u6g7a1mrhmeoon": {
+        "id": "03hbawaniv2u6g7a1mrhmeoon",
+        "tableId": "03hbawaniv2u6g7a1moctw4g4",
+        "name": "prop_key",
+        "comment": "계층형 키 예: user.1.sysprops.appearance.theme / admin.data.api.busan-food.token / system.kakao.loopback_port",
+        "dataType": "varchar(200)",
+        "options": 2
+      },
+      "03hbawaniv2u6g7a1mt3jiytv": {
+        "id": "03hbawaniv2u6g7a1mt3jiytv",
+        "tableId": "03hbawaniv2u6g7a1moctw4g4",
+        "name": "scope_type",
+        "comment": "USER(개인설정) | ADMIN(관리자·API토큰) | SYSTEM(앱전역)",
+        "dataType": "varchar(20)",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1muagge2e": {
+        "id": "03hbawaniv2u6g7a1muagge2e",
+        "tableId": "03hbawaniv2u6g7a1moctw4g4",
+        "name": "owner_user_id",
+        "comment": "scope_type=USER일 때 논리 소유자 ID (ADMIN/SYSTEM은 NULL, FK 없음)",
+        "dataType": "bigint",
+        "options": 0
+      },
+      "03hbawaniv2u6g7a1mxm46wje": {
+        "id": "03hbawaniv2u6g7a1mxm46wje",
+        "tableId": "03hbawaniv2u6g7a1moctw4g4",
+        "name": "required_role",
+        "comment": "조회·수정 최소 권한: USER | STORE_ADMIN | SYSTEM_ADMIN",
+        "dataType": "varchar(20)",
+        "default": "'USER'",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1mzb96n83": {
+        "id": "03hbawaniv2u6g7a1mzb96n83",
+        "tableId": "03hbawaniv2u6g7a1moctw4g4",
+        "name": "category",
+        "comment": "APPEARANCE | API_TOKEN | MAP | CACHE | SYNC | DATABASE",
+        "dataType": "varchar(50)",
+        "options": 8
+      },
+      "03hbawaniv2u6g7a1n151n23s": {
+        "id": "03hbawaniv2u6g7a1n151n23s",
+        "tableId": "03hbawaniv2u6g7a1moctw4g4",
+        "name": "prop_value",
+        "comment": "설정값 (환경변수 주입 시 환경변수 우선)",
+        "dataType": "text",
+        "options": 0
+      },
+      "03hbawaniv2u6g7a1n249pcle": {
+        "id": "03hbawaniv2u6g7a1n249pcle",
+        "tableId": "03hbawaniv2u6g7a1moctw4g4",
+        "name": "value_type",
+        "comment": "STRING | INT | BOOLEAN | JSON | SECRET",
+        "dataType": "varchar(20)",
+        "default": "'STRING'",
+        "options": 8
+      },
+      "03hbawanj0kbysbgv1o5878tv": {
+        "id": "03hbawanj0kbysbgv1o5878tv",
+        "tableId": "03hbawaniv2u6g7a1moctw4g4",
+        "name": "is_secret",
+        "comment": "true면 UI 마스킹 및 로그·예외 출력 절대 금지",
+        "dataType": "boolean",
+        "default": "false",
+        "options": 8
+      },
+      "03hbawanj0kbysbgv1pzlk4uo": {
+        "id": "03hbawanj0kbysbgv1pzlk4uo",
+        "tableId": "03hbawaniv2u6g7a1moctw4g4",
+        "name": "description",
+        "comment": "속성 설명",
+        "dataType": "varchar(255)",
+        "options": 0
+      },
+      "03hbawanj0kbysbgv1r5fndo0": {
+        "id": "03hbawanj0kbysbgv1r5fndo0",
+        "tableId": "03hbawaniv2u6g7a1moctw4g4",
+        "name": "updated_by",
+        "comment": "마지막 수정자 논리 ID (FK 없음)",
+        "dataType": "bigint",
+        "options": 0
+      },
+      "03hbawanj0kbysbgv1u5yuefx": {
+        "id": "03hbawanj0kbysbgv1u5yuefx",
+        "tableId": "03hbawaniv2u6g7a1moctw4g4",
+        "name": "updated_at",
+        "comment": "수정 시각",
+        "dataType": "timestamp",
+        "options": 8
+      },
+      "03hbawrsisv2xm7be5t02oxha": {
+        "id": "03hbawrsisv2xm7be5t02oxha",
+        "tableId": "03hbawanipn83bdoqgv34u3k3",
+        "name": "origin_type",
+        "comment": "PUBLIC_DATA(공공데이터 생성) | MANUAL(관리자 직접 등록)",
+        "dataType": "varchar(20)",
+        "default": "'PUBLIC_DATA'",
+        "options": 8
+      },
+      "03hbawrsisv2wwyhudm9366zr": {
+        "id": "03hbawrsisv2wwyhudm9366zr",
+        "tableId": "03hbawanipn83bdoqgv34u3k3",
+        "name": "hidden_at",
+        "comment": "숨김(소프트 삭제) 시각. NULL이면 노출. 재동기화가 되살리지 않으며 연결 출처 레코드·리뷰·메뉴는 보존",
+        "dataType": "timestamp",
+        "options": 0
+      },
+      "03hbawrsisv28aufximpsyrpr": {
+        "id": "03hbawrsisv28aufximpsyrpr",
+        "tableId": "03hbawaniv2u6g7a1lt41ww8c",
+        "name": "request_url",
+        "comment": "쿼리스트링 제거한 실제 호출 URL (인증키·페이지·검색조건 미포함, 앱 버전 간 경로 변경 추적)",
+        "dataType": "varchar(500)",
+        "options": 0
+      }
+    },
+    "relationshipEntities": {
+      "03hbawanj0kbysbgv1vaq69w6": {
+        "id": "03hbawanj0kbysbgv1vaq69w6",
+        "relationshipType": 16,
+        "onDelete": 1,
+        "onUpdate": 1,
+        "start": {
+          "tableId": "03hbawanipn83bdoqfs3ejue5",
+          "columnIds": [
+            "03hbawanipn83bdoqfu277njh"
+          ]
+        },
+        "end": {
+          "tableId": "03hbawanipn83bdoqgd1ayd8v",
+          "columnIds": [
+            "03hbawanipn83bdoqgg0wnq5a"
+          ]
+        }
+      },
+      "03hbawanj0kbysbgv1x1e0iy3": {
+        "id": "03hbawanj0kbysbgv1x1e0iy3",
+        "relationshipType": 16,
+        "onDelete": 1,
+        "onUpdate": 1,
+        "start": {
+          "tableId": "03hbawanipn83bdoqfs3ejue5",
+          "columnIds": [
+            "03hbawanipn83bdoqfu277njh"
+          ]
+        },
+        "end": {
+          "tableId": "03hbawanipn83bdoqgnebctm6",
+          "columnIds": [
+            "03hbawanipn83bdoqgpbxi14f"
+          ]
+        }
+      },
+      "03hbawanj0kbysbgv1zsnny7y": {
+        "id": "03hbawanj0kbysbgv1zsnny7y",
+        "relationshipType": 16,
+        "onDelete": 1,
+        "onUpdate": 1,
+        "start": {
+          "tableId": "03hbawanipn83bdoqgv34u3k3",
+          "columnIds": [
+            "03hbawanipn83bdoqgy2tty2h"
+          ]
+        },
+        "end": {
+          "tableId": "03hbawanipn83bdoqi43g2bss",
+          "columnIds": [
+            "03hbawanipn83bdoqi60uspmx"
+          ]
+        }
+      }
+    },
+    "indexEntities": {
+      "03hbawanj0kbysbgv216wvb7r": {
+        "id": "03hbawanj0kbysbgv216wvb7r",
+        "name": "idx_store_manager_user",
+        "tableId": "03hbawanipn83bdoqgd1ayd8v",
+        "indexColumnIds": [
+          "03hbawanj0kbysbgv24h75kkg"
+        ],
+        "unique": false
+      },
+      "03hbawanj0kbysbgv24vsnmrh": {
+        "id": "03hbawanj0kbysbgv24vsnmrh",
+        "name": "idx_store_search_page",
+        "tableId": "03hbawanipn83bdoqgv34u3k3",
+        "indexColumnIds": [
+          "03hbawanj0kbysbgv28g5twak",
+          "03hbawanj0kbysbgv2966910e",
+          "03hbawanj0kbysbgv2b2eikyf",
+          "03hbawanj0kbysbgv2drgumyi"
+        ],
+        "unique": false
+      },
+      "03hbawanj0kbysbgv2fw0ydll": {
+        "id": "03hbawanj0kbysbgv2fw0ydll",
+        "name": "idx_store_cert_flags",
+        "tableId": "03hbawanipn83bdoqgv34u3k3",
+        "indexColumnIds": [
+          "03hbawanj0kbysbgv2hfee8uu",
+          "03hbawanj0kbysbgv2jmd9q4n",
+          "03hbawanj0kbysbgv2m6f9qjz"
+        ],
+        "unique": false
+      },
+      "03hbawanj0kbysbgv2mhw3b91": {
+        "id": "03hbawanj0kbysbgv2mhw3b91",
+        "name": "idx_menu_store_order",
+        "tableId": "03hbawanipn83bdoqifk5k7ca",
+        "indexColumnIds": [
+          "03hbawanj0kbysbgv2oqrx332",
+          "03hbawanj0kbysbgv2qdsgvvt"
+        ],
+        "unique": false
+      },
+      "03hbawanj0kbysbgv2sg3wk4i": {
+        "id": "03hbawanj0kbysbgv2sg3wk4i",
+        "name": "idx_review_store_created",
+        "tableId": "03hbawaniv2u6g7a1khi9jva5",
+        "indexColumnIds": [
+          "03hbawanj0kbysbgv2uim8tny",
+          "03hbawanj0kbysbgv2wy6p71d"
+        ],
+        "unique": false
+      },
+      "03hbawanj0kbysbgv2zadcgqd": {
+        "id": "03hbawanj0kbysbgv2zadcgqd",
+        "name": "idx_review_author_created",
+        "tableId": "03hbawaniv2u6g7a1khi9jva5",
+        "indexColumnIds": [
+          "03hbawanj0kbysbgv307o2afd",
+          "03hbawanj0kbysbgv33mbzlez"
+        ],
+        "unique": false
+      },
+      "03hbawanj0kbysbgv34mzeupz": {
+        "id": "03hbawanj0kbysbgv34mzeupz",
+        "name": "uq_source_record_ext_key",
+        "tableId": "03hbawaniv2u6g7a1l5wog6k5",
+        "indexColumnIds": [
+          "03hbawanj0kbysbgv36aoqekr",
+          "03hbawanj0kbysbgv39fcfb1g"
+        ],
+        "unique": true
+      },
+      "03hbawanj0kbysbgv3bp5ca4i": {
+        "id": "03hbawanj0kbysbgv3bp5ca4i",
+        "name": "idx_source_record_store",
+        "tableId": "03hbawaniv2u6g7a1l5wog6k5",
+        "indexColumnIds": [
+          "03hbawanj0kbysbgv3dx6nvpn"
+        ],
+        "unique": false
+      },
+      "03hbawanj0kbysbgv3eg9go83": {
+        "id": "03hbawanj0kbysbgv3eg9go83",
+        "name": "idx_source_record_match_status",
+        "tableId": "03hbawaniv2u6g7a1l5wog6k5",
+        "indexColumnIds": [
+          "03hbawanj0kbysbgv3h81t6e7"
+        ],
+        "unique": false
+      },
+      "03hbawanj0kbysbgv3j0zh6sf": {
+        "id": "03hbawanj0kbysbgv3j0zh6sf",
+        "name": "idx_sync_run_src_scope_time",
+        "tableId": "03hbawaniv2u6g7a1lt41ww8c",
+        "indexColumnIds": [
+          "03hbawanj0kbysbgv3lqdqxst",
+          "03hbawanj0kbysbgv3nc4beln",
+          "03hbawanj0kbysbgv3o86mcri"
+        ],
+        "unique": false
+      },
+      "03hbawanj0kbysbgv3rj4uvz3": {
+        "id": "03hbawanj0kbysbgv3rj4uvz3",
+        "name": "idx_sys_props_scope_owner",
+        "tableId": "03hbawaniv2u6g7a1moctw4g4",
+        "indexColumnIds": [
+          "03hbawanj0kbysbgv3sh4tfwp",
+          "03hbawanj0kbysbgv3u17sety"
+        ],
+        "unique": false
+      },
+      "03hbawanj0kbysbgv3xnb6y5l": {
+        "id": "03hbawanj0kbysbgv3xnb6y5l",
+        "name": "idx_sys_props_cat_role",
+        "tableId": "03hbawaniv2u6g7a1moctw4g4",
+        "indexColumnIds": [
+          "03hbawanj0kbysbgv3yuopl4z",
+          "03hbawanj0kbysbgv3zx0re16"
+        ],
+        "unique": false
+      }
+    },
+    "indexColumnEntities": {
+      "03hbawanj0kbysbgv24h75kkg": {
+        "id": "03hbawanj0kbysbgv24h75kkg",
+        "indexId": "03hbawanj0kbysbgv216wvb7r",
+        "columnId": "03hbawanipn83bdoqgg0wnq5a",
+        "orderType": 1
+      },
+      "03hbawanj0kbysbgv28g5twak": {
+        "id": "03hbawanj0kbysbgv28g5twak",
+        "indexId": "03hbawanj0kbysbgv24vsnmrh",
+        "columnId": "03hbawanipn83bdoqh7jpkf06",
+        "orderType": 1
+      },
+      "03hbawanj0kbysbgv2966910e": {
+        "id": "03hbawanj0kbysbgv2966910e",
+        "indexId": "03hbawanj0kbysbgv24vsnmrh",
+        "columnId": "03hbawanipn83bdoqha6ijk2h",
+        "orderType": 1
+      },
+      "03hbawanj0kbysbgv2b2eikyf": {
+        "id": "03hbawanj0kbysbgv2b2eikyf",
+        "indexId": "03hbawanj0kbysbgv24vsnmrh",
+        "columnId": "03hbawanipn83bdoqh1mgrqsc",
+        "orderType": 1
+      },
+      "03hbawanj0kbysbgv2drgumyi": {
+        "id": "03hbawanj0kbysbgv2drgumyi",
+        "indexId": "03hbawanj0kbysbgv24vsnmrh",
+        "columnId": "03hbawanipn83bdoqgy2tty2h",
+        "orderType": 1
+      },
+      "03hbawanj0kbysbgv2hfee8uu": {
+        "id": "03hbawanj0kbysbgv2hfee8uu",
+        "indexId": "03hbawanj0kbysbgv2fw0ydll",
+        "columnId": "03hbawanipn83bdoqhs7sjgcv",
+        "orderType": 1
+      },
+      "03hbawanj0kbysbgv2jmd9q4n": {
+        "id": "03hbawanj0kbysbgv2jmd9q4n",
+        "indexId": "03hbawanj0kbysbgv2fw0ydll",
+        "columnId": "03hbawanipn83bdoqhu0bplf5",
+        "orderType": 1
+      },
+      "03hbawanj0kbysbgv2m6f9qjz": {
+        "id": "03hbawanj0kbysbgv2m6f9qjz",
+        "indexId": "03hbawanj0kbysbgv2fw0ydll",
+        "columnId": "03hbawanipn83bdoqhv7z4mbp",
+        "orderType": 1
+      },
+      "03hbawanj0kbysbgv2oqrx332": {
+        "id": "03hbawanj0kbysbgv2oqrx332",
+        "indexId": "03hbawanj0kbysbgv2mhw3b91",
+        "columnId": "03hbawaniv2u6g7a1k01o5c5l",
+        "orderType": 1
+      },
+      "03hbawanj0kbysbgv2qdsgvvt": {
+        "id": "03hbawanj0kbysbgv2qdsgvvt",
+        "indexId": "03hbawanj0kbysbgv2mhw3b91",
+        "columnId": "03hbawaniv2u6g7a1kd0rhj2m",
+        "orderType": 1
+      },
+      "03hbawanj0kbysbgv2uim8tny": {
+        "id": "03hbawanj0kbysbgv2uim8tny",
+        "indexId": "03hbawanj0kbysbgv2sg3wk4i",
+        "columnId": "03hbawaniv2u6g7a1km5k1m58",
+        "orderType": 1
+      },
+      "03hbawanj0kbysbgv2wy6p71d": {
+        "id": "03hbawanj0kbysbgv2wy6p71d",
+        "indexId": "03hbawanj0kbysbgv2sg3wk4i",
+        "columnId": "03hbawaniv2u6g7a1l2is67lr",
+        "orderType": 1
+      },
+      "03hbawanj0kbysbgv307o2afd": {
+        "id": "03hbawanj0kbysbgv307o2afd",
+        "indexId": "03hbawanj0kbysbgv2zadcgqd",
+        "columnId": "03hbawaniv2u6g7a1knumw8xo",
+        "orderType": 1
+      },
+      "03hbawanj0kbysbgv33mbzlez": {
+        "id": "03hbawanj0kbysbgv33mbzlez",
+        "indexId": "03hbawanj0kbysbgv2zadcgqd",
+        "columnId": "03hbawaniv2u6g7a1l2is67lr",
+        "orderType": 1
+      },
+      "03hbawanj0kbysbgv36aoqekr": {
+        "id": "03hbawanj0kbysbgv36aoqekr",
+        "indexId": "03hbawanj0kbysbgv34mzeupz",
+        "columnId": "03hbawaniv2u6g7a1lcsdtg45",
+        "orderType": 1
+      },
+      "03hbawanj0kbysbgv39fcfb1g": {
+        "id": "03hbawanj0kbysbgv39fcfb1g",
+        "indexId": "03hbawanj0kbysbgv34mzeupz",
+        "columnId": "03hbawaniv2u6g7a1lde2bxsq",
+        "orderType": 1
+      },
+      "03hbawanj0kbysbgv3dx6nvpn": {
+        "id": "03hbawanj0kbysbgv3dx6nvpn",
+        "indexId": "03hbawanj0kbysbgv3bp5ca4i",
+        "columnId": "03hbawaniv2u6g7a1l9o9n959",
+        "orderType": 1
+      },
+      "03hbawanj0kbysbgv3h81t6e7": {
+        "id": "03hbawanj0kbysbgv3h81t6e7",
+        "indexId": "03hbawanj0kbysbgv3eg9go83",
+        "columnId": "03hbawaniv2u6g7a1lf256jic",
+        "orderType": 1
+      },
+      "03hbawanj0kbysbgv3lqdqxst": {
+        "id": "03hbawanj0kbysbgv3lqdqxst",
+        "indexId": "03hbawanj0kbysbgv3j0zh6sf",
+        "columnId": "03hbawaniv2u6g7a1lxiooc4q",
+        "orderType": 1
+      },
+      "03hbawanj0kbysbgv3nc4beln": {
+        "id": "03hbawanj0kbysbgv3nc4beln",
+        "indexId": "03hbawanj0kbysbgv3j0zh6sf",
+        "columnId": "03hbawaniv2u6g7a1m5ntjz3d",
+        "orderType": 1
+      },
+      "03hbawanj0kbysbgv3o86mcri": {
+        "id": "03hbawanj0kbysbgv3o86mcri",
+        "indexId": "03hbawanj0kbysbgv3j0zh6sf",
+        "columnId": "03hbawaniv2u6g7a1m9yoy8cu",
+        "orderType": 1
+      },
+      "03hbawanj0kbysbgv3sh4tfwp": {
+        "id": "03hbawanj0kbysbgv3sh4tfwp",
+        "indexId": "03hbawanj0kbysbgv3rj4uvz3",
+        "columnId": "03hbawaniv2u6g7a1mt3jiytv",
+        "orderType": 1
+      },
+      "03hbawanj0kbysbgv3u17sety": {
+        "id": "03hbawanj0kbysbgv3u17sety",
+        "indexId": "03hbawanj0kbysbgv3rj4uvz3",
+        "columnId": "03hbawaniv2u6g7a1muagge2e",
+        "orderType": 1
+      },
+      "03hbawanj0kbysbgv3yuopl4z": {
+        "id": "03hbawanj0kbysbgv3yuopl4z",
+        "indexId": "03hbawanj0kbysbgv3xnb6y5l",
+        "columnId": "03hbawaniv2u6g7a1mzb96n83",
+        "orderType": 1
+      },
+      "03hbawanj0kbysbgv3zx0re16": {
+        "id": "03hbawanj0kbysbgv3zx0re16",
+        "indexId": "03hbawanj0kbysbgv3xnb6y5l",
+        "columnId": "03hbawaniv2u6g7a1mxm46wje",
+        "orderType": 1
+      }
+    },
+    "memoEntities": {
+      "03hbawfyyajmyviaoialeibfh": {
+        "id": "03hbawfyyajmyviaoialeibfh",
+        "value": "[3단계 계정 권한 & FK 경계 원칙 (총 10테이블 · 물리 FK 3개)]\n• 권한: USER(일반) / STORE_ADMIN(복수 매장 소유) / SYSTEM_ADMIN(전체·API 토큰)\n• 물리 FK는 같은 도메인 내부 종속 관계 3개만 유지:\n  1) STORE -> STORE_OVERRIDE\n  2) APP_USER -> STORE_MANAGER\n  3) APP_USER -> USER_BOOKMARK\n• 도메인 간 참조는 물리 FK 없음 (논리 ID/Key):\n  - 회원 탈퇴 시 REVIEW 삭제 안 함 -> 미존재 시 '탈퇴한 사용자' 표시\n  - MENU_ITEM/REVIEW/STORE_MANAGER/USER_BOOKMARK/STORE_SOURCE_RECORD의 store_id는 논리 참조",
+        "ui": {
+          "x": 1773.5164835164835,
+          "y": 1420,
+          "width": 661.4835164835165,
+          "height": 270,
+          "color": "#875007"
+        }
+      },
+      "03hbawfyyfzfo86umzz51gpum": {
+        "id": "03hbawfyyfzfo86umzz51gpum",
+        "value": "[Retrofit2 경량 동기화 & SYS_PROPS 규약]\n• 정적 API 스펙(URL·HTTP 메서드·파서·토큰 키)은 코드(PublicDataSource enum + Retrofit2)에서 단일 관리 (DATA_SOURCE/SOURCE_ENDPOINT 테이블 제거)\n• 스키마·기본값은 Flyway db/migration(V1 스키마, V2 SYS_PROPS 기본값)이 원본, Hibernate는 validate만\n• DB에는 런타임 상태 2개만 유지: STORE_SOURCE_RECORD(중복방지·병합), SYNC_RUN(이력·오류)\n• SYS_PROPS (물리 FK 0개 · 환경변수 우선 -> H2 폴백):\n  - USER: user.{id}.sysprops.appearance.theme = LIGHT | DARK | SYSTEM\n  - ADMIN(SYSTEM_ADMIN 전용, is_secret=true): admin.data.api.busan-food.token, admin.data.api.busan-exemplary.token, admin.data.api.kakao-map.js_key\n  - SYSTEM: system.appearance.default_theme, system.kakao.loopback_port, system.cache.image.max_mb",
+        "ui": {
+          "x": 2465,
+          "y": 1420,
+          "width": 755,
+          "height": 270,
+          "color": "#305C83"
+        }
+      }
+    },
+    "tableGroupEntities": {
+      "03hbawanj0kbysbgv432h2m05": {
+        "id": "03hbawanj0kbysbgv432h2m05",
+        "name": "01 · Store Catalog",
+        "color": "#176346",
+        "ui": {
+          "x": 50,
+          "y": 680,
+          "width": 1331,
+          "height": 840
+        }
+      },
+      "03hbawanj0kbysbgv44yc31b7": {
+        "id": "03hbawanj0kbysbgv44yc31b7",
+        "name": "02 · Public Data & Sync",
+        "color": "#305C83",
+        "ui": {
+          "x": 1690,
+          "y": 500,
+          "width": 1121,
+          "height": 840
+        }
+      },
+      "03hbawanj0kbysbgv46bkhxvd": {
+        "id": "03hbawanj0kbysbgv46bkhxvd",
+        "name": "03 · Account & RBAC",
+        "color": "#875007",
+        "ui": {
+          "x": 50,
+          "y": 50,
+          "width": 1492,
+          "height": 552
+        }
+      },
+      "03hbawanj0kbysbgv48qbv7pb": {
+        "id": "03hbawanj0kbysbgv48qbv7pb",
+        "name": "04 · Menu & Review",
+        "color": "#124F39",
+        "ui": {
+          "x": 50,
+          "y": 1600,
+          "width": 1560,
+          "height": 370
+        }
+      },
+      "03hbawanj0kbysbgv49uusudi": {
+        "id": "03hbawanj0kbysbgv49uusudi",
+        "name": "05 · System Properties",
+        "color": "#A43A36",
+        "ui": {
+          "x": 1690,
+          "y": 50,
+          "width": 1531,
+          "height": 370
+        }
+      }
+    }
+  }
+}

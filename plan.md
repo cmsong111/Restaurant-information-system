@@ -64,9 +64,24 @@ Zustand처럼 화면이 필요한 상태만 구독하고, Flutter Provider처럼
 
 테마 코드는 프로젝트 소스의 `ui.theme`에 둔다. 공통 컴포넌트는 `ui.components`에서 Swing 기본 위젯을 조합한다. 앱 진입점에서 `UIManager` 기본값을 적용하고, 공통 컴포넌트와 화면은 테마가 제공하는 값을 사용한다.
 
+### RSIS Figma 디자인 시스템
+
+| Figma 페이지 | Swing 구현 기준 |
+| --- | --- |
+| [01 · Foundations](https://www.figma.com/design/26dro9nlRAhnZ4harI1uVD/RSIS?node-id=0-1) | 팔레트와 역할별 색상(`Light`/`Dark` 2개 모드 지원), 간격·모서리·컨트롤 크기 변수 100개를 `AppTheme`의 기준으로 삼는다. Pretendard Regular·Medium·SemiBold·Bold 텍스트 스타일 7개와 Elevation/Focus Effect Style 4개를 적용한다. |
+| [02 · Swing Base Components](https://www.figma.com/design/26dro9nlRAhnZ4harI1uVD/RSIS?node-id=4-84) | `Swing/Button`, `SearchField`, `FilterChip`, `StatusBadge`, `TextField`, `TextArea`, `ComboBox`, `Checkbox`, `RadioButton`, `TabBar`, `Pagination`, `ProgressBar`, `ToastBanner`, `TableRow`, `Dialog` 등 Swing 기본 컴포넌트 15종을 기준으로 삼는다. |
+| [03 · Feature Widgets](https://www.figma.com/design/26dro9nlRAhnZ4harI1uVD/RSIS?node-id=18-51) | 권한별 사이드바, 9종 업종 필터, 인증 배지, 별점, 메뉴·리뷰 카드, 오늘의 추천, 카카오 지도, 동기화·출처 병합, 관리자 덮어쓰기, 테마 모드(`라이트/다크/시스템 설정`), `SYS_PROPS` 행, 오픈소스 라이선스 행 등 도메인 기능 위젯 20종을 기준으로 삼는다. |
+| [04 · Desktop Examples](https://www.figma.com/design/26dro9nlRAhnZ4harI1uVD/RSIS?node-id=4-85) | 1440×920 전체 화면 예제 13종 — [음식점 탐색](https://www.figma.com/design/26dro9nlRAhnZ4harI1uVD/RSIS?node-id=11-2), [데이터 동기화](https://www.figma.com/design/26dro9nlRAhnZ4harI1uVD/RSIS?node-id=11-184), [검색 결과 없음](https://www.figma.com/design/26dro9nlRAhnZ4harI1uVD/RSIS?node-id=11-367), [상세 메뉴·리뷰](https://www.figma.com/design/26dro9nlRAhnZ4harI1uVD/RSIS?node-id=24-261), [오늘의 추천·즐겨찾기](https://www.figma.com/design/26dro9nlRAhnZ4harI1uVD/RSIS?node-id=24-445), [로그인](https://www.figma.com/design/26dro9nlRAhnZ4harI1uVD/RSIS?node-id=24-605), [회원가입](https://www.figma.com/design/26dro9nlRAhnZ4harI1uVD/RSIS?node-id=34-790), [계정·내 리뷰](https://www.figma.com/design/26dro9nlRAhnZ4harI1uVD/RSIS?node-id=25-508), [관리자 매장 관리](https://www.figma.com/design/26dro9nlRAhnZ4harI1uVD/RSIS?node-id=25-676), [다이얼로그·출처 병합 검토](https://www.figma.com/design/26dro9nlRAhnZ4harI1uVD/RSIS?node-id=25-829), [설정·SYS_PROPS·테마](https://www.figma.com/design/26dro9nlRAhnZ4harI1uVD/RSIS?node-id=38-752), [관리자 매장 상세](https://www.figma.com/design/26dro9nlRAhnZ4harI1uVD/RSIS?node-id=39-846), [앱 정보·오픈소스 라이선스](https://www.figma.com/design/26dro9nlRAhnZ4harI1uVD/RSIS?node-id=44-998). |
+
+테마 모드는 `LIGHT`(라이트), `DARK`(다크), `SYSTEM`(OS 시스템 설정에 따름) 3가지를 지원하며, 선택한 값은 로컬 H2 `SYS_PROPS` 테이블에 저장하고 앱 시작 시 복원한다. 로그인 사용자는 `user.{id}.sysprops.appearance.theme`, 비로그인 상태는 `system.appearance.default_theme`(기본 `SYSTEM`)를 사용한다.
+
+Figma 예제의 1440×920은 데스크톱 기준 크기다. Swing에서는 창 크기에 따라 목록과 상세 패널이 조정되도록 레이아웃과 스크롤을 구성한다. 지도 예시는 상세 패널 안에서 카카오 지도가 들어갈 위치를 보여주며, 음식점 정보와 동기화 이력은 화면 검토용 샘플이다.
+
+Pretendard는 필요한 네 가지 웨이트를 라이선스와 함께 앱 리소스에 포함한다. 첫 화면을 만들기 전에 `AppThemeDefaults`에서 로드해 메뉴·대화상자·목록에도 같은 서체와 역할별 스타일을 적용한다. 시스템에 Pretendard가 설치되지 않은 환경에서도 Fat JAR에 포함된 글꼴로 표시되는지 확인한다. [Pretendard 1.3.9](https://github.com/orioncactus/pretendard/releases/tag/v1.3.9)
+
 | 영역 | 첫 구현 |
 | --- | --- |
-| `AppTheme` | 민트 계열 강조색, 배경·표면·텍스트·테두리·포커스·위험 색상, 한글 글꼴, 글자 크기, 간격 |
+| `AppTheme` | Figma 역할별 색상, Pretendard 타이포그래피, 간격·모서리·컨트롤 크기 |
 | `AppThemeDefaults` | 첫 화면 생성 전 공통 폰트, 기본 색상, 포커스 스타일을 Swing에 적용 |
 | 공통 컴포넌트 | 기본·보조·삭제 버튼, 폼 필드와 오류, 헤더, 검색·필터 바, 음식점 행, 상태 배지, 로딩·오류 패널 |
 | 확인 화면 | 개발용 미리보기에서 기본·선택·포커스·비활성·오류 상태를 비교 |
@@ -91,70 +106,78 @@ Java SE 환경에서 Jakarta Persistence와 Hibernate를 사용한다. 기본 DB
 
 앱당 `EntityManagerFactory` 한 개를 만들고 작업마다 `EntityManager`를 열고 닫는다. 원격 응답을 기다리는 동안 DB 트랜잭션을 열어 두지 않는다.
 
-### Entity 기반 DDL과 `data.sql` 초기화
+- **부트스트랩 방식**: DB 경로를 실행 시점에 정해야 하므로 `persistence.xml` 대신 Jakarta Persistence 3.2의 `PersistenceConfiguration`(Hibernate `HibernatePersistenceConfiguration`)으로 Entity 클래스 목록과 속성을 코드에서 명시한다. Fat JAR에서 클래스패스 스캔에 의존하지 않는다.
+- **커넥션 풀**: 단일 사용자 데스크톱이므로 Hibernate 기본 풀을 작은 크기(실행기 스레드 수 + 1)로 사용하고, 경고 로그와 종료 시 연결 반납을 Fat JAR에서 확인한다. 연결 누수나 대기 문제가 확인되면 HikariCP(`hibernate-hikaricp`)를 비교한다.
+- **중복 실행**: 같은 사용자가 앱을 두 번 실행하면 두 번째 프로세스는 H2 파일 잠금에서 실패한다. DB를 열기 전에 `${user.home}/.restaurant-information-system/app.lock`에 `FileChannel.tryLock()`을 걸어 "이미 실행 중" 안내를 먼저 표시하고, H2 잠금 오류는 다른 프로그램이 DB를 연 경우로 구분해 안내한다.
+- **스레드 인터럽트**: H2 파일 DB를 읽는 스레드를 인터럽트하면 파일 채널이 닫혀 DB 전체가 닫힐 수 있다. DB 작업의 취소는 `Future.cancel(false)`와 요청 ID 확인으로 처리하고, 오래 걸리는 쿼리는 JDBC 쿼리 타임아웃으로 제한한다. 인터럽트 취소(`cancel(true)`)는 HTTP·이미지 작업에만 사용한다.
+- **H2 버전 고정**: H2는 메이저·마이너 버전 사이에 파일 형식이 호환되지 않을 수 있다. 버전 카탈로그에 H2 버전을 고정하고, 올릴 때는 이전 버전으로 만든 DB를 여는 테스트와 `SCRIPT`/`RUNSCRIPT` 기반 내보내기·가져오기 절차를 함께 준비한다.
+- **비밀값 보관 한계**: `SYS_PROPS`의 API 토큰은 H2 파일에 평문으로 저장된다. `is_secret`은 화면 마스킹과 로그 차단을 뜻할 뿐 암호화가 아니다. 공유 PC에서는 환경변수 주입을 권장하고, 설정 화면에 이 저장 방식을 표시한다. 필요해지면 H2 파일 암호화(`CIPHER=AES`)나 OS 자격 증명 저장소를 검토한다. 카카오 JavaScript 키는 웹뷰로 전달되는 공개 키이므로 등록 도메인 제한이 실제 보호 수단이다.
 
-- JPA Entity 매핑을 스키마의 기준으로 삼는다. 테이블·컬럼·연관관계·유일성 제약·인덱스는 Entity에 선언한다. 앱 관리 테이블이 없는 새 DB에서는 `hibernate.hbm2ddl.auto=create-only`로 Hibernate가 DDL을 생성하고 적용한다. 기존 DB를 열 때는 `hibernate.hbm2ddl.auto=validate`로 동작한다. 일부 테이블만 생성됐거나 기존 스키마가 모델과 맞지 않으면 오류와 DB 경로를 표시한다. Flyway는 이번 범위에서 보류한다. [Hibernate DDL 동작](https://docs.hibernate.org/orm/7.4/javadocs/org/hibernate/tool/schema/Action.html) · [설정값 목록](https://docs.hibernate.org/orm/7.4/javadocs/constant-values.html#org.hibernate.tool.schema.Action.ACTION_CREATE_ONLY)
-- `data.sql`에는 두 공공데이터 출처와 호출 경로처럼 첫 실행에 필요한 기본값을 둔다. Hibernate가 Entity 기반 테이블을 준비한 뒤 앱 초기화 코드가 스크립트를 실행한다. 기존 DB의 초기화 완료 상태도 같은 코드에서 확인한다.
-- 초기 데이터 삽입과 초기화 완료 표시는 같은 트랜잭션에서 커밋한다. 실패하면 롤백하고 다음 실행에서 다시 시도한다. 정상적으로 초기화된 DB를 열 때는 기존 데이터를 읽는다. 공공 API 수집 결과, 수정한 기본값, 동기화 이력이 재시작 후에도 유지되는지 테스트한다.
+### Flyway 마이그레이션과 기본값
 
-| DB 모델 | 저장할 정보 |
+스키마 생성·변경과 기본값 적재는 Flyway가 맡고, Hibernate는 DDL을 만들지 않고 매핑 검증만 한다. 신규/기존 DB 판별, 초기화 완료 표시, 스키마 버전 기록을 앱 코드에서 따로 구현하지 않는다. [Flyway 문서](https://documentation.red-gate.com/flyway)
+
+- **원본**: 스키마의 원본은 `src/main/resources/db/migration/V{번호}__{설명}.sql`이다. [docs/rsis-tobe.erd.json](./docs/rsis-tobe.erd.json)은 설계 문서, JPA Entity는 매핑이다. 셋이 어긋나지 않도록 "Flyway 적용 후 Hibernate `validate`" 테스트를 CI에서 실행한다.
+- **부팅 순서**: `Flyway.configure().dataSource(jdbcUrl, ...).locations("classpath:db/migration").load().migrate()` → `hibernate.hbm2ddl.auto=validate`로 `EntityManagerFactory`를 만든다. 빈 DB, 이전 버전 DB, 최신 DB 모두 같은 경로를 탄다. 적용 이력은 Flyway가 만드는 `flyway_schema_history` 테이블에 남는다(도메인 10테이블과 별도).
+- **첫 마이그레이션**: `V1__create_schema.sql`(10테이블, 도메인 내부 FK 3개, 유일성 제약·인덱스)과 `V2__seed_sys_props.sql`(`system.appearance.default_theme`, `system.kakao.loopback_port`, `system.cache.image.max_mb` 기본값)로 시작한다. 음식점·계정 샘플은 마이그레이션에 넣지 않는다. SQL 초안은 Hibernate 스키마 내보내기로 Entity에서 뽑아 참고하되, 제약 이름과 인덱스를 검토해 손으로 확정한다.
+- **변경 규칙**: 커밋된 마이그레이션 파일은 수정하지 않고(체크섬 검증) 새 버전을 추가한다. 이후 마이그레이션은 사용자가 바꾼 설정값을 덮어쓰지 않도록 새 키만 `INSERT`한다. 1.0 이전 개발 중에 V1을 고쳐야 하면 개발 DB를 지우고 다시 만든다.
+- **실패 처리**: H2의 DDL은 자동 커밋되므로 마이그레이션이 중간에 실패하면 일부만 적용될 수 있다. 파일 하나를 작게 유지하고, 실패하면 DB 경로와 실패한 버전을 표시한 뒤 종료한다. 앱은 `clean`(기본 비활성 유지)이나 `repair`를 자동 실행하지 않는다. DB가 앱보다 새 버전이면(구버전 앱 실행) Flyway 검증 오류를 "더 새 버전 앱으로 만든 DB" 안내로 바꿔 보여준다.
+- 정적 공공 API 스펙(기본 URL, 상대 경로, HTTP 메서드, 파서, 토큰 키 이름)은 Retrofit2 인터페이스와 `PublicDataSource` enum 코드에서 단일 관리한다.
+- 공공 API 수집 결과, 수정한 기본값, 동기화 이력이 재시작 후에도 유지되는지, 이전 버전 마이그레이션까지만 적용된 DB가 최신 버전으로 올라가는지 테스트한다.
+
+| DB 모델 (경량화 10테이블 · [rsis-tobe.erd.json](./docs/rsis-tobe.erd.json)) | 저장할 정보 |
 | --- | --- |
-| `Store` | 내부 ID, 조회에 사용할 이름·주소·업종·좌표·영업 상태 |
-| `DataSource` | 제공 기관, 데이터셋 ID, 포털 상세 링크, API 기본 주소 |
-| `SourceEndpoint` | 출처의 오퍼레이션 코드, HTTP 메서드, 상대 경로 |
-| `StoreSourceRecord` | 음식점과 출처 레코드의 연결, 출처별 레코드 키, 출처 수정 시각(제공 시), 수집 시각, 변경 감지용 해시와 출처별 값 |
-| `SyncRun` | 호출한 엔드포인트, 실행 당시의 쿼리 없는 요청 URL, 조회 범위, 시작·종료 시각, 결과, 추가·수정·변경 없음·실패 건수 및 오류 |
-| `SyncChange` | 동기화 실행 중 변경된 출처 레코드, 당시 연결된 음식점, 변경 유형과 필드별 이전·이후 값 |
-| `SyncCheckpoint` | 증분 조회 엔드포인트와 범위의 마지막 성공 위치 |
+| `Store` (`STORE`) | 내부 ID, 조회에 사용할 이름·주소·업종·영업시간·인증 플래그·좌표·영업 상태 |
+| `StoreOverride` (`STORE_OVERRIDE`) | 매장 관리자 수정값 보호 (`STORE` 내부 FK) |
+| `StoreSourceRecord` (`STORE_SOURCE_RECORD`) | 음식점 논리 ID(`store_id`), 코드 출처 키(`source_code`), 외부 레코드 키, 병합 상태·유사도, 출처 기준일, 변경 감지 해시 및 정규화 스냅샷 |
+| `SyncRun` (`SYNC_RUN`) | `source_code`, `operation_code`, 실행자 논리 ID, 조회 범위, 시작·종료 시각, 결과, 추가·수정·변경 없음·실패 건수 및 오류 요약 |
+| `AppUser` (`APP_USER`) | 이메일, 비밀번호 해시, 표시 이름, 3단계 권한(`USER`/`STORE_ADMIN`/`SYSTEM_ADMIN`), 상태 |
+| `StoreManager` (`STORE_MANAGER`) | `STORE_ADMIN`의 복수 매장 소유 매핑 (`APP_USER` 내부 FK, `store_id` 논리 참조) |
+| `UserBookmark` (`USER_BOOKMARK`) | 사용자 즐겨찾기 (`APP_USER` 내부 FK, `store_id` 논리 참조) |
+| `MenuItem` (`MENU_ITEM`) | 매장 메뉴·가격(원)·대표 메뉴 여부 (`store_id` 논리 참조) |
+| `Review` (`REVIEW`) | 사용자 방문 리뷰·별점·소프트 삭제 (`store_id`·`author_id` 논리 참조, 탈퇴 시 유지) |
+| `SysProp` (`SYS_PROPS`) | 독립 계층형 설정·API 토큰 저장소 (물리 FK 없음, `user.{id}.sysprops.*` / `admin.data.api.*.token` / `system.*`) |
 
-### 카탈로그와 동기화 ERD
+> 정적 API 메타데이터(`DATA_SOURCE`, `SOURCE_ENDPOINT`)는 Retrofit2/Enum 코드로 일원화했고, 필드별 JSON diff(`SYNC_CHANGE`)는 Logback 로그로, 증분 커서(`SYNC_CHECKPOINT`)는 향후 증분 API 도입 시 `SYS_PROPS` 또는 별도 테이블로 확장한다.
+
+### 카탈로그와 동기화 ERD (경량화 요약 · 전체 원본: [docs/rsis-tobe.erd.json](./docs/rsis-tobe.erd.json))
 
 ```mermaid
 erDiagram
-    STORE o|--o{ STORE_SOURCE_RECORD : "연결"
-    DATA_SOURCE ||--o{ STORE_SOURCE_RECORD : "제공"
-    DATA_SOURCE ||--o{ SOURCE_ENDPOINT : "호출 기능"
-    SOURCE_ENDPOINT ||--o{ SYNC_RUN : "실행"
-    SOURCE_ENDPOINT ||--o{ SYNC_CHECKPOINT : "조회 범위별 위치"
-    SYNC_RUN ||--o{ SYNC_CHANGE : "변경 기록"
-    STORE_SOURCE_RECORD ||--o{ SYNC_CHANGE : "변경 대상"
-    STORE o|--o{ SYNC_CHANGE : "변경 당시 연결"
+    STORE ||--o{ STORE_OVERRIDE : "도메인 내부 FK"
+    APP_USER ||--o{ STORE_MANAGER : "도메인 내부 FK"
+    APP_USER ||--o{ USER_BOOKMARK : "도메인 내부 FK"
 
     STORE {
         bigint id PK
         string name
         string normalized_name
         string road_address
+        string jibun_address
         string district_code
         string category_code
         string business_status
         string phone
+        string business_hours
+        string representative_menu
         decimal latitude
         decimal longitude
         string image_url
+        boolean is_exemplary
+        boolean is_good_price
+        boolean is_kids_card
+        boolean is_busan_food
+        string origin_type "PUBLIC_DATA | MANUAL"
+        timestamp hidden_at "소프트 삭제"
         timestamp updated_at
-    }
-    DATA_SOURCE {
-        bigint id PK
-        string source_code UK
-        string provider_name
-        string dataset_id
-        string catalog_url
-        string api_base_url
-    }
-    SOURCE_ENDPOINT {
-        bigint id PK
-        bigint data_source_id FK
-        string operation_code
-        string http_method
-        string relative_path
     }
     STORE_SOURCE_RECORD {
         bigint id PK
-        bigint store_id FK
-        bigint data_source_id FK
+        bigint store_id "논리 참조"
+        string source_code "PublicDataSource enum"
         string external_key
         string match_status
+        decimal match_confidence
         string source_status
         timestamp source_updated_at
         timestamp last_seen_at
@@ -163,8 +186,11 @@ erDiagram
     }
     SYNC_RUN {
         bigint id PK
-        bigint source_endpoint_id FK
-        string request_url
+        string source_code
+        string operation_code
+        string request_url "쿼리 제거"
+        bigint triggered_by "논리 ID"
+        string trigger_type
         string scope_key
         string status
         timestamp started_at
@@ -174,81 +200,101 @@ erDiagram
         int unchanged_count
         int failed_count
         string error_code
+        string error_message "마스킹"
     }
-    SYNC_CHANGE {
-        bigint id PK
-        bigint sync_run_id FK
-        bigint source_record_id FK
-        bigint store_id FK
-        string change_type
-        text field_diff
-    }
-    SYNC_CHECKPOINT {
-        bigint source_endpoint_id PK, FK
-        string scope_key PK
-        string cursor_value
+    SYS_PROPS {
+        string prop_key PK
+        string scope_type
+        bigint owner_user_id "논리 ID"
+        string required_role
+        string category
+        text prop_value
+        string value_type
+        boolean is_secret
         timestamp updated_at
     }
 ```
 
-- **검색 기준**은 `STORE`다. 앱 내부 ID를 고정하고, 외부 레코드는 `STORE_SOURCE_RECORD`의 `UNIQUE(data_source_id, external_key)`로 식별한다. 첫 출처의 키는 부산맛집정보의 `UC_SEQ`다. 출처 간 일치가 불확실하면 `store_id`를 비워 두고 검토 대기로 남긴다. 변경 이력의 `store_id`도 당시 미연결 상태였다면 비어 있을 수 있다.
+- **검색 기준**은 `STORE`다. 앱 내부 ID를 고정하고, 외부 레코드는 `STORE_SOURCE_RECORD`의 `UNIQUE(source_code, external_key)`로 식별한다. 첫 출처의 키는 부산맛집정보의 `UC_SEQ`다. 출처 간 일치가 불확실하면 `store_id`를 비워 두고 검토 대기로 남긴다.
 - **대표 값과 출처 값**을 각각 유지한다. 예를 들어 부산맛집의 사진·소개와 인허가 데이터의 주소·영업 상태를 출처별로 보관하고, 정해진 우선순위에 따라 `STORE`의 검색용 값을 갱신한다. 시군구 코드는 정규화하고, 좌표는 위·경도 쌍으로 변환한 경우에만 저장한다.
-- **동기화 요약과 변경 상세**를 각각 조회할 수 있게 한다. `SYNC_RUN`은 실패·취소도 기록하고, `SYNC_CHANGE`는 추가·수정·연결 변경 등 실제 변경된 레코드에만 남긴다. 출처 값, 음식점 반영, 변경 이력, 체크포인트는 같은 커밋 단위에 포함한다. 실패한 커밋을 되돌린 뒤 실행의 실패 상태를 기록한다. 이미 연결된 레코드는 후속 동기화에 없더라도 이력을 보존한다.
-- `SOURCE_ENDPOINT`에는 `UNIQUE(data_source_id, operation_code)`를 적용한다. 동일 데이터셋의 목록 조회와 이력 조회는 각각의 오퍼레이션으로 관리한다. 증분 체크포인트는 엔드포인트와 조회 범위의 조합으로 식별한다.
-- 첫 인덱스 후보는 `STORE(district_code, category_code, normalized_name, id)`, `STORE_SOURCE_RECORD(store_id)`, `SYNC_RUN(source_endpoint_id, scope_key, started_at)`, `SYNC_CHANGE(store_id, sync_run_id)`다. 실제 필터 조합과 정렬로 실행 계획을 확인한다.
+- **동기화 실행 이력**은 `SYNC_RUN`에 성공·부분성공·실패·취소 요약을 모두 기록하고, 상세 변경 내역은 Logback 로그로 남긴다. 출처 레코드 갱신과 `STORE` 반영은 짧은 트랜잭션으로 커밋하며, 실패 시 롤백 후 실행의 실패 상태를 기록한다. 이미 연결된 레코드는 후속 동기화에 없더라도 이력을 보존한다.
+- `SYS_PROPS`는 로컬 사용자 홈 H2 DB에 저장하는 **독립 계층형 스코프 설정 테이블(물리 FK 없음)**이다(`prop_key PK`, `scope_type`, `owner_user_id` 논리 ID, `required_role`, `category`, `prop_value`, `value_type`, `is_secret`, `updated_by`, `updated_at`). 전체 TO-BE ERD 원본은 [docs/rsis-tobe.erd.json](./docs/rsis-tobe.erd.json)을 기준으로 관리한다.
+  - **외래키(FK) 경계 원칙**: **같은 도메인 내부의 강한 종속 관계 3개(`STORE→STORE_OVERRIDE`, `APP_USER→STORE_MANAGER`, `APP_USER→USER_BOOKMARK`)만 물리 FK를 둔다.** 도메인 간 참조(`REVIEW.author_id`, `MENU_ITEM/REVIEW/STORE_MANAGER/USER_BOOKMARK/STORE_SOURCE_RECORD.store_id`, `SYS_PROPS` 전체 및 감사 컬럼)는 물리 FK 없이 논리 ID/Key로 연결한다. 따라서 회원 탈퇴 시에도 `REVIEW`는 삭제되지 않고 유지되며, 조회 시 작성자 계정이 없으면 `"탈퇴한 사용자"`로 표시한다.
+  - **사용자별 개인 설정 (`scope_type = USER`, `owner_user_id = 논리 사용자 ID`)**: `user.{id}.sysprops.appearance.theme`(`LIGHT`|`DARK`|`SYSTEM`), `user.{id}.sysprops.search.default_district` 등 본인 계정 또는 `SYSTEM_ADMIN`만 조회·수정.
+  - **시스템 관리자 전용 API 토큰 (`scope_type = ADMIN`, `required_role = SYSTEM_ADMIN`, `is_secret = true`)**: `admin.data.api.busan-food.token`, `admin.data.api.busan-exemplary.token`, `admin.data.api.kakao-map.js_key`. 코드의 `PublicDataSource` enum이 해당 키를 참조한다.
+  - **시스템 전역 (`scope_type = SYSTEM`)**: `system.appearance.default_theme`(`SYSTEM`), `system.kakao.loopback_port`(`18765`), `system.cache.image.max_mb`(`200`).
+  - **보안 우선순위**: 실행 시 **환경변수(`ODCLOUD_API_KEY`, `KAKAO_JS_KEY`)가 주입되면 `SYS_PROPS`보다 우선**하며, `is_secret = true` 항목은 UI에서 마스킹하고 로그·예외 메시지에 절대 남기지 않는다.
+- 계정 권한은 **3단계(`APP_USER.role`)**로 분리한다: ① `USER`(일반 사용자: 탐색·추천·즐겨찾기 `USER_BOOKMARK`·본인 리뷰·본인 `user.{id}.sysprops.*`), ② `STORE_ADMIN`(매장 관리자: `STORE_MANAGER` N:M 매핑으로 복수 매장 소유 가능, `STORE_OVERRIDE`·메뉴 CRUD·소유 매장 리뷰 삭제), ③ `SYSTEM_ADMIN`(시스템 관리자: 전체 권한, 공공데이터 동기화·출처 병합·`admin.data.api.*.token` 관리).
+- 첫 인덱스 후보는 `STORE(district_code, category_code, normalized_name, id)`, `STORE_SOURCE_RECORD(store_id)`, `STORE_SOURCE_RECORD(match_status)`, `SYNC_RUN(source_code, scope_key, started_at)`다. 실제 필터 조합과 정렬로 실행 계획을 확인한다.
 
 ### 메뉴·리뷰·관리 권한 ERD
 
-아래는 로컬에서 제공할 기능의 후보 모델이다. 기존 서버가 계속 담당하는 메뉴·리뷰·계정은 서버가 원본이며, 이 모델의 적용 범위는 API 계약을 확인한 뒤 확정한다.
+계정·메뉴·리뷰·관리 데이터의 원본은 **로컬 H2**다([ARCHITECTURE.md](./ARCHITECTURE.md) 2장). 기존 백엔드 서버는 계약을 확인한 뒤 필요한 경우에만 `AccountAuthGateway` 어댑터로 연결하고, 서버 응답을 로컬 테이블의 원본으로 삼지 않는다. 아래 관계 중 실선(`||--o{`)은 물리 FK, 점선(`..`)은 물리 FK가 없는 논리 참조다.
 
 ```mermaid
 erDiagram
-    STORE ||--o{ MENU_ITEM : "메뉴"
-    STORE ||--o{ REVIEW : "리뷰"
-    APP_USER ||--o{ REVIEW : "작성"
-    STORE ||--o{ STORE_MANAGER : "관리 대상"
-    APP_USER ||--o{ STORE_MANAGER : "관리 권한"
-    STORE ||--o{ STORE_OVERRIDE : "관리자 수정"
-    APP_USER ||--o{ STORE_OVERRIDE : "수정자"
+    APP_USER ||--o{ STORE_MANAGER : "관리 권한 (FK)"
+    APP_USER ||--o{ USER_BOOKMARK : "즐겨찾기 (FK)"
+    STORE ||--o{ STORE_OVERRIDE : "관리자 수정 (FK)"
+    STORE ||..o{ MENU_ITEM : "store_id 논리 참조"
+    STORE ||..o{ REVIEW : "store_id 논리 참조"
+    APP_USER |o..o{ REVIEW : "author_id 논리 참조 (탈퇴 후 유지)"
+    STORE ||..o{ STORE_MANAGER : "store_id 논리 참조"
 
     APP_USER {
         bigint id PK
+        string email UK
+        string password_hash
         string display_name
         string role
+        string status
     }
     MENU_ITEM {
         bigint id PK
-        bigint store_id FK
+        bigint store_id "논리 참조"
         string name
         bigint price_krw
         string image_url
+        boolean is_signature
+        int display_order
     }
     REVIEW {
         bigint id PK
-        bigint store_id FK
-        bigint author_id FK
+        bigint store_id "논리 참조"
+        bigint author_id "논리 참조"
         string title
         text body
         int rating
+        timestamp deleted_at
+        bigint deleted_by "논리 ID"
         timestamp created_at
         timestamp updated_at
     }
     STORE_MANAGER {
-        bigint store_id PK, FK
+        bigint store_id PK "논리 참조"
         bigint user_id PK, FK
+        string manager_role
     }
     STORE_OVERRIDE {
         bigint store_id PK, FK
         string field_name PK
         text field_value
-        bigint updated_by FK
+        bigint updated_by "논리 ID"
         timestamp updated_at
     }
 ```
 
-메뉴와 리뷰는 내부 음식점 ID를 참조한다. 수정 가능한 음식점 필드는 허용 목록으로 검증하고 `STORE_OVERRIDE`에 기록한다. 예를 들어 관리자가 표시할 영업시간을 수정해도 다음 공공데이터 동기화가 이를 덮어쓰지 않는다. 공적 인허가 상태는 출처에 근거해 표시한다. 외부 계정 ID와 리뷰 작성자 ID의 계약은 별도로 확인하며, 사용자 이름으로 계정을 자동 연결하지 않는다.
+메뉴와 리뷰는 내부 음식점 ID를 참조한다. 수정 가능한 음식점 필드는 허용 목록(`business_hours`, `phone`, `description`, `image_url`, `representative_menu`)으로 검증하고 `STORE_OVERRIDE`에 기록한다. 예를 들어 관리자가 표시할 영업시간을 수정해도 다음 공공데이터 동기화가 이를 덮어쓰지 않는다. 공적 인허가 상태는 출처에 근거해 표시한다. 외부 계정 ID(`APP_USER.external_user_id`)와 리뷰 작성자 ID의 계약은 별도로 확인하며, 사용자 이름으로 계정을 자동 연결하지 않는다.
 
-첫 Entity 집합에는 카탈로그와 동기화 모델을 포함한다. 메뉴·리뷰·관리 Entity는 해당 기능을 이관할 때 추가하고, 기존 개발 DB를 유지해야 하는 시점에 별도 변경 절차를 정한다.
+ERD로 확정한 10개 테이블은 `V1__create_schema.sql`에서 함께 만든다. Hibernate `validate`는 매핑된 Entity만 검사하므로 메뉴·리뷰·관리 Entity 클래스는 Phase 4에 추가해도 된다. 설계가 바뀌면 새 마이그레이션 버전으로 반영한다.
+
+### 계정·권한의 로컬 운영 규칙
+
+- **최초 시스템 관리자**: 공공데이터 동기화와 API 토큰 설정은 `SYSTEM_ADMIN`만 실행할 수 있으므로, `APP_USER`가 비어 있는 첫 실행에서 "로컬 관리자 계정 만들기" 흐름을 제공한다. 첫 계정은 `SYSTEM_ADMIN`으로 만들고, 이후 회원가입은 `USER`로 만든다. 관리자 계정 없이도 탐색·오프라인 조회는 가능해야 한다.
+- **비밀번호 저장**: 외부 의존성 없이 JDK `SecretKeyFactory`의 `PBKDF2WithHmacSHA256`(사용자별 랜덤 salt, 반복 횟수는 문자열에 함께 저장)을 사용한다. 해시 형식은 `pbkdf2-sha256$<iterations>$<salt>$<hash>`로 두어 이후 알고리즘·반복 횟수를 올릴 수 있게 한다. 비밀번호 평문은 상태·로그·예외에 남기지 않는다.
+- **회원 탈퇴**: 행을 물리 삭제하지 않고 `status = WITHDRAWN`으로 바꾼 뒤 이메일·비밀번호 해시·표시 이름을 익명화한다. 같은 트랜잭션에서 `USER_BOOKMARK`, `STORE_MANAGER`, `user.{id}.sysprops.*`를 삭제한다. `REVIEW`는 유지하고, 작성자가 없거나 `WITHDRAWN`이면 `"탈퇴한 사용자"`로 표시한다.
+- **매장 삭제**: `STORE`는 물리 삭제하지 않고 `hidden_at`을 기록한다(소프트 삭제). 연결된 출처 레코드·메뉴·리뷰·즐겨찾기는 보존하며, 재동기화는 숨긴 매장을 되살리거나 새 매장으로 중복 생성하지 않는다. 관리자가 직접 등록한 매장은 `origin_type = MANUAL`로 구분해 출처 병합 대상에서 제외한다.
+- **권한의 의미**: 로컬 H2 파일은 PC 사용자가 직접 열 수 있으므로 3단계 권한은 앱 안의 기능 분리이며 보안 경계가 아니다. 공용 PC나 여러 사용자의 동시 편집이 필요해지면 서버 구성을 별도로 결정한다.
 
 ### 연동 대상
 
@@ -290,16 +336,20 @@ public interface DatagoResponseParser {
 
 공통 HTTP 클라이언트는 URL 조립, 인증키 주입, 타임아웃, HTTP 상태 처리를 담당한다. API별 어댑터는 지원하는 요청 변수와 파서를 제공한다. `bootstrap`에서 출처 코드와 오퍼레이션 코드로 어댑터를 등록하면, 동기화 서비스는 동일한 흐름으로 페이지를 수집하고 H2에 반영할 수 있다. 공통 모델에는 각 API의 JSON 경로를 노출하지 않는다.
 
-### API URL 저장
+### API 주소 관리
 
-최초 H2 초기화의 `data.sql`에 승인된 두 출처와 확인한 호출 경로를 기본 데이터로 넣는다. `DATA_SOURCE.catalog_url`은 출처를 표시할 때 사용하는 포털 문서 링크다. `DATA_SOURCE.api_base_url`과 `SOURCE_ENDPOINT.relative_path`를 합쳐 실제 호출 주소를 만든다.
+API 주소는 DB에 저장하지 않고 코드에서 관리한다. `PublicDataSource` enum이 기본 주소·포털 문서 링크(`catalogUrl`)·토큰 키를 갖고, Retrofit2 인터페이스의 `@GET` 상대 경로가 오퍼레이션을 정의한다. 출처 화면의 포털 링크도 enum에서 읽는다.
 
 | 오퍼레이션 코드 | API 기본 주소 | 상대 경로 |
 | --- | --- | --- |
 | `BUSAN_FOOD_KR` | `https://apis.data.go.kr/6260000/FoodService` | `/getFoodKr` |
 | `BUSAN_EXEMPLARY_LIST` | `https://apis.data.go.kr/6260000/BusanTblFnrstrnStusService` | `/getTblFnrstrnStusInfo` |
 
-호출 전에 기본 주소의 HTTPS 호스트가 공식 게이트웨이인지 확인한다. 인증키와 페이지·검색 조건은 요청을 보낼 때 붙이고, 실행 이력의 `request_url`에는 쿼리를 제거한 주소를 남긴다. 이후 API 경로가 변경돼도 지난 실행에서 호출한 주소를 이력에서 확인할 수 있다.
+호출 전에 기본 주소의 HTTPS 호스트가 공식 게이트웨이(`apis.data.go.kr`)인지 확인한다. 인증키와 페이지·검색 조건은 요청을 보낼 때 붙이고, `SYNC_RUN.request_url`에는 쿼리를 제거한 실제 호출 주소를 남긴다. 앱 버전이 바뀌어 코드의 경로가 달라져도 지난 실행에서 호출한 주소를 이력에서 확인할 수 있다.
+
+- **인증키 인코딩**: 공공데이터포털은 같은 키를 Encoding/Decoding 두 형태로 제공한다. 설정에는 **Decoding 키**를 저장하고 Retrofit `@Query("serviceKey")`가 한 번만 인코딩하게 한다. Encoding 키를 그대로 넣으면 이중 인코딩으로 `SERVICE_KEY_IS_NOT_REGISTERED_ERROR`가 발생하므로, 설정 화면에서 `%`가 포함된 값은 경고한다.
+- **게이트웨이 오류 본문**: 인증 실패·트래픽 초과 같은 게이트웨이 오류는 JSON을 요청해도 XML(`OpenAPI_ServiceResponse`의 `returnReasonCode`)로 올 수 있다. 공통 HTTP 클라이언트가 `Content-Type`과 본문 첫 문자를 보고 XML 오류를 원격 오류 코드로 변환한 뒤 파서에 넘기지 않는다. 이 형식의 샘플도 테스트 데이터에 포함한다.
+- **업종 매핑**: 두 출처 모두 `FoodType` 9종을 직접 제공하지 않는다. 대표 메뉴·업태 문자열에서 업종을 추정하는 규칙을 `domain`에 두고, 판정하지 못하면 `ETC`로 저장한다. 관리자 수정이 필요해지면 허용 필드에 `category_code`를 추가한다.
 
 ### 갱신 규칙
 
@@ -308,6 +358,8 @@ public interface DatagoResponseParser {
 - 출처의 안정적인 레코드 키에는 출처 ID와 함께 유일성 제약을 둔다. 키가 제공되지 않는 데이터셋은 식별 규칙을 검증한 뒤 사용한다. 동일한 입력을 다시 받아도 중복 없이 처리하고 변경된 값만 갱신한다.
 - 인허가 출처가 명시한 영업 상태를 우선한다. 출처에서 한 항목이 누락되면 해당 출처의 검증 상태를 기록하고, 누락만으로 폐업을 판단하지 않는다. 상세 화면에는 출처별 값과 최근 확인 시각을 표시한다.
 - SLF4J와 Logback으로 동기화 실행 ID, 제공자, 처리 건수, 소요 시간, 실패 원인을 기록한다. 로그는 화면에 표시하는 실행 이력과 연결할 수 있게 한다.
+  - 로그 파일은 `${user.home}/.restaurant-information-system/logs/rsis.log`에 날짜·크기 기준으로 순환 저장하고, 실행 ID를 MDC(`syncRunId`)로 넣어 이력 행과 로그를 연결한다.
+  - 현재 `logback.xml`의 루트 레벨 `trace`는 출시 설정에서 `INFO`로 낮춘다. 특히 `org.hibernate.orm.jdbc.bind`(바인딩 파라미터)와 OkHttp 본문 로그는 `SYS_PROPS` 토큰·비밀번호 해시를 출력할 수 있으므로 항상 끈다.
 
 ### 음식점 상세의 카카오 지도
 
@@ -315,6 +367,9 @@ public interface DatagoResponseParser {
 
 - **화면과 스레드** — Swing EDT에서 `JFXPanel`을 연결하고, JavaFX 스레드에서 `WebView`와 지도 JavaScript를 실행한다. 지도 탭을 처음 열 때 초기화하고, 음식점 선택이 바뀌면 현재 좌표와 마커를 갱신한다. 화면에서 나갈 때 로딩과 구독을 정리하고, 앱 종료 시 웹뷰와 로컬 서버를 순서대로 종료한다. [OpenJFX Swing 연동](https://openjfx.io/javadoc/21/javafx.swing/javafx/embed/swing/JFXPanel.html) · [WebEngine 스레딩](https://openjfx.io/javadoc/21/javafx.web/javafx/scene/web/WebEngine.html)
 - **로컬 주소와 키** — JDK의 `HttpServer`를 루프백에만 바인딩해 JAR에 포함된 지도 HTML을 제공한다. JavaScript 키에 앱이 사용하는 고정 주소와 포트(예: `http://localhost:18765`)를 등록하고, 키는 로컬 설정으로 전달한다. DB의 출처 정보와 실행 로그에는 키를 남기지 않는다.
+  - 서버는 `127.0.0.1`에 바인딩하고 웹뷰는 카카오에 등록한 것과 **같은 호스트 문자열**로 페이지를 연다. `localhost`가 IPv6(`::1`)로 먼저 해석되는 환경에 대비해 카카오 콘솔에 `http://localhost:18765`와 `http://127.0.0.1:18765`를 함께 등록하고 실제로 사용하는 주소를 하나로 정한다.
+  - 등록 도메인에 포트가 포함되므로 `system.kakao.loopback_port`를 바꾸면 카카오 콘솔도 함께 바꿔야 한다. 포트 충돌 시 임의 포트로 자동 변경하지 않고 충돌 상태와 변경 방법을 안내한다.
+  - `JFXPanel`을 처음 만들기 전에 `Platform.setImplicitExit(false)`를 호출한다. 지도 탭을 닫아 마지막 JavaFX 화면이 사라질 때 JavaFX 런타임이 종료되면 같은 프로세스에서 다시 시작할 수 없어 재열기가 실패한다. 앱 종료 시에만 `Platform.exit()`를 호출한다.
 - **무료 쿼터** — 2026-11-27 확인 기준으로 카카오맵을 첫 번째로 활성화한 앱에 개발자 계정의 무료 쿼터가 적용되며, Web SDK의 일간 한도는 30만 건이다. 실제 사용할 앱에서 무료 쿼터 배지를 확인한다. 키 미설정, 쿼터 소진, 네트워크 실패, 포트 충돌 또는 좌표 누락 시 이유와 주소를 표시한다. 좌표가 있으면 기본 브라우저에서 지도 열기도 제공한다. [카카오맵 이용 정책](https://developers.kakao.com/docs/ko/kakaomap/common) · [쿼터](https://developers.kakao.com/docs/ko/getting-started/quota)
 - **실측과 남은 검증** — Windows의 임시 Swing 창에서 Java 17과 JavaFX 21.0.13으로 카카오 공식 예제의 지도 타일 로드에 성공했다. 루프백 HTML을 로드하고 Java에서 JavaScript 함수에 좌표를 전달하는 것도 확인했다. 실제 앱의 JavaScript 키로 등록 도메인에서 지도·마커·확대를 확인하고, Windows 네이티브 모듈을 포함한 Fat JAR에서 지도 탭의 열기·닫기·재열기를 검증한다. [카카오 공개 검증 예제](https://apis.map.kakao.com/web/sample/basicMap/)
 
@@ -342,10 +397,11 @@ Lucide 아이콘은 필요한 SVG만 릴리스에서 골라 `src/main/resources/
 | --- | --- | --- |
 | ORM과 접근 표준 | Jakarta Persistence 3.2 + `org.hibernate.orm:hibernate-core:7.4.17.Final`. Java SE의 `RESOURCE_LOCAL`로 시작한다. | EclipseLink는 Hibernate 통합에 구체적인 문제가 생길 때 비교한다. JDBC로 작성할 쿼리는 JPA에서 병목이 확인된 경로에 한해 따로 평가한다. [Hibernate 호환 표](https://hibernate.org/orm/releases/) |
 | 임베디드 DB | `com.h2database:h2:2.5.250`. 파일 DB로 초기화·재시작·락 처리를 확인한다. | H2 인메모리는 빠른 테스트용이다. 여러 PC가 한 DB를 공유해야 하면 백엔드 구성을 별도로 설계한다. [H2 릴리스](https://github.com/h2database/h2database/releases) · [Hibernate H2 방언](https://docs.hibernate.org/orm/7.4/dialect/) |
-| DB 초기화 | JPA Entity 기반 Hibernate DDL 생성 및 검증, 기본값 적재용 `data.sql` | 기존 DB를 여러 앱 버전 사이에 유지해야 하는 요구가 생기면 마이그레이션 도구를 검토한다. |
+| DB 마이그레이션 | `org.flywaydb:flyway-core:13.13.0` (H2 지원 포함, Java 17 이상). 스키마·기본값은 Flyway SQL, Hibernate는 `validate`만 수행한다. | Java 기반 마이그레이션은 SQL로 표현하기 어려운 데이터 변환이 생길 때만 사용한다. Fat JAR에서 `db/migration` 리소스 탐색과 Flyway 플러그인 서비스 디스크립터 병합을 확인한다. [Flyway 릴리스](https://central.sonatype.com/artifact/org.flywaydb/flyway-core) |
 | HTTP 클라이언트 | Retrofit 3.0.0 + OkHttp 5.5.1. OkHttp BOM으로 관련 모듈을 맞춘다. 기존 Retrofit 서비스는 이관에 재사용한다. | 새 공공 API의 요청 선언이 단순하면 OkHttp 직접 사용도 가능하다. JDK `HttpClient`는 외부 HTTP 의존성을 줄여야 하는 경우 비교한다. [Retrofit–OkHttp 호환 설명](https://github.com/square/retrofit/discussions/4684) · [OkHttp BOM](https://central.sonatype.com/artifact/com.squareup.okhttp3/okhttp-bom) |
 | JSON 파싱 | Jackson 2.23.0 BOM, `jackson-databind`, `jackson-module-kotlin`, Retrofit Jackson 변환기를 사용한다. | API별 `DatagoResponseParser`에서는 `JsonNode`로 구조, 성공 코드, 숫자·문자열 변환, 누락 필드를 명시적으로 검증한다. [Jackson 2.23 릴리스](https://github.com/FasterXML/jackson/wiki/Jackson-Release-2.23) · [Kotlin 모듈](https://github.com/FasterXML/jackson-module-kotlin) |
-| 설정·인증키 | Java `System.getenv`와 타입이 있는 앱 설정. 사용자 설정 파일이 필요한 경우 Java `Properties`를 사용한다. | IDE 또는 실행 스크립트에서 개발용 환경변수를 주입한다. Fat JAR로 실행할 때 필요한 키 설정 절차를 README에 기록한다. |
+| 설정·인증키 | Java `System.getenv`와 타입이 있는 앱 설정. 사용자 설정 파일이 필요한 경우 Java `Properties`를 사용한다. | IDE 또는 실행 스크립트에서 개발용 환경변수(`ODCLOUD_API_KEY`, `KAKAO_JS_KEY`)를 주입한다. `.env.template`에 두 키를 모두 적고, Fat JAR로 실행할 때 필요한 키 설정 절차를 README에 기록한다. |
+| 비밀번호 해시 | JDK `PBKDF2WithHmacSHA256` (외부 의존성 없음) | 반복 횟수 상향이나 메모리 하드 함수가 필요해지면 Bouncy Castle의 Argon2를 비교한다. |
 | 로깅 | `org.slf4j:slf4j-api:2.0.19` + `ch.qos.logback:logback-classic:1.6.8` 후보. SLF4J 안정 계열과 런타임 제공자 하나를 유지한다. | 기존 로깅 의존성의 전이 버전을 확인하고 Fat JAR에서 로깅을 검증한다. HTTP 로그에는 인증키가 포함된 요청 URL을 출력하지 않는다. [Logback 호환성](https://logback.qos.ch/download.html) |
 
 웹 작업의 초기 범위는 Swing에서 외부 REST를 호출하고 H2를 갱신하는 것이다. 공용 카탈로그나 여러 사용자의 동시 편집이 요구되면 백엔드의 API 계약·DB·인증을 별도 결정한다. 입력 검증은 서비스와 파서에서 시작하며, 여러 폼·DTO가 같은 선언형 제약을 공유해야 할 때 Jakarta Validation과 구현체를 평가한다.
@@ -361,7 +417,7 @@ Lucide 아이콘은 필요한 SVG만 릴리스에서 골라 `src/main/resources/
 
 첫 검증 빌드에서 다음 조합을 함께 확인한다.
 
-1. **DB** — 새 H2 파일에서 Hibernate가 Entity 매핑으로 스키마를 만들고 기본값 적재와 조회를 통과한다. 재실행 시 스키마 검증이 통과하고 초기 데이터가 중복되거나 이미 수정한 값이 덮어써지지 않는지 확인한다. 실행 JAR 안의 `data.sql`, JDBC 드라이버와 JPA 리소스도 확인한다.
+1. **DB** — 새 H2 파일에서 Flyway가 V1·V2를 적용하고 Hibernate `validate`와 조회가 통과한다. 재실행 시 추가 적용 없이 통과하고 초기 데이터가 중복되거나 이미 수정한 값이 덮어써지지 않는지 확인한다. 실행 JAR 안의 `db/migration/*.sql`, JDBC 드라이버, Flyway·Hibernate 서비스 디스크립터도 확인한다.
 2. **HTTP** — Retrofit과 OkHttp가 Java 17 및 Kotlin 2.4에서 함께 빌드되는지 확인한다. 두 실측 JSON과 오류 응답을 파싱하고, 캐시와 요청 취소를 테스트한다.
 3. **Swing** — JSVG가 패키징된 Lucide SVG를 100%·150% 배율에서 표시한다. 상태 구독·해제, 이미지 로딩, 창 전환이 EDT 규칙을 지키는지 확인한다.
 4. **배포** — 확정 버전을 Gradle 버전 카탈로그와 의존성 잠금 파일에 기록한다. 빈 폴더에서 Fat JAR를 실행하고 H2, API, 로그, 아이콘이 함께 동작하는 조합을 배포 기준으로 삼는다. [Gradle 의존성 잠금](https://docs.gradle.org/current/userguide/dependency_locking.html)
@@ -370,9 +426,9 @@ Lucide 아이콘은 필요한 SVG만 릴리스에서 골라 `src/main/resources/
 
 | 단계 | 결과 |
 | --- | --- |
-| 1. 기준선과 실행 기반 | 기존 화면·기능 목록을 만들고 서버 의존 기능을 실제로 확인한다. UTF-8 빌드, 앱 진입점, 단일 창, 작업 실행기, Fat JAR의 첫 실행을 검증한다. |
-| 2. 탐색·목록·상세 | 검색 상태와 선택 구독을 실제 화면에 연결하고 자체 테마와 공통 컴포넌트를 적용한다. H2 검색, 상세와 뒤로 가기, 썸네일 캐시, 음식점 추천, 상세 패널의 카카오 지도와 마커를 연결한다. |
-| 3. 첫 공공데이터 동기화 | 부산맛집 데이터를 H2에 수집하고 오프라인 조회, 중복 방지, 출처와 동기화 이력을 검증한다. |
+| 1. 기준선과 실행 기반 | 기존 화면·기능 목록을 만들고 서버 의존 기능을 실제로 확인한다. UTF-8 빌드, 앱 진입점, 단일 창, 작업 실행기, 중복 실행 방지, Fat JAR의 첫 실행을 검증한다. Flyway `V1`(10테이블)·`V2`(기본 `SYS_PROPS`)와 "Flyway 적용 후 Hibernate `validate`" 테스트를 이 단계에서 만든다. |
+| 2. 탐색·목록·상세 | Figma 탐색·상세와 검색 결과 없음 시안을 기준으로 자체 테마와 공통 컴포넌트를 적용하고, 검색 상태와 선택 구독을 연결한다. H2 검색, 상세와 뒤로 가기, 썸네일 캐시, 음식점 추천, 상세 패널의 카카오 지도와 마커를 연결한다. 동기화 전이므로 실측 JSON 샘플을 `BusanFoodResponseParser`로 읽어 넣는 **개발용 가져오기 작업**(테스트 리소스·개발 실행 전용, 출시 JAR 제외)으로 화면 데이터를 준비한다. 카탈로그가 비어 있는 첫 실행 화면에는 동기화 안내를 표시한다. |
+| 3. 첫 공공데이터 동기화 | 부산맛집 데이터를 H2에 수집하고 오프라인 조회와 중복 방지를 검증한다. Figma 동기화 시안에 따라 출처, 실행 상태, 이력, 마지막 성공 시각과 오류를 실제 데이터에 연결한다. 동기화 실행 권한 확인을 위해 `AuthPrincipal`·`AccessGuard`와 최초 로컬 관리자 생성·로그인을 이 단계에서 먼저 구현한다. |
 | 4. 계정·메뉴·리뷰·관리 | 로그인·회원가입·계정, 메뉴·리뷰, 관리자 CRUD를 새 화면과 서비스로 이관한다. 기존 서버가 지원하는 기능은 어댑터로 연결하고, 계약이나 서버를 사용할 수 없는 기능은 로컬 또는 새 서버에서 제공할 범위를 결정해 구현한다. |
 | 5. 복수 출처와 배포 | 모범음식점 출처를 추가하고 병합 후보, 실패 후 재시도, UI 성능, 완성된 Fat JAR의 실제 실행을 검증한다. |
 
@@ -381,7 +437,7 @@ Lucide 아이콘은 필요한 SVG만 릴리스에서 골라 `src/main/resources/
 ### Fat JAR
 
 - Gradle `application`과 Shadow 9.6.1을 사용한다. Wrapper 변경 시 Java 17 빌드와 CI를 함께 검증한다.
-- `Main-Class`, 런타임 의존성, H2 JDBC·Hibernate·SLF4J 서비스 디스크립터, Entity와 JPA 설정, `data.sql`, 폰트와 이미지를 산출물에 포함한다. 서비스 디스크립터 병합과 중복 리소스 정책을 명시하고 리플렉션으로 로드하는 의존성이 남아 있는지 확인한다. [Shadow Application 연동](https://gradleup.com/shadow/application-plugin/) · [리소스 병합](https://gradleup.com/shadow/configuration/merging/)
+- `Main-Class`, 런타임 의존성, H2 JDBC·Hibernate·Flyway·SLF4J 서비스 디스크립터, Entity와 JPA 설정, `db/migration/*.sql`, 폰트와 이미지를 산출물에 포함한다. 서비스 디스크립터 병합과 중복 리소스 정책을 명시하고 리플렉션으로 로드하는 의존성이 남아 있는지 확인한다. [Shadow Application 연동](https://gradleup.com/shadow/application-plugin/) · [리소스 병합](https://gradleup.com/shadow/configuration/merging/)
 - 최종 배포 파일 이름은 `restaurant-information-system-<version>-all.jar`로 정한다. CI에서 테스트하고 실행 JAR를 빌드 산출물로 보관한다.
 - 카카오 지도 이관 시 Windows용 JavaFX 네이티브 모듈을 해당 플랫폼용 Fat JAR에 포함하고, 배포 산출물을 플랫폼별로 식별할 수 있게 한다.
 - 프로젝트 외부의 빈 폴더에 JAR 한 개를 복사해 Java 17에서 실행한다. IDE와 Gradle 없이 메인 화면이 열리고, 임시 사용자 홈에서 DB가 생성되며, 재시작 후 같은 데이터가 보이는지 확인한다. Windows에서는 JAR 파일 연결이 구성된 환경에서 더블클릭 실행도 확인한다. README에 Java 요구 버전과 실행 명령을 남긴다.
@@ -399,13 +455,16 @@ JUnit으로 서비스 단위 테스트와 H2 통합 테스트를 실행한다. R
 
 - [ ] Windows와 CI에서 UTF-8 빌드와 자동 테스트가 통과한다.
 - [ ] 깨끗한 사용자 홈에서 Fat JAR 한 개로 메인 화면이 열리고 H2 파일이 생성된다.
-- [ ] 최초 실행의 `data.sql` 기본값이 재시작 후에도 남는다. 저장한 데이터와 수정한 기본값이 유지되고, 초기 데이터가 중복으로 삽입되지 않는다.
+- [ ] 최초 실행에서 Flyway 마이그레이션이 적용되고 기본값이 재시작 후에도 남는다. 저장한 데이터와 수정한 기본값이 유지되고, 초기 데이터가 중복으로 삽입되지 않는다. 이전 버전까지만 마이그레이션된 DB가 최신으로 올라간다.
 - [ ] 느린 네트워크와 동기화 중에도 검색·스크롤·클릭·뒤로 가기가 동작한다.
 - [ ] 목록에서 상세를 열었다 돌아오면 상태가 복원되고, 반복 전환해도 작업과 리스너가 누적되지 않는다.
 - [ ] 검색 A보다 늦게 시작한 검색 B가 먼저 끝나도 B의 결과를 유지한다. 같은 상태의 재발행이나 선택한 값과 무관한 변경은 화면을 갱신하지 않으며, 해제한 구독에는 알림이 도착하지 않는다.
 - [ ] 같은 이미지 요청이 합쳐지고, 메모리·디스크 캐시 상한과 오프라인 동작이 검증된다.
 - [ ] 동일 데이터 재수집, 실제 변경, 페이지 중간 실패, 재시도, 앱 재시작을 테스트한다. 출처와 갱신 결과가 음식점 상세 및 이력 화면에 표시된다.
-- [ ] 두 파서가 각자의 JSON을 공통 페이지 모델로 변환한다. 응답 오류와 빈 페이지를 구분하고, 저장된 API 주소로 요청을 조립해도 인증키가 실행 이력에 남지 않는다.
+- [ ] 두 파서가 각자의 JSON을 공통 페이지 모델로 변환한다. 응답 오류(XML 게이트웨이 오류 포함)와 빈 페이지를 구분하고, 코드에 정의된 API 주소로 요청을 조립해도 인증키가 실행 이력·로그에 남지 않는다.
+- [ ] 첫 실행에서 로컬 관리자 계정을 만들 수 있고, 회원 탈퇴 후 리뷰가 `"탈퇴한 사용자"`로 남으며, 숨긴 매장이 재동기화로 되살아나지 않는다.
+- [ ] 앱을 두 번 실행하면 두 번째 실행이 "이미 실행 중"을 안내하고 DB 파일을 손상시키지 않는다. 검색 취소를 반복해도 H2 연결이 닫히지 않는다.
 - [ ] 검색·지도, 계정, 메뉴·리뷰, 관리자 기능의 성공·실패 흐름을 기능 목록과 대조한다.
 - [ ] Windows용 Fat JAR의 음식점 상세 패널에서 카카오 지도와 마커를 확인한다. 지도 탭의 반복 전환·종료, 키 미설정 및 네트워크 실패 상태를 검증한다.
-- [ ] 키보드 탐색, 한글 줄바꿈, Windows 화면 배율에서 공통 테마와 컴포넌트를 확인한다.
+- [ ] Figma의 탐색·상세, 검색 결과 없음, 동기화 화면과 구현을 대조한다. 키보드 포커스·탐색, 한글 줄바꿈, 창 크기 변경, Windows 100%·150% 배율을 확인한다.
+- [ ] Pretendard가 설치되지 않은 Windows에서 Fat JAR를 실행해 메뉴·대화상자·목록에 포함된 서체가 적용되는지 확인한다.
