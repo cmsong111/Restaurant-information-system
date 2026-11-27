@@ -7,29 +7,37 @@ import org.example.rsis.bootstrap.DatabaseBootstrap;
 import org.example.rsis.bootstrap.DatabaseInitFailure;
 import org.example.rsis.bootstrap.ShutdownCoordinator;
 import org.example.rsis.bootstrap.SingleInstanceLock;
+import org.example.rsis.domain.settings.ResolvedTheme;
+import org.example.rsis.domain.settings.ThemeMode;
 import org.example.rsis.infrastructure.persistence.PersistenceEntities;
+import org.example.rsis.infrastructure.system.WindowsMacOsThemeDetector;
+import org.example.rsis.ui.navigation.CardLayoutRouter;
+import org.example.rsis.ui.navigation.MainFrame;
+import org.example.rsis.ui.navigation.NavSection;
+import org.example.rsis.ui.navigation.ScreenRoute;
+import org.example.rsis.ui.screens.PlaceholderScreen;
+import org.example.rsis.ui.theme.AppFonts;
+import org.example.rsis.ui.theme.AppTheme;
+import org.example.rsis.ui.theme.AppThemeDefaults;
+import org.example.rsis.ui.theme.AppTypography;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.swing.JFrame;
-import javax.swing.JLabel;
 import javax.swing.JOptionPane;
-import javax.swing.SwingConstants;
 import javax.swing.SwingUtilities;
-import javax.swing.WindowConstants;
-import java.awt.BorderLayout;
-import java.awt.event.WindowAdapter;
-import java.awt.event.WindowEvent;
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
 
 /**
  * refactor-v2 Fat JAR 진입점.
  *
- * <p>Phase 1 골격: 단일 인스턴스 잠금 → DB 열기 → 빈 메인 창. 조립은 이후 {@code ApplicationContext},
- * 종료 순서는 {@code ShutdownCoordinator}로 옮긴다.
+ * <p>시작 순서: 단일 인스턴스 잠금 → DB 열기 → 서체 로드·OS 테마 판정(시작 스레드) → EDT에서 테마 적용 후 메인 창.
+ * 조립이 커지면 {@code ApplicationContext}로 옮긴다.
  */
 public final class RsisApplication {
+
+    /** 개발용: {@code -Drsis.theme=LIGHT|DARK|SYSTEM}. 설정 화면이 생기면 SYS_PROPS 값이 기본이 된다. */
+    public static final String THEME_PROPERTY = "rsis.theme";
 
     private static final Logger log = LoggerFactory.getLogger(RsisApplication.class);
 
@@ -71,39 +79,57 @@ public final class RsisApplication {
             return;
         }
 
+        // 리소스 읽기·프로세스 실행은 EDT 밖에서 한다.
+        AppTypography typography = AppTypography.from(AppFonts.load());
+        ThemeMode mode = ThemeMode.parse(System.getProperty(THEME_PROPERTY));
+        ResolvedTheme resolved = mode.resolve(mode == ThemeMode.SYSTEM
+                ? new WindowsMacOsThemeDetector().detect()
+                : ResolvedTheme.LIGHT);
+        AppTheme theme = AppTheme.of(resolved, typography);
+        log.info("테마: 모드={}, 적용={}", mode, resolved);
+
         AppExecutors executors = new AppExecutors();
-        ShutdownCoordinator shutdown = new ShutdownCoordinator()
-                .register("신규 작업 차단", executors::beginShutdown)
-                .register("실행기 종료", () -> executors.awaitShutdown(5, TimeUnit.SECONDS))
-                .register("DB 종료", emf::close)
-                .register("실행 잠금 해제", instanceLock::close);
-        shutdown.installShutdownHook(emf::close);
+        ShutdownCoordinator shutdown = new ShutdownCoordinator();
 
-        SwingUtilities.invokeLater(() -> showMainFrame(paths, shutdown));
-    }
-
-    private static void showMainFrame(AppPaths paths, ShutdownCoordinator shutdown) {
-        JFrame frame = new JFrame("음식점 정보 시스템");
-        frame.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
-        frame.getContentPane().add(
-                new JLabel("DB 준비 완료: " + paths.databaseFile(), SwingConstants.CENTER),
-                BorderLayout.CENTER);
-        frame.addWindowListener(new WindowAdapter() {
-            @Override
-            public void windowClosing(WindowEvent e) {
-                frame.setVisible(false);
+        SwingUtilities.invokeLater(() -> {
+            AppThemeDefaults.install(theme);
+            MainFrame frame = new MainFrame(theme, buildRouter(theme), () -> {
                 // 종료 단계는 rsis-shutdown 스레드에서 실행한다. EDT에서 대기하지 않는다.
                 shutdown.startAsync(() -> SwingUtilities.invokeLater(() -> {
                     log.info("RSIS 종료");
-                    frame.dispose();
                     System.exit(0);
                 }));
-            }
+            });
+
+            shutdown.register("신규 작업 차단", executors::beginShutdown)
+                    .register("화면 정리", () -> SwingUtilities.invokeAndWait(() -> {
+                        frame.setVisible(false);
+                        frame.disposeScreens();
+                        frame.dispose();
+                    }))
+                    .register("실행기 종료", () -> executors.awaitShutdown(5, TimeUnit.SECONDS))
+                    .register("DB 종료", emf::close)
+                    .register("실행 잠금 해제", instanceLock::close);
+            shutdown.installShutdownHook(emf::close);
+
+            frame.router().navigateRoot(new ScreenRoute.Explore());
+            frame.setVisible(true);
+            log.info("메인 창 표시");
         });
-        frame.pack();
-        frame.setLocationRelativeTo(null);
-        frame.setVisible(true);
-        log.info("메인 창 표시");
+    }
+
+    private static CardLayoutRouter buildRouter(AppTheme theme) {
+        CardLayoutRouter.Builder builder = CardLayoutRouter.builder();
+        for (NavSection section : NavSection.values()) {
+            builder.screen(section.root().getClass(), () -> new PlaceholderScreen(section.label(), theme));
+        }
+        return builder
+                .screen(ScreenRoute.StoreDetail.class, () -> new PlaceholderScreen("음식점 상세", theme))
+                .screen(ScreenRoute.Login.class, () -> new PlaceholderScreen("로그인", theme))
+                .screen(ScreenRoute.SignUp.class, () -> new PlaceholderScreen("회원가입", theme))
+                .screen(ScreenRoute.AdminStoreDetail.class, () -> new PlaceholderScreen("관리자 매장 상세", theme))
+                .screen(ScreenRoute.Licenses.class, () -> new PlaceholderScreen("앱 정보 · 오픈소스 라이선스", theme))
+                .build();
     }
 
     private static void showStartupFailureAndExit(DatabaseInitFailure failure) {

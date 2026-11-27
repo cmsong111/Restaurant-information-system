@@ -309,9 +309,11 @@ public interface ScreenLifecycle {
 }
 
 public interface NavigationRouter {
-    void navigate(ScreenRoute route);
-    void back();                     // 탐색 복귀 시 ExploreState 유지(불필요한 기본 재조회 금지)
-    ScreenRoute currentRoute();
+    void navigate(ScreenRoute route);       // 뒤로 가기 기록에 남기고 이동 (목록 → 상세)
+    void navigateRoot(ScreenRoute route);   // 기록을 비우고 이동 (사이드바 최상위 메뉴)
+    boolean back();                         // 탐색 복귀 시 ExploreState 유지(불필요한 기본 재조회 금지)
+    Optional<ScreenRoute> currentRoute();
+    Subscription onRouteChanged(Consumer<ScreenRoute> listener); // 사이드바 선택 표시 등
 }
 ```
 
@@ -596,7 +598,7 @@ sequenceDiagram
 
 | Phase | 구현 범위 | 완료 검증 기준 |
 | --- | --- | --- |
-| **Phase 1 · 코어 기반 & 부트스트랩** | `bootstrap`, 단일 인스턴스 잠금, `AppExecutors`, `DatabaseBootstrap`(Flyway `V1` 10테이블 + `V2` 기본 `SYS_PROPS` → Hibernate `validate`), `EdtStateStore`, `AppTheme`(Light/Dark/System) + `Pretendard`/`AppIcons`, `MainFrame`(`CardLayout` + 6메뉴 사이드바), `Swing/*` 기본 15종 | 빈 사용자 홈에서 Fat JAR 실행 → Flyway 적용·재시작 `validate` 통과 → API 키 없이 앱 오픈 |
+| **Phase 1 · 코어 기반 & 부트스트랩** | `bootstrap`, 단일 인스턴스 잠금, `AppExecutors`, `DatabaseBootstrap`(Flyway `V1` 10테이블 + `V2` 기본 `SYS_PROPS` → Hibernate `validate`), `EdtStateStore`, `AppTheme`(Light/Dark/System) + `Pretendard`/`AppIcons`, `MainFrame`(`CardLayout` + 6메뉴 사이드바). `Swing/*` 기본 컴포넌트와 `AppIcons`(JSVG)는 쓰는 화면이 생기는 Phase 2부터 필요한 것만 추가 | 빈 사용자 홈에서 Fat JAR 실행 → Flyway 적용·재시작 `validate` 통과 → API 키 없이 앱 오픈 |
 | **Phase 2 · 탐색 · 상세 · 추천 · 지도** | `StoreSearchService`, `StoreDetailService`, `StoreRecommendService`, `ImageService`(LRU + OkHttp), `KakaoMapPanel` + `LoopbackMapHttpServer`, 화면 `01`, `03`, `04`, `05` | H2 페이지 검색, 상세→뒤로 가기 상태 복원, 요청 취소, 이미지 캐시 적중, 카카오 지도 및 폴백 동작 |
 | **Phase 3 · 공공데이터 동기화 & 설정** | `PublicDataSource` enum + Retrofit2(`BusanFood`, `BusanExemplary`) + 파서 2종 + `StoreMatcher`, 최초 `SYSTEM_ADMIN` 생성·로그인 + `AccessGuard`, `SysPropsService` + `ThemeService`, 화면 `02`, `11`, `10(병합)` | `mockwebserver3` + 실측 JSON 통과, 오프라인 재조회, 중복 방지, `SYS_PROPS` 비밀값 마스킹, Light/Dark 실시간 전환 |
 | **Phase 4 · 3단계 계정 · 메뉴 · 리뷰 · 관리자** | `AuthService`, `AccountService`, `AccessGuard`, `MenuManagementService`, `ReviewService`, `AdminStoreService`, 화면 `06`, `07`, `08`, `09`, `10(다이얼로그)`, `12` | `USER`/`STORE_ADMIN`/`SYSTEM_ADMIN` RBAC 테스트, 복수 매장 소유, `STORE_OVERRIDE` 재동기화 보호, 탈퇴 시 리뷰 `"탈퇴한 사용자"` 표기 |
