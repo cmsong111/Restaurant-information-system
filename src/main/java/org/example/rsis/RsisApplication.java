@@ -17,6 +17,7 @@ import org.example.rsis.ui.navigation.NavSection;
 import org.example.rsis.ui.navigation.ScreenRoute;
 import org.example.rsis.ui.screens.PlaceholderScreen;
 import org.example.rsis.ui.theme.AppFonts;
+import org.example.rsis.ui.theme.AppIcons;
 import org.example.rsis.ui.theme.AppTheme;
 import org.example.rsis.ui.theme.AppThemeDefaults;
 import org.example.rsis.ui.theme.AppTypography;
@@ -81,6 +82,7 @@ public final class RsisApplication {
 
         // 리소스 읽기·프로세스 실행은 EDT 밖에서 한다.
         AppTypography typography = AppTypography.from(AppFonts.load());
+        AppIcons.load();
         ThemeMode mode = ThemeMode.parse(System.getProperty(THEME_PROPERTY));
         ResolvedTheme resolved = mode.resolve(mode == ThemeMode.SYSTEM
                 ? new WindowsMacOsThemeDetector().detect()

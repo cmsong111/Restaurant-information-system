@@ -9,6 +9,7 @@ com.fasterxml.jackson.core:jackson-core:2.23.0=compileClasspath,runtimeClasspath
 com.fasterxml.jackson.core:jackson-databind:2.23.0=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 com.fasterxml.jackson.module:jackson-module-kotlin:2.23.0=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 com.fasterxml.jackson:jackson-bom:2.23.0=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
+com.github.weisj:jsvg:2.2.0=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 com.h2database:h2:2.5.252=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath
 com.squareup.okhttp3:mockwebserver3:5.5.1=testCompileClasspath,testRuntimeClasspath
 com.squareup.okhttp3:okhttp-bom:5.5.1=compileClasspath,runtimeClasspath,testCompileClasspath,testRuntimeClasspath

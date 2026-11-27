@@ -52,6 +52,8 @@ dependencies {
     // H2 파일 형식은 버전 간 호환되지 않을 수 있으므로 버전을 고정한다. 오류 코드 분류에 org.h2.api.ErrorCode를 사용한다.
     implementation libs.h2
     implementation libs.flyway.core
+    // Lucide SVG 아이콘을 테마 색으로 그린다.
+    implementation libs.jsvg
 
     compileOnly libs.lombok
     annotationProcessor libs.lombok
@@ -93,6 +95,16 @@ tasks.register('devSeedBusanFood', JavaExec) {
             systemProperty key, value
         }
     }
+}
+
+// 개발용: 공통 컴포넌트 상태를 Light/Dark PNG로 그린다(창을 띄우지 않음). build/component-gallery/
+tasks.register('componentGallery', JavaExec) {
+    group = 'rsis dev'
+    description = '공통 컴포넌트 미리보기 PNG를 build/component-gallery에 만든다'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'org.example.rsis.dev.ComponentGallery'
+    args layout.buildDirectory.dir('component-gallery').get().asFile.absolutePath
+    systemProperty 'java.awt.headless', 'true'
 }
 
 tasks.named('shadowJar') {
