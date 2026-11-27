@@ -20,14 +20,22 @@ import java.awt.geom.Path2D;
  */
 public final class ToggleChip extends JToggleButton implements ThemeAware {
 
+    public enum Style { FILTER, CATEGORY }
+
     private static final int HEIGHT = 28;
     private static final int PAD_X = 10;
     private static final int CHECK = 10;
 
     private AppTheme theme;
+    private final Style style;
 
     public ToggleChip(String label, AppTheme theme) {
+        this(label, theme, Style.FILTER);
+    }
+
+    public ToggleChip(String label, AppTheme theme, Style style) {
         super(label);
+        this.style = style;
         setContentAreaFilled(false);
         setBorderPainted(false);
         setFocusPainted(false);
@@ -42,7 +50,7 @@ public final class ToggleChip extends JToggleButton implements ThemeAware {
     @Override
     public void applyTheme(AppTheme theme) {
         this.theme = theme;
-        setFont(theme.type().caption().font());
+        setFont(style == Style.CATEGORY ? theme.type().label().font() : theme.type().caption().font());
         revalidate();
         repaint();
     }
@@ -51,8 +59,13 @@ public final class ToggleChip extends JToggleButton implements ThemeAware {
     public Dimension getPreferredSize() {
         FontMetrics fm = getFontMetrics(getFont());
         int ring = AppMetrics.FOCUS_RING;
-        int w = PAD_X * 2 + fm.stringWidth(getText()) + (isSelected() ? CHECK + AppMetrics.SPACE_XS : 0);
-        return new Dimension(w + 2 * ring, HEIGHT + 2 * ring);
+        int w = padding() * 2 + fm.stringWidth(getText())
+                + (isSelected() && style == Style.FILTER ? CHECK + AppMetrics.SPACE_XS : 0);
+        return new Dimension(w + 2 * ring, (style == Style.CATEGORY ? AppMetrics.CONTROL_SMALL : HEIGHT) + 2 * ring);
+    }
+
+    private int padding() {
+        return style == Style.CATEGORY ? AppMetrics.SPACE_LG - 2 : PAD_X;
     }
 
     @Override
@@ -77,16 +90,19 @@ public final class ToggleChip extends JToggleButton implements ThemeAware {
             float w = getWidth() - 2f * ring;
             float h = getHeight() - 2f * ring;
             boolean on = isSelected();
+            boolean category = style == Style.CATEGORY;
             boolean focus = Painting.hasKeyboardFocus(this);
-            var fill = on ? p.surface().selected() : getModel().isRollover() ? p.surface().subtle() : p.surface().panel();
-            var stroke = focus ? p.border().focus() : on ? p.border().selected() : p.border().subtle();
+            var fill = on ? (category ? p.action().primary() : p.surface().selected())
+                    : getModel().isRollover() ? p.surface().subtle() : p.surface().panel();
+            var stroke = focus ? p.border().focus() : on ? (category ? p.action().primary() : p.border().selected())
+                    : category ? p.border().control() : p.border().subtle();
             Painting.control(g2, ring, ring, w, h, AppMetrics.RADIUS_PILL, fill, stroke, focus ? 2f : 1f,
                     focus ? theme.focusRing() : null);
             g2.setFont(getFont());
             FontMetrics fm = g2.getFontMetrics();
-            float x = ring + PAD_X;
+            float x = ring + padding();
             float cy = ring + h / 2f;
-            if (on) {
+            if (on && !category) {
                 g2.setColor(p.text().accent());
                 g2.setStroke(new BasicStroke(1.6f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 Path2D check = new Path2D.Float();
@@ -96,7 +112,7 @@ public final class ToggleChip extends JToggleButton implements ThemeAware {
                 g2.draw(check);
                 x += CHECK + AppMetrics.SPACE_XS;
             }
-            g2.setColor(on ? p.text().primary() : p.text().secondary());
+            g2.setColor(on && category ? p.text().inverse() : on || category ? p.text().primary() : p.text().secondary());
             g2.drawString(getText(), x, ring + (h - fm.getHeight()) / 2f + fm.getAscent());
         } finally {
             g2.dispose();

@@ -18,7 +18,7 @@ import java.awt.Graphics2D;
  */
 public final class Tag extends JLabel implements ThemeAware {
 
-    public enum Tone { ACCENT, SUCCESS, WARNING, ERROR, INFO, NEUTRAL }
+    public enum Tone { PRIMARY, ACCENT, SUCCESS, WARNING, ERROR, INFO, NEUTRAL }
 
     private static final int PAD_Y = 2;
 
@@ -48,6 +48,7 @@ public final class Tag extends JLabel implements ThemeAware {
         var p = theme.palette();
         var s = p.status();
         return switch (tone) {
+            case PRIMARY -> new Color[] {p.action().primary(), p.text().inverse()};
             case ACCENT -> new Color[] {p.surface().selected(), p.text().accent()};
             case SUCCESS -> new Color[] {s.successBg(), s.successText()};
             case WARNING -> new Color[] {s.warningBg(), s.warningText()};

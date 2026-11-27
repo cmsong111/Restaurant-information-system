@@ -20,6 +20,7 @@ import org.example.rsis.infrastructure.media.DefaultImageService;
 import org.example.rsis.infrastructure.system.WindowsMacOsThemeDetector;
 import org.example.rsis.application.store.StoreDetailService;
 import org.example.rsis.application.store.StoreSearchService;
+import org.example.rsis.application.store.StoreRecommendService;
 import org.example.rsis.infrastructure.persistence.repository.JpaStoreDetailRepository;
 import org.example.rsis.ui.screens.detail.StoreDetailController;
 import org.example.rsis.ui.screens.detail.StoreDetailScreen;
@@ -36,6 +37,9 @@ import org.example.rsis.ui.screens.about.LicensesScreen;
 import org.example.rsis.ui.screens.explore.ExploreController;
 import org.example.rsis.ui.screens.explore.ExploreScreen;
 import org.example.rsis.ui.screens.explore.ExploreState;
+import org.example.rsis.ui.screens.recommend.RecommendController;
+import org.example.rsis.ui.screens.recommend.RecommendScreen;
+import org.example.rsis.ui.screens.recommend.RecommendState;
 import org.example.rsis.ui.screens.settings.SettingsScreen;
 import org.example.rsis.ui.state.EdtStateStore;
 import org.example.rsis.ui.navigation.MainFrame;
@@ -54,7 +58,10 @@ import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
@@ -126,7 +133,10 @@ public final class RsisApplication {
         ShutdownCoordinator shutdown = new ShutdownCoordinator();
 
         var tx = new JpaTransactionRunner(emf);
-        var searchService = new StoreSearchService(tx, new JpaStoreQueryRepository(tx));
+        var storeQueries = new JpaStoreQueryRepository(tx);
+        var searchService = new StoreSearchService(tx, storeQueries);
+        var recommendService = new StoreRecommendService(tx, storeQueries);
+        Clock catalogClock = Clock.system(ZoneId.of("Asia/Seoul"));
         var detailService = new StoreDetailService(tx, new JpaStoreDetailRepository(tx));
         var browser = new DesktopBrowserOpener();
         var mapSettings = KakaoMapSettings.load(System::getenv, key -> readLocalSetting(tx, key));
@@ -146,13 +156,20 @@ public final class RsisApplication {
                     route -> routerRef.get().navigate(route),
                     store -> store.coordinates().ifPresent(p -> browser.open(KakaoMapLinks.place(store.name(), p))),
                     mapPanel, images);
+            var recommendStore = new EdtStateStore<>(RecommendState.initial(LocalDate.now(catalogClock)));
+            var recommendController = new RecommendController(recommendStore, recommendService::recommend,
+                    executors.dbRead(), SwingUtilities::invokeLater, catalogClock);
+            Supplier<ScreenLifecycle> recommend = () -> new RecommendScreen(theme, recommendStore, recommendController,
+                    mapPanel, route -> routerRef.get().navigate(route));
             var detailStore = new EdtStateStore<>(StoreDetailState.INITIAL);
             var detailController = new StoreDetailController(detailStore, detailService::load, detailService::reviews,
                     executors.dbRead(), SwingUtilities::invokeLater);
             Supplier<ScreenLifecycle> detail = () -> new StoreDetailScreen(theme, detailStore, detailController,
                     () -> {
                         if (!routerRef.get().back()) {
-                            routerRef.get().navigateRoot(new ScreenRoute.Explore());
+                            boolean fromRecommend = routerRef.get().currentRoute().orElse(null)
+                                    instanceof ScreenRoute.StoreDetail route && route.fromRecommend();
+                            routerRef.get().navigateRoot(fromRecommend ? new ScreenRoute.Recommend() : new ScreenRoute.Explore());
                         }
                     },
                     () -> exploreStore.current().retainedSearchLabel(),
@@ -164,7 +181,7 @@ public final class RsisApplication {
                     routerRef.get().navigateRoot(new ScreenRoute.Settings());
                 }
             });
-            CardLayoutRouter router = buildRouter(theme, explore, detail, settings, licenses);
+            CardLayoutRouter router = buildRouter(theme, explore, recommend, detail, settings, licenses);
             routerRef.set(router);
             MainFrame frame = new MainFrame(theme, router, () -> {
                 // 종료 단계는 rsis-shutdown 스레드에서 실행한다. EDT에서 대기하지 않는다.
@@ -248,7 +265,8 @@ public final class RsisApplication {
     }
 
     private static CardLayoutRouter buildRouter(AppTheme theme, Supplier<ScreenLifecycle> explore,
-                                                Supplier<ScreenLifecycle> detail, Supplier<ScreenLifecycle> settings,
+                                                Supplier<ScreenLifecycle> recommend, Supplier<ScreenLifecycle> detail,
+                                                Supplier<ScreenLifecycle> settings,
                                                 Supplier<ScreenLifecycle> licenses) {
         CardLayoutRouter.Builder builder = CardLayoutRouter.builder();
         for (NavSection section : NavSection.values()) {
@@ -256,6 +274,7 @@ public final class RsisApplication {
         }
         builder.screen(ScreenRoute.Explore.class, explore);
         return builder
+                .screen(ScreenRoute.Recommend.class, recommend)
                 .screen(ScreenRoute.StoreDetail.class, detail)
                 .screen(ScreenRoute.Settings.class, settings)
                 .screen(ScreenRoute.Login.class, () -> new PlaceholderScreen("로그인", theme))

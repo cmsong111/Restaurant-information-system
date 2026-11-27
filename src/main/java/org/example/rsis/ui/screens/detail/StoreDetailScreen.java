@@ -107,6 +107,7 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
     private final JPanel tabRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
     private StoreDetailState rendered;
     private PhotoSlot photoSlot;
+    private String returnLabel = "검색 목록으로";
 
     public StoreDetailScreen(AppTheme theme, StateStore<StoreDetailState> store, StoreDetailController controller,
                              Runnable onBack, Supplier<String> backContext, KakaoMapPanel mapPanel, ImageService images) {
@@ -170,7 +171,10 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
         if (!(route instanceof ScreenRoute.StoreDetail detail)) {
             return;
         }
-        context.setText(backContext.get());
+        returnLabel = detail.fromRecommend() ? "추천으로" : "검색 목록으로";
+        back.setText("← " + returnLabel);
+        back.getAccessibleContext().setAccessibleName(returnLabel + " 돌아가기");
+        context.setText(detail.fromRecommend() ? "오늘의 추천" : backContext.get());
         boolean otherStore = store.current().storeId() != detail.storeId();
         controller.open(detail.storeId());
         subscriptions.add(store.subscribe(s -> s, this::render));
@@ -255,12 +259,12 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
         StatePanel panel = new StatePanel(theme);
         switch (s.phase()) {
             case NOT_FOUND -> panel.show(StatePanel.Kind.EMPTY, "음식점을 찾을 수 없습니다",
-                    "삭제되었거나 더 이상 제공되지 않는 음식점입니다. 검색 목록에서 다른 음식점을 골라 주세요.",
-                    List.of(new StatePanel.Action("검색 목록으로", RsisButton.Tone.PRIMARY, onBack)));
+                    "삭제되었거나 더 이상 제공되지 않는 음식점입니다.",
+                    List.of(new StatePanel.Action(returnLabel, RsisButton.Tone.PRIMARY, onBack)));
             case ERROR -> panel.show(StatePanel.Kind.ERROR, "상세 정보를 불러오지 못했습니다",
                     "로컬 DB를 읽는 중 오류가 발생했습니다. 잠시 후 다시 시도해 주세요. (" + s.errorCode().orElse("UNKNOWN") + ")",
                     List.of(new StatePanel.Action("다시 시도", RsisButton.Tone.PRIMARY, controller::retry),
-                            new StatePanel.Action("검색 목록으로", RsisButton.Tone.SECONDARY, onBack)));
+                            new StatePanel.Action(returnLabel, RsisButton.Tone.SECONDARY, onBack)));
             default -> panel.show(StatePanel.Kind.LOADING, "불러오는 중", "로컬 DB에서 음식점 상세 정보를 읽고 있습니다.", null, null);
         }
         panel.setPreferredWidth(480);

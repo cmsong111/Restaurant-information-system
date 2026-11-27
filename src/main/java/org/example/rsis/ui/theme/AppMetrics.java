@@ -38,6 +38,7 @@ public final class AppMetrics {
     /** 사이드바 항목 사이 간격과 상태 점 크기(Figma {@code Widget/SidebarItem}). */
     public static final int NAV_GAP = 6;
     public static final int NAV_DOT = 7;
+    public static final int INFO_DOT = 10;
     /** 앱 마크(로고) 한 변(Figma {@code AppMark}). */
     public static final int APP_MARK = 36;
     /** 앱 마크와 제목 사이 간격(Figma {@code AppBrand} gap). */
