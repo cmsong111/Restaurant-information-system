@@ -134,7 +134,7 @@ src/main/java/org/example/rsis/
         ├── recommend/                      # 05 오늘의 추천·즐겨찾기
         ├── auth/                           # 06 로그인, 07 회원가입 (좌우 전환 AuthShell)
         ├── account/                        # 08 계정 관리·내 리뷰
-        ├── admin/                          # 09 관리자 내 매장 관리, 12 관리자 매장 상세(메뉴·리뷰)
+        ├── admin/                          # 09 관리자 내 매장 관리, 12 관리자 매장 상세, 17 회원·권한·매장 소유권 관리(SYSTEM_ADMIN)
         ├── sync/                           # 02 데이터 동기화, 출처 병합 검토 패널
         ├── settings/                       # 11 설정 · SYS_PROPS · 테마 · 로컬 DB
         ├── about/                          # 13 앱 정보 · 오픈소스 라이선스
@@ -285,6 +285,7 @@ public sealed interface ScreenRoute permits
         ScreenRoute.Account,
         ScreenRoute.AdminStores,
         ScreenRoute.AdminStoreDetail,
+        ScreenRoute.AdminUsers,
         ScreenRoute.DataSync,
         ScreenRoute.Settings,
         ScreenRoute.Licenses {
@@ -296,6 +297,7 @@ public sealed interface ScreenRoute permits
     record Account() implements ScreenRoute {}
     record AdminStores(Long selectedStoreId) implements ScreenRoute {}
     record AdminStoreDetail(long storeId) implements ScreenRoute {}
+    record AdminUsers(Long selectedUserId) implements ScreenRoute {}
     record DataSync(boolean openMergeReview) implements ScreenRoute {}
     record Settings() implements ScreenRoute {}
     record Licenses() implements ScreenRoute {}
@@ -468,13 +470,28 @@ public interface MapContentServer {          // application.port.map — 루프�
 | `11 · 설정·SYS_PROPS·테마` (`38-752`) | `ScreenRoute.Settings` (`CardLayout`) | 테마 전체 / `admin.*`은 `SYSTEM_ADMIN` | `ThemeModeSelector`, `SysPropRow`, `ToastBanner` |
 | `12 · 관리자 매장 상세` (`39-846`) | `ScreenRoute.AdminStoreDetail` (`CardLayout`) | 소유 `STORE_ADMIN`, `SYSTEM_ADMIN` | `MenuItemCard(Admin)`, `ReviewCard(Admin)`, `RatingStars` |
 | `13 · 앱 정보 · 오픈소스 라이선스` (`44-998`) | `ScreenRoute.Licenses` (`CardLayout`) | 전체(오프라인 열람) | `LicenseItemRow`, `SearchField`, `ToastBanner` (JAR 내 `LICENSE.txt`/고지문 로드) |
+| `17 · 회원 · 권한 · 매장 소유권 관리` (`57-1340`) | `ScreenRoute.AdminUsers` (`CardLayout`) | `SYSTEM_ADMIN` 전용 | KPI 카드, 역할 필터, `APP_USER.role` 변경, `STORE_MANAGER` 복수 매장 배정·해제 |
+| `18 · 첫 실행 · 빈 카탈로그 · admin 자동 로그인` (`57-1550`) | `ScreenRoute.Explore` 초기 빈 DB 상태 | 전체(`admin` 자동 로그인) | 기본 비밀번호 변경 배너, Flyway `validate` 완료 배지, 3단계 온보딩 CTA |
+| `19 · 부팅 · DB 장애 진단 4종` (`59-1340`) | 부팅 전용 `JDialog` 4종 | 부팅 단계 | `APP_LOCK`, `LOCKED_OR_READONLY`, `MIGRATION_MISMATCH`, `SCHEMA_MISMATCH` |
+| `20 · 핵심 모달 3종` (`59-1461`) | 소유자 지정 `JDialog` 3종 | 역할별 | 수동 매장 등록(`MANUAL`), API 키 편집(`%` 이중 인코딩 경고), 회원 탈퇴(`WITHDRAWN` 리뷰 보존) |
+| `21 · 상세 정보·출처·지도 5종 폴백` (`61-1340`) | `ScreenRoute.StoreDetail` 1번 탭 | 전체 | `STORE_OVERRIDE` 보호 배지, `STORE_SOURCE_RECORD` 비교, `KakaoMapPanel` 5종 폴백 |
+| `22 · 상세 리뷰 전체 탭` (`61-1541`) | `ScreenRoute.StoreDetail` 3번 탭 | 전체 (작성은 로그인) | 별점 분포 차트, 정렬/내 리뷰 필터, `"탈퇴한 사용자"` 보존 리뷰 카드 |
+| `23 · 탐색 인증 필터·갱신 중·권한별 사이드바` (`65-1340`) | `Explore` 확장 + `AppShellSidebar` 규격 | 전체 4역할 | 인증 배지 4종 필터, `isRefreshing` 인라인 바, `GUEST`/`USER`/`STORE_ADMIN`/`SYSTEM_ADMIN` 메뉴 비교 |
+| `24 · 동기화 진행·오류 진단` (`65-1543`) | `ScreenRoute.DataSync` 실행/예외 상태 | 조회 전체 / 실행 `SYSTEM_ADMIN` | `RUNNING` 진행률·취소, `GATEWAY(30)`·`HTTP 429`·`PARTIAL_FAILED` 롤백 진단, `SYNC_RUN` 로그 연결 |
+| `28 · 보조 모달 3종·숨긴 매장 복구` (`70-1358`) | 소유자 지정 `JDialog` 3종 + `AdminStores` 숨김 탭 | 역할별 / `SYSTEM_ADMIN` | 비밀번호 변경(`admin` 경고 해제), 로컬 계정 추가, `SYS_PROPS` 속성 추가, `deleted_at` 숨김 해제 복구 |
+| `29 · 반응형 1024×700·150% DPI 규격` (`70-1495`) | `MainFrame` 최소 창(`1024×680`) 레이아웃 규격 | 전체 | `184px` 축소 사이드바, 2줄 필터 래핑, `360px` 목록 + `420px` 상세 최소 폭, 한글 줄바꿈 |
+| `30 · 런타임 로딩·오류·이미지·종료` (`71-1358`) | 인라인 상태 + `ShutdownCoordinator` 오버레이 | 전체 | 초기 로딩 스켈레톤, 인라인 조회 오류, 이미지 3단계 폴백(원천→시드 더미→JAR SVG), 5단계 우아한 종료 |
+
+> Dark 모드 검증 화면 6종: `14` 탐색(`51-1048`), `15` 상세(`51-1234`), `16` 설정(`51-1313`), `25` 회원·권한 관리(`67-1343`), `26` 동기화 진행·오류(`67-1553`), `27` 로그인(`67-1712`).
+> 아이콘·키보드 단축키·포커스 링 규격: [01 · Foundations — Lucide 24종 & 단축키 시트](https://www.figma.com/design/26dro9nlRAhnZ4harI1uVD/RSIS?node-id=72-2).
 
 ---
 
 ## 7. 테마 시스템(`ui.theme`), 폰트, 아이콘 및 실시간 Light/Dark 전환
 
 ### 7.1 Figma 토큰 → Java 코드 매핑
-- Figma `RSIS · Palette` + `RSIS · Semantic`(`Light` / `Dark` 2모드) + `RSIS · Dimensions` 총 **100개 변수**를 `AppThemePalette` (색상 역할 record)와 `AppThemeMetrics` (간격·반경·컨트롤 크기 상수)로 매핑한다.
+- Figma `RSIS · Palette` + `RSIS · Semantic`(`Light` / `Dark` 37개 전 토큰 1:1 매핑) + `RSIS · Dimensions` 총 **121개 변수**를 `AppThemePalette` (색상 역할 record)와 `AppThemeMetrics` (간격·반경·컨트롤 크기 상수)로 매핑한다.
+- Dark 모드 시각 기준은 [01 · Foundations Dark 시트](https://www.figma.com/design/26dro9nlRAhnZ4harI1uVD/RSIS?node-id=50-23)와 [04 · Desktop Examples Dark 화면 6종](https://www.figma.com/design/26dro9nlRAhnZ4harI1uVD/RSIS?node-id=51-1048)(`14` 탐색 `51-1048`, `15` 상세 `51-1234`, `16` 설정 `51-1313`, `25` 회원·권한 `67-1343`, `26` 동기화 진행·오류 `67-1553`, `27` 로그인 `67-1712`)을 따른다.
 - **절대 규칙**: 화면·위젯 코드에 `new Color(...)`, `new Font(...)`, 임의 px 매직 넘버를 하드코딩하지 않는다.
 - **폰트**: `Pretendard` 1.3.9의 4개 웨이트(`Regular`, `Medium`, `SemiBold`, `Bold`)와 `OFL.txt` 라이선스만 `src/main/resources/fonts/pretendard/`에 포함하고, 첫 `JFrame` 생성 전에 `GraphicsEnvironment.registerFont(...)`로 등록한다.
 - **아이콘**: 필요한 Lucide SVG만 `src/main/resources/icons/lucide/`에 두고 `AppIcons`가 `jsvg`로 벡터 렌더링하며 현재 테마의 전경색(`Color`)을 동적으로 적용한다.
@@ -558,7 +575,7 @@ sequenceDiagram
 | 공공데이터 동기화 실행 · 출처 병합 승인 | ❌ | ❌ | ❌ | ✅ |
 | `admin.data.api.*.token` · `system.*` 조회/수정 | ❌ | ❌ | ❌ | ✅ (`is_secret` 마스킹) |
 
-- **최초 `SYSTEM_ADMIN`**: `APP_USER`가 비어 있으면 첫 실행 화면에서 로컬 관리자 계정을 만들 수 있게 하고, 이 계정을 `SYSTEM_ADMIN`으로 저장한다. 이후 가입은 `USER`이며 승격은 `SYSTEM_ADMIN`만 한다. 동기화(Phase 3)가 이 흐름에 의존하므로 `AuthService`의 최소 기능(관리자 생성·로그인)과 `AccessGuard`는 Phase 3에서 먼저 구현한다.
+- **최초 `SYSTEM_ADMIN` (`admin / admin` 자동 생성 및 자동 로그인)**: `APP_USER`가 비어 있으면 부팅 시 기본 `SYSTEM_ADMIN` 계정(`admin` / `admin`, PBKDF2 해시 저장)을 자동 생성하고 앱 시작과 함께 자동 로그인 상태로 진입한다(화면 상단에 기본 비밀번호 변경 권장 배너 표시). 이후 회원가입은 `USER`이며, 승격과 `STORE_MANAGER` 소유권 배정은 `SYSTEM_ADMIN` 전용 `ScreenRoute.AdminUsers`에서 처리한다. 동기화(Phase 3)가 이 흐름에 의존하므로 `AuthService`의 기본 `admin` 시드·자동 로그인과 `AccessGuard`는 Phase 3(또는 Phase 1 부트스트랩)에서 먼저 구현한다.
 - **비밀번호**: JDK `PBKDF2WithHmacSHA256`, 사용자별 salt, `pbkdf2-sha256$<iterations>$<salt>$<hash>` 형식.
 - **보안 경계 아님**: 로컬 H2 파일은 OS 사용자가 직접 수정할 수 있으므로 RBAC는 앱 내 기능 분리 수단이다. `SYS_PROPS` 비밀값은 평문 저장이며 `is_secret`은 마스킹·로그 차단 표시다.
 
