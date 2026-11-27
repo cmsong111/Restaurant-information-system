@@ -9,6 +9,7 @@ import org.example.rsis.domain.common.PageResult;
 import org.example.rsis.domain.store.BusanDistrict;
 import org.example.rsis.domain.store.Certification;
 import org.example.rsis.domain.store.FoodType;
+import org.example.rsis.domain.store.RecommendationCriteria;
 import org.example.rsis.domain.store.StoreSearchCriteria;
 import org.example.rsis.domain.store.StoreSummary;
 import org.example.rsis.domain.sync.ImportedStoreRecord;
@@ -30,6 +31,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -145,6 +147,30 @@ class StoreSearchServiceIntegrationTest {
         assertEquals(all.totalCount(), open.totalCount(), "부산맛집 실측 데이터는 모두 영업 중(OPEN)으로 들어온다");
         assertTrue(open.items().stream().allMatch(s -> s.coordinates().isPresent()));
         assertTrue(StoreSearchCriteria.ALL.toggle(Certification.EXEMPLARY).toggle(Certification.EXEMPLARY).isUnfiltered());
+    }
+
+    @Test
+    void dailyRecommendationAppliesFiltersAndSkipsDeletedOrPreviousStores() {
+        var recommend = new StoreRecommendService(tx, new JpaStoreQueryRepository(tx));
+        var date = LocalDate.of(2026, 11, 28);
+        var criteria = new RecommendationCriteria(RecommendationCriteria.Category.KOREAN, Set.of(Certification.BUSAN_FOOD));
+        var query = StoreRecommendService.Query.first(date, criteria);
+        var first = recommend.recommend(query).orElseThrow();
+        assertEquals(FoodType.KOREAN, first.store().category());
+        assertTrue(first.store().certifications().contains(Certification.BUSAN_FOOD));
+        assertEquals(first, recommend.recommend(query).orElseThrow());
+        assertFalse(first.store().id() == recommend.recommend(query.next(first.store().id())).orElseThrow().store().id());
+
+        long deletedId = first.store().id();
+        tx.writeTxVoid(() -> tx.currentEntityManager().find(StoreEntity.class, deletedId).setDeletedAt(Instant.now()));
+        try {
+            assertFalse(deletedId == recommend.recommend(query).orElseThrow().store().id());
+        } finally {
+            tx.writeTxVoid(() -> tx.currentEntityManager().find(StoreEntity.class, deletedId).setDeletedAt(null));
+        }
+        var unavailable = new RecommendationCriteria(RecommendationCriteria.Category.ALL,
+                Set.of(Certification.BUSAN_FOOD, Certification.EXEMPLARY));
+        assertTrue(recommend.recommend(StoreRecommendService.Query.first(date, unavailable)).isEmpty());
     }
 
     private static PageResult<StoreSummary> search(StoreSearchCriteria criteria, int page, int size) {

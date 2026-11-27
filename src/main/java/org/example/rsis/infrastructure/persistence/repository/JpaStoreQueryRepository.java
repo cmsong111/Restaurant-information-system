@@ -2,12 +2,15 @@ package org.example.rsis.infrastructure.persistence.repository;
 
 import jakarta.persistence.TypedQuery;
 import org.example.rsis.application.port.persistence.StoreQueryRepository;
+import org.example.rsis.application.port.persistence.StoreRecommendRepository;
 import org.example.rsis.domain.common.GeoPoint;
 import org.example.rsis.domain.common.PageRequest;
 import org.example.rsis.domain.common.PageResult;
 import org.example.rsis.domain.store.BusanDistrict;
 import org.example.rsis.domain.store.Certification;
 import org.example.rsis.domain.store.FoodType;
+import org.example.rsis.domain.store.RecommendationCriteria;
+import org.example.rsis.domain.store.StoreRecommendation;
 import org.example.rsis.domain.store.StoreSearchCriteria;
 import org.example.rsis.domain.store.StoreSummary;
 import org.example.rsis.domain.store.StoreText;
@@ -19,13 +22,14 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.Set;
 
 /**
  * 탐색 검색 JPQL. 조건은 바인딩 파라미터로만 넣는다(문자열 이어붙이기 금지).
  * 검색어는 정규화 상호({@code normalized_name})와 도로명·지번 주소(소문자)에 대해 부분 일치로 찾는다.
  */
-public final class JpaStoreQueryRepository implements StoreQueryRepository {
+public final class JpaStoreQueryRepository implements StoreQueryRepository, StoreRecommendRepository {
 
     private static final char LIKE_ESCAPE = '\\';
 
@@ -60,14 +64,7 @@ public final class JpaStoreQueryRepository implements StoreQueryRepository {
             where.append(" and s.categoryCode = :category");
             params.put("category", c.name());
         });
-        for (Certification c : criteria.certifications()) {
-            where.append(switch (c) {
-                case EXEMPLARY -> " and s.exemplary = true";
-                case GOOD_PRICE -> " and s.goodPrice = true";
-                case KIDS_CARD -> " and s.kidsCard = true";
-                case BUSAN_FOOD -> " and s.busanFood = true";
-            });
-        }
+        appendCertifications(where, criteria.certifications());
         if (criteria.openOnly()) {
             where.append(" and s.businessStatus = 'OPEN'");
         }
@@ -89,6 +86,52 @@ public final class JpaStoreQueryRepository implements StoreQueryRepository {
                 .setMaxResults(page.size())
                 .getResultList();
         return new PageResult<>(items.stream().map(JpaStoreQueryRepository::toSummary).toList(), page, total);
+    }
+
+    @Override
+    public Optional<StoreRecommendation> pick(RecommendationCriteria criteria, long selection, OptionalLong excludedId) {
+        StringBuilder where = new StringBuilder(" where s.deletedAt is null");
+        Map<String, Object> params = new LinkedHashMap<>();
+        if (!criteria.category().foodTypes().isEmpty()) {
+            where.append(" and s.categoryCode in :categories");
+            params.put("categories", criteria.category().foodTypes().stream().map(FoodType::name).toList());
+        }
+        appendCertifications(where, criteria.certifications());
+        if (excludedId.isPresent()) {
+            where.append(" and s.id <> :excludedId");
+            params.put("excludedId", excludedId.getAsLong());
+        }
+        var em = tx.currentEntityManager();
+        var count = em.createQuery("select count(s) from StoreEntity s" + where, Long.class);
+        var candidates = em.createQuery("select s from StoreEntity s" + where + " order by s.id", StoreEntity.class);
+        params.forEach((key, value) -> {
+            count.setParameter(key, value);
+            candidates.setParameter(key, value);
+        });
+        long total = count.getSingleResult();
+        if (total == 0) {
+            return Optional.empty();
+        }
+        int offset = Math.toIntExact(Math.floorMod(selection, total));
+        candidates.setMaxResults(1);
+        // 조회 사이에 동기화가 후보를 지웠다면 남은 첫 후보를 사용한다.
+        var selected = candidates.setFirstResult(offset).getResultList();
+        if (selected.isEmpty() && offset != 0) {
+            selected = candidates.setFirstResult(0).getResultList();
+        }
+        return selected.stream().findFirst().map(store -> new StoreRecommendation(toSummary(store),
+                Optional.ofNullable(store.getRepresentativeMenu()).filter(menu -> !menu.isBlank())));
+    }
+
+    private static void appendCertifications(StringBuilder where, Set<Certification> certifications) {
+        for (Certification certification : certifications) {
+            where.append(switch (certification) {
+                case EXEMPLARY -> " and s.exemplary = true";
+                case GOOD_PRICE -> " and s.goodPrice = true";
+                case KIDS_CARD -> " and s.kidsCard = true";
+                case BUSAN_FOOD -> " and s.busanFood = true";
+            });
+        }
     }
 
     static StoreSummary toSummary(StoreEntity s) {
