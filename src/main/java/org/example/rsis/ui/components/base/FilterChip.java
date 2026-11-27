@@ -10,8 +10,6 @@ import javax.swing.AbstractAction;
 import javax.swing.BorderFactory;
 import javax.swing.Icon;
 import javax.swing.JButton;
-import javax.swing.JCheckBoxMenuItem;
-import javax.swing.JPopupMenu;
 import javax.swing.KeyStroke;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
@@ -125,18 +123,14 @@ public final class FilterChip<T> extends JButton implements ThemeAware {
         if (locked) {
             return;
         }
-        JPopupMenu menu = new JPopupMenu();
-        menu.add(item(allLabel, Optional.empty()));
+        DropdownMenu menu = new DropdownMenu(theme);
+        menu.addOption(allLabel, selected.isEmpty(), () -> choose(Optional.empty()));
         for (Option<T> option : options) {
-            menu.add(item(option.label(), Optional.of(option.value())));
+            Optional<T> value = Optional.of(option.value());
+            menu.addOption(option.label(), selected.equals(value), () -> choose(value));
         }
-        menu.show(this, AppMetrics.FOCUS_RING, getHeight() - AppMetrics.FOCUS_RING);
-    }
-
-    private JCheckBoxMenuItem item(String label, Optional<T> value) {
-        JCheckBoxMenuItem item = new JCheckBoxMenuItem(label, selected.equals(value));
-        item.addActionListener(e -> choose(value));
-        return item;
+        int ring = AppMetrics.FOCUS_RING;
+        menu.showBelow(this, ring, getHeight() - ring, getWidth() - 2 * ring);
     }
 
     @Override

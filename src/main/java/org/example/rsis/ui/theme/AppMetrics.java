@@ -43,6 +43,17 @@ public final class AppMetrics {
     /** 키보드 포커스 링 두께(Figma {@code RSIS/Focus/Ring} spread). */
     public static final int FOCUS_RING = 3;
 
+    /** 드롭다운 팝업(Figma {@code Swing/ComboBox} Open의 {@code PopupMenu}): 안쪽 여백·옵션 간격·옵션 좌우 여백. 옵션 높이는 {@link #CONTROL_SMALL}. */
+    public static final int DROPDOWN_PADDING = 6;
+    public static final int DROPDOWN_OPTION_GAP = 2;
+    public static final int DROPDOWN_OPTION_PADDING_X = 10;
+    /** 옵션이 많을 때 팝업 최대 높이(옵션 약 10개). */
+    public static final int DROPDOWN_MAX_HEIGHT = 360;
+
+    /** 스크롤바 두께와 썸 안쪽 여백(Figma 스펙 없음 — 화살표 없는 얇은 알약 썸). */
+    public static final int SCROLLBAR = 10;
+    public static final int SCROLLBAR_INSET = 2;
+
     /** Figma 데스크톱 예제 기준 창 크기와, 레이아웃이 깨지지 않는 최소 크기. */
     public static final Dimension WINDOW_PREFERRED = new Dimension(1440, 920);
     public static final Dimension WINDOW_MINIMUM = new Dimension(1024, 680);

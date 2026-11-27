@@ -113,9 +113,13 @@ public final class AppThemeDefaults {
         put("MenuItem.selectionForeground", text);
         put("PopupMenu.background", panel);
 
+        // 스크롤바는 RsisScrollBarUI가 그린다(화살표 없음, 투명 트랙, 알약 썸).
+        UIManager.put("ScrollBarUI", RsisScrollBarUI.class.getName());
+        UIManager.put("ScrollBar.width", AppMetrics.SCROLLBAR);
         put("ScrollBar.background", canvas);
         put("ScrollBar.track", canvas);
-        put("ScrollBar.thumb", p.border().control());
+        put(RsisScrollBarUI.THUMB_KEY, p.border().control());
+        put(RsisScrollBarUI.THUMB_ACTIVE_KEY, p.text().muted());
         put("ScrollBar.thumbHighlight", p.border().control());
         put("ScrollBar.thumbShadow", p.border().control());
         put("ProgressBar.foreground", p.action().primary());

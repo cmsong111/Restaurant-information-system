@@ -6,12 +6,16 @@ import org.example.rsis.domain.store.Certification;
 import org.example.rsis.domain.store.FoodType;
 import org.example.rsis.domain.store.StoreSummary;
 import org.example.rsis.ui.components.base.Badge;
+import org.example.rsis.ui.components.base.DropdownMenu;
 import org.example.rsis.ui.components.base.FilterChip;
 import org.example.rsis.ui.components.base.RsisButton;
 import org.example.rsis.ui.components.widget.RestaurantList;
 import org.example.rsis.ui.theme.AppFonts;
 import org.example.rsis.ui.theme.AppIcons;
+import org.example.rsis.ui.theme.AppMetrics;
 import org.example.rsis.ui.theme.AppTheme;
+import org.example.rsis.ui.theme.AppThemeDefaults;
+import org.example.rsis.ui.theme.RsisScrollBarUI;
 import org.example.rsis.ui.theme.AppTypography;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -131,6 +135,30 @@ class ComponentsTest {
             assertEquals(count, panel.getComponentCount(), "상태를 바꿔도 컴포넌트가 쌓이지 않는다");
             panel.show(org.example.rsis.ui.components.widget.StatePanel.Kind.LOADING, "불러오는 중", "잠시만요", null, null);
             assertEquals(count - 2, panel.getComponentCount());
+        });
+    }
+
+    @Test
+    void dropdownMenuRunsChosenOptionAndMarksSelection() throws Exception {
+        onEdt(() -> {
+            List<String> chosen = new ArrayList<>();
+            DropdownMenu menu = new DropdownMenu(theme, false);
+            menu.addOption("한식", true, () -> chosen.add("한식"));
+            var other = menu.addOption("중식", false, () -> chosen.add("중식"));
+            other.doClick();
+            assertEquals(List.of("중식"), chosen);
+            assertEquals("선택됨", ((javax.swing.JMenuItem) menu.getComponent(0)).getAccessibleContext().getAccessibleDescription());
+            assertEquals(AppMetrics.CONTROL_SMALL + AppMetrics.DROPDOWN_OPTION_GAP, other.getPreferredSize().height);
+        });
+    }
+
+    @Test
+    void themedScrollBarHasNoArrowButtons() throws Exception {
+        onEdt(() -> {
+            AppThemeDefaults.install(theme);
+            var bar = new javax.swing.JScrollBar(javax.swing.JScrollBar.VERTICAL);
+            assertTrue(bar.getUI() instanceof RsisScrollBarUI);
+            assertEquals(AppMetrics.SCROLLBAR, bar.getPreferredSize().width);
         });
     }
 

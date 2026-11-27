@@ -7,6 +7,7 @@ import org.example.rsis.domain.store.FoodType;
 import org.example.rsis.domain.store.StoreSummary;
 import org.example.rsis.ui.components.base.Badge;
 import org.example.rsis.ui.components.base.CardPanel;
+import org.example.rsis.ui.components.base.DropdownMenu;
 import org.example.rsis.ui.components.base.FilterChip;
 import org.example.rsis.ui.components.base.Pagination;
 import org.example.rsis.ui.components.base.RsisButton;
@@ -27,6 +28,7 @@ import javax.swing.BoxLayout;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -75,6 +77,7 @@ public final class ComponentGallery {
         root.add(section("Swing/Button — Default · Disabled", theme, buttons(theme)));
         root.add(section("Swing/SearchField — Default · Filled · Disabled", theme, searchFields(theme)));
         root.add(section("Swing/FilterChip — Rest · Selected", theme, chips(theme)));
+        root.add(section("Swing/ComboBox PopupMenu — Selected · Hover / ScrollBar", theme, dropdownAndScroll(theme)));
         root.add(section("Badge — Status · Certification", theme, badges(theme)));
         root.add(section("Swing/Pagination — First · Middle · Last", theme, paginations(theme)));
         root.add(section("Widget/RestaurantRow — Default · Selected", theme, list(theme)));
@@ -128,6 +131,40 @@ public final class ComponentGallery {
         FilterChip<BusanDistrict> disabled = new FilterChip<>("부산광역시", List.of(), theme);
         disabled.setEnabled(false);
         row.add(disabled);
+        return row;
+    }
+
+    private static JComponent dropdownAndScroll(AppTheme theme) {
+        JPanel row = flow();
+        DropdownMenu menu = new DropdownMenu(theme, true);
+        menu.addOption("한식", true, () -> { });
+        menu.addOption("중식", false, () -> { }).setArmed(true);
+        menu.addOption("일식", false, () -> { });
+        menu.addOption("아주 긴 업종 이름이 들어가는 경우", false, () -> { });
+        Dimension menuSize = new Dimension(260, menu.getPreferredSize().height);
+        menu.setSize(menuSize);
+        layoutTree(menu);
+        // 팝업은 화면에 띄우지 않으면 그려지지 않으므로, 같은 크기의 자리에 직접 그린다.
+        JComponent holder = new JComponent() {
+            @Override
+            protected void paintComponent(java.awt.Graphics g) {
+                menu.printAll(g);
+            }
+        };
+        holder.setPreferredSize(menuSize);
+        row.add(holder);
+
+        JPanel lines = new JPanel();
+        lines.setLayout(new BoxLayout(lines, BoxLayout.Y_AXIS));
+        lines.setBackground(theme.palette().surface().panel());
+        for (int i = 1; i <= 30; i++) {
+            lines.add(new JLabel("스크롤 내용 " + i + "줄"));
+        }
+        JScrollPane scroll = new JScrollPane(lines);
+        scroll.setBorder(BorderFactory.createLineBorder(theme.palette().border().subtle()));
+        scroll.setPreferredSize(new Dimension(260, 150));
+        scroll.getViewport().setViewPosition(new java.awt.Point(0, 120));
+        row.add(scroll);
         return row;
     }
 
