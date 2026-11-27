@@ -20,10 +20,13 @@ import org.example.rsis.ui.theme.AppTypography;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import java.awt.Color;
+import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
+import java.awt.Point;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
@@ -120,6 +123,26 @@ class ComponentsTest {
 
             list.selectStore(99L);
             assertEquals(-1, list.getSelectedIndex(), "목록에 없는 ID면 선택을 지운다");
+        });
+    }
+
+    @Test
+    void reapplyingTheSelectedRestaurantKeepsTheScrollPosition() throws Exception {
+        onEdt(() -> {
+            RestaurantList list = new RestaurantList(theme);
+            list.setItems(List.of(summary(1, "가"), summary(2, "나"), summary(3, "다")));
+            JViewport viewport = new JViewport();
+            viewport.setView(list);
+            viewport.setSize(400, list.getFixedCellHeight());
+            viewport.doLayout();
+
+            list.selectStore(1L);
+            Point savedPosition = new Point(0, list.getFixedCellHeight());
+            viewport.setViewPosition(savedPosition);
+            list.selectStore(1L);
+
+            assertEquals(1L, list.getSelectedValue().id());
+            assertEquals(savedPosition, viewport.getViewPosition());
         });
     }
 

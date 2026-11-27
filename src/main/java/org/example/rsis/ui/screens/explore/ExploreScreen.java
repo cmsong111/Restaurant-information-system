@@ -77,6 +77,7 @@ public final class ExploreScreen implements ScreenLifecycle, ThemeAware {
     private final CompositeSubscription subscriptions = new CompositeSubscription();
     private final Timer debounce;
     private boolean syncingFromState;
+    private boolean resumeQueryInput;
     private AppTheme theme;
 
     private final ScrollableRoot root = new ScrollableRoot();
@@ -229,6 +230,10 @@ public final class ExploreScreen implements ScreenLifecycle, ThemeAware {
 
     @Override
     public void onEnter(ScreenRoute route) {
+        if (resumeQueryInput) {
+            resumeQueryInput = false;
+            debounce.restart();
+        }
         subscriptions.add(store.subscribe(ExploreState::criteria, this::showCriteria));
         subscriptions.add(store.subscribe(ContentView::of, this::showContent));
         subscriptions.add(store.subscribe(s -> s.result().map(PageResult::items).orElse(List.of()), list::setItems));
@@ -238,6 +243,7 @@ public final class ExploreScreen implements ScreenLifecycle, ThemeAware {
 
     @Override
     public void onLeave() {
+        resumeQueryInput = debounce.isRunning();
         debounce.stop();
         refreshBanner.stop();
         subscriptions.close();

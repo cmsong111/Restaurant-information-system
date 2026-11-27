@@ -111,8 +111,8 @@ public final class RestaurantList extends JList<StoreSummary> implements ThemeAw
             if (storeId != null && model.get(i).id() == storeId) {
                 if (getSelectedIndex() != i) {
                     setSelectedIndex(i);
+                    ensureIndexIsVisible(i);
                 }
-                ensureIndexIsVisible(i);
                 return;
             }
         }

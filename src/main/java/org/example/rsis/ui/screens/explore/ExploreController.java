@@ -42,6 +42,7 @@ public final class ExploreController {
     private final RequestGate gate = RequestGate.forDatabase();
     private final int pageSize;
     private long requestCounter;
+    private boolean resumeRefresh;
 
     public ExploreController(StateStore<ExploreState> store, Searcher searcher, ExecutorService dbRead,
                              Consumer<Runnable> toEdt, int pageSize) {
@@ -52,10 +53,11 @@ public final class ExploreController {
         this.pageSize = pageSize;
     }
 
-    /** 화면에 들어올 때. 결과가 없을 때만 조회한다(상세에서 돌아올 때 재조회하지 않음). */
+    /** 첫 조회를 시작하거나 화면 이탈로 중단된 갱신을 다시 시작한다. */
     public void enter() {
         ExploreState s = store.current();
-        if (s.phase() == ExploreState.Phase.NOT_LOADED) {
+        if (resumeRefresh || s.phase() == ExploreState.Phase.NOT_LOADED) {
+            resumeRefresh = false;
             request(s.criteria(), s.page(), true);
         }
     }
@@ -64,6 +66,7 @@ public final class ExploreController {
     public void leave() {
         gate.cancelCurrent();
         if (store.current().isBusy()) {
+            resumeRefresh = store.current().phase() == ExploreState.Phase.REFRESHING;
             store.update(ExploreState::cancelled);
         }
     }

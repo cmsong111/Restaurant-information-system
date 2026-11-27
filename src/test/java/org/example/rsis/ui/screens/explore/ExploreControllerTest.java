@@ -197,6 +197,26 @@ class ExploreControllerTest {
     }
 
     @Test
+    void returningResumesOnlyTheInterruptedRefresh() throws Exception {
+        onEdt(() -> {
+            setUp();
+            controller.enter();
+            executor.runAll();
+            controller.changeQuery("국밥");
+            controller.leave();
+            executor.runAll();
+
+            controller.enter();
+            assertEquals(ExploreState.Phase.REFRESHING, store.current().phase());
+            assertEquals(20L, store.current().result().orElseThrow().totalCount());
+            executor.runAll();
+
+            assertEquals(List.of("@1", "국밥@1"), searcher.calls);
+            assertEquals(3L, store.current().result().orElseThrow().totalCount());
+        });
+    }
+
+    @Test
     void pageBeyondRangeAfterFilterChangeFallsBackToLastPage() throws Exception {
         onEdt(() -> {
             setUp();
