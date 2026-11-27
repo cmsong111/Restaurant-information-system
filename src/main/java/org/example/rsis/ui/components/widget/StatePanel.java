@@ -37,7 +37,8 @@ public final class StatePanel extends JPanel implements ThemeAware {
     private final WrappedLabel body = new WrappedLabel();
     private final IconCircle icon = new IconCircle();
     private final Component actionGap = Box.createVerticalStrut(AppMetrics.SPACE_XS);
-    private RsisButton action;
+    private final JPanel actionRow = new JPanel();
+    private final java.util.List<RsisButton> actions = new java.util.ArrayList<>();
     private AppTheme theme;
     private Kind kind = Kind.EMPTY;
 
@@ -54,29 +55,44 @@ public final class StatePanel extends JPanel implements ThemeAware {
         add(title);
         add(Box.createVerticalStrut(AppMetrics.SPACE_SM));
         add(body);
+        actionRow.setOpaque(false);
+        actionRow.setLayout(new BoxLayout(actionRow, BoxLayout.X_AXIS));
+        actionRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         applyTheme(theme);
     }
 
-    /**
-     * 상태를 바꾼다. {@code actionLabel}이 있으면 재시도·필터 초기화 같은 버튼을 보여 준다.
-     */
+    /** 상태 패널 아래 버튼. 첫 버튼이 주 동작이다(Figma 30: 다시 시도 Primary + 필터 초기화 Secondary). */
+    public record Action(String label, RsisButton.Tone tone, Runnable run) { }
+
+    /** 버튼이 하나(Secondary)이거나 없는 경우의 줄임 형태. */
     public void show(Kind kind, String titleText, String bodyText, String actionLabel, Runnable onAction) {
+        show(kind, titleText, bodyText, actionLabel == null ? java.util.List.of()
+                : java.util.List.of(new Action(actionLabel, RsisButton.Tone.SECONDARY, onAction)));
+    }
+
+    /** 상태를 바꾼다. 버튼은 다시 만들며 이전 버튼과 리스너는 남지 않는다. */
+    public void show(Kind kind, String titleText, String bodyText, java.util.List<Action> buttons) {
         this.kind = kind;
         title.setText(titleText);
         body.setText(bodyText == null ? "" : bodyText);
         rewrap(getWidth() > 0 ? getWidth() : preferredWidth);
         getAccessibleContext().setAccessibleName(titleText);
-        if (action != null) {
-            remove(actionGap);
-            remove(action);
-            action = null;
+        remove(actionGap);
+        remove(actionRow);
+        actionRow.removeAll();
+        actions.clear();
+        for (Action a : buttons) {
+            RsisButton button = new RsisButton(a.label(), a.tone(), theme);
+            button.addActionListener(e -> a.run().run());
+            if (!actions.isEmpty()) {
+                actionRow.add(Box.createHorizontalStrut(AppMetrics.SPACE_SM));
+            }
+            actionRow.add(button);
+            actions.add(button);
         }
-        if (actionLabel != null) {
-            action = new RsisButton(actionLabel, RsisButton.Tone.SECONDARY, theme);
-            action.setAlignmentX(Component.LEFT_ALIGNMENT);
-            action.addActionListener(e -> onAction.run());
+        if (!actions.isEmpty()) {
             add(actionGap);
-            add(action);
+            add(actionRow);
         }
         applyTheme(theme);
         revalidate();
@@ -96,9 +112,7 @@ public final class StatePanel extends JPanel implements ThemeAware {
         body.setFont(theme.type().body().font());
         body.setLineHeight(theme.type().body().lineHeight());
         body.setForeground(p.text().secondary());
-        if (action != null) {
-            action.applyTheme(theme);
-        }
+        actions.forEach(b -> b.applyTheme(theme));
         repaint();
     }
 

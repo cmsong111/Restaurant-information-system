@@ -39,6 +39,7 @@ public final class FilterChip<T> extends JButton implements ThemeAware {
     private final List<Option<T>> options;
     private Consumer<Optional<T>> onChange = v -> { };
     private Optional<T> selected = Optional.empty();
+    private boolean locked;
     private AppTheme theme;
     private Icon chevron;
 
@@ -99,6 +100,19 @@ public final class FilterChip<T> extends JButton implements ThemeAware {
         return options;
     }
 
+    /**
+     * 바꿀 수 없는 고정 선택으로 표시한다(예: 지원 지역이 부산광역시뿐인 경우). 팝업을 열지 않고 포커스도 받지 않는다.
+     */
+    public void lockTo(String label) {
+        locked = true;
+        setText(label);
+        setFocusable(false);
+        setToolTipText(label + "만 지원합니다");
+        getAccessibleContext().setAccessibleName(allLabel + " 필터: " + label + " (고정)");
+        revalidate();
+        repaint();
+    }
+
     private Optional<String> labelOf(T value) {
         return options.stream().filter(o -> Objects.equals(o.value(), value)).map(Option::label).findFirst();
     }
@@ -108,6 +122,9 @@ public final class FilterChip<T> extends JButton implements ThemeAware {
     }
 
     private void showOptions() {
+        if (locked) {
+            return;
+        }
         JPopupMenu menu = new JPopupMenu();
         menu.add(item(allLabel, Optional.empty()));
         for (Option<T> option : options) {
@@ -152,7 +169,7 @@ public final class FilterChip<T> extends JButton implements ThemeAware {
             int ring = AppMetrics.FOCUS_RING;
             float w = getWidth() - 2f * ring;
             float h = getHeight() - 2f * ring;
-            boolean on = selected.isPresent();
+            boolean on = locked || selected.isPresent();
             boolean focus = Painting.hasKeyboardFocus(this);
             var fill = !isEnabled() ? p.surface().disabled()
                     : on ? p.surface().selected()

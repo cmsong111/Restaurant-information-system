@@ -28,6 +28,10 @@ public final class AppMetrics {
     public static final int INPUT_MULTILINE = 96;
     public static final int DIALOG_WIDTH = 480;
     public static final int SIDEBAR_WIDTH = 224;
+    /** Figma 29 컴팩트(창 폭 1024~1279, 150% 배율 1080p 포함) 사이드바 폭. */
+    public static final int SIDEBAR_COMPACT_WIDTH = 184;
+    /** 이 창 폭 미만이면 컴팩트 레이아웃(Figma 29 표준 데스크톱 ≥ 1280). */
+    public static final int COMPACT_BREAKPOINT = 1280;
 
     /** 사이드바 항목 사이 간격과 상태 점 크기(Figma {@code Widget/SidebarItem}). */
     public static final int NAV_GAP = 6;

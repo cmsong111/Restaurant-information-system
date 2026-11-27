@@ -138,6 +138,15 @@ class StoreSearchServiceIntegrationTest {
         }
     }
 
+    @Test
+    void openOnlyFilterKeepsOpenStoresAndSummariesCarryCoordinates() {
+        var all = search(StoreSearchCriteria.ALL, 1, 6);
+        var open = search(StoreSearchCriteria.ALL.withOpenOnly(true), 1, 6);
+        assertEquals(all.totalCount(), open.totalCount(), "부산맛집 실측 데이터는 모두 영업 중(OPEN)으로 들어온다");
+        assertTrue(open.items().stream().allMatch(s -> s.coordinates().isPresent()));
+        assertTrue(StoreSearchCriteria.ALL.toggle(Certification.EXEMPLARY).toggle(Certification.EXEMPLARY).isUnfiltered());
+    }
+
     private static PageResult<StoreSummary> search(StoreSearchCriteria criteria, int page, int size) {
         return service.search(criteria, new PageRequest(page, size));
     }

@@ -11,7 +11,18 @@ import org.example.rsis.domain.settings.ResolvedTheme;
 import org.example.rsis.domain.settings.ThemeMode;
 import org.example.rsis.infrastructure.persistence.PersistenceEntities;
 import org.example.rsis.infrastructure.system.WindowsMacOsThemeDetector;
+import org.example.rsis.application.store.StoreSearchService;
+import org.example.rsis.domain.store.KakaoMapLinks;
+import org.example.rsis.infrastructure.persistence.JpaTransactionRunner;
+import org.example.rsis.infrastructure.persistence.repository.JpaStoreQueryRepository;
+import org.example.rsis.infrastructure.system.DesktopBrowserOpener;
 import org.example.rsis.ui.navigation.CardLayoutRouter;
+import org.example.rsis.ui.navigation.NavigationRouter;
+import org.example.rsis.ui.navigation.ScreenLifecycle;
+import org.example.rsis.ui.screens.explore.ExploreController;
+import org.example.rsis.ui.screens.explore.ExploreScreen;
+import org.example.rsis.ui.screens.explore.ExploreState;
+import org.example.rsis.ui.state.EdtStateStore;
 import org.example.rsis.ui.navigation.MainFrame;
 import org.example.rsis.ui.navigation.NavSection;
 import org.example.rsis.ui.navigation.ScreenRoute;
@@ -28,6 +39,8 @@ import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import java.io.IOException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 
 /**
  * refactor-v2 Fat JAR 진입점.
@@ -93,9 +106,23 @@ public final class RsisApplication {
         AppExecutors executors = new AppExecutors();
         ShutdownCoordinator shutdown = new ShutdownCoordinator();
 
+        var tx = new JpaTransactionRunner(emf);
+        var searchService = new StoreSearchService(tx, new JpaStoreQueryRepository(tx));
+        var browser = new DesktopBrowserOpener();
+
         SwingUtilities.invokeLater(() -> {
             AppThemeDefaults.install(theme);
-            MainFrame frame = new MainFrame(theme, buildRouter(theme), () -> {
+            // 탐색 흐름 상태는 앱 실행 동안 유지한다(상세 → 뒤로 가기에서 재조회하지 않음).
+            var exploreStore = new EdtStateStore<>(ExploreState.INITIAL);
+            var exploreController = new ExploreController(exploreStore, searchService::search,
+                    executors.dbRead(), SwingUtilities::invokeLater, StoreSearchService.DEFAULT_PAGE_SIZE);
+            AtomicReference<NavigationRouter> routerRef = new AtomicReference<>();
+            Supplier<ScreenLifecycle> explore = () -> new ExploreScreen(theme, exploreStore, exploreController,
+                    route -> routerRef.get().navigate(route),
+                    store -> store.coordinates().ifPresent(p -> browser.open(KakaoMapLinks.place(store.name(), p))));
+            CardLayoutRouter router = buildRouter(theme, explore);
+            routerRef.set(router);
+            MainFrame frame = new MainFrame(theme, router, () -> {
                 // 종료 단계는 rsis-shutdown 스레드에서 실행한다. EDT에서 대기하지 않는다.
                 shutdown.startAsync(() -> SwingUtilities.invokeLater(() -> {
                     log.info("RSIS 종료");
@@ -120,11 +147,12 @@ public final class RsisApplication {
         });
     }
 
-    private static CardLayoutRouter buildRouter(AppTheme theme) {
+    private static CardLayoutRouter buildRouter(AppTheme theme, Supplier<ScreenLifecycle> explore) {
         CardLayoutRouter.Builder builder = CardLayoutRouter.builder();
         for (NavSection section : NavSection.values()) {
             builder.screen(section.root().getClass(), () -> new PlaceholderScreen(section.label(), theme));
         }
+        builder.screen(ScreenRoute.Explore.class, explore);
         return builder
                 .screen(ScreenRoute.StoreDetail.class, () -> new PlaceholderScreen("음식점 상세", theme))
                 .screen(ScreenRoute.Login.class, () -> new PlaceholderScreen("로그인", theme))

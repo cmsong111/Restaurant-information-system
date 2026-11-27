@@ -114,7 +114,10 @@ public final class AppShellSidebar extends JPanel implements ThemeAware {
     @Override
     public Dimension getPreferredSize() {
         Dimension size = super.getPreferredSize();
-        return new Dimension(AppMetrics.SIDEBAR_WIDTH, size.height);
+        // Figma 29: 창 폭이 1280 미만이면 사이드바를 184로 줄인다.
+        boolean compact = getParent() != null && getParent().getWidth() > 0
+                && getParent().getWidth() < AppMetrics.COMPACT_BREAKPOINT;
+        return new Dimension(compact ? AppMetrics.SIDEBAR_COMPACT_WIDTH : AppMetrics.SIDEBAR_WIDTH, size.height);
     }
 
     @Override

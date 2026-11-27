@@ -2,6 +2,7 @@ package org.example.rsis.infrastructure.persistence.repository;
 
 import jakarta.persistence.TypedQuery;
 import org.example.rsis.application.port.persistence.StoreQueryRepository;
+import org.example.rsis.domain.common.GeoPoint;
 import org.example.rsis.domain.common.PageRequest;
 import org.example.rsis.domain.common.PageResult;
 import org.example.rsis.domain.store.BusanDistrict;
@@ -66,6 +67,9 @@ public final class JpaStoreQueryRepository implements StoreQueryRepository {
                 case BUSAN_FOOD -> " and s.busanFood = true";
             });
         }
+        if (criteria.openOnly()) {
+            where.append(" and s.businessStatus = 'OPEN'");
+        }
         String order = switch (criteria.sort()) {
             case NAME_ASC -> " order by s.name asc, s.id asc";
             case UPDATED_DESC -> " order by s.updatedAt desc, s.id asc";
@@ -98,7 +102,8 @@ public final class JpaStoreQueryRepository implements StoreQueryRepository {
                 BusanDistrict.fromCode(s.getDistrictCode()),
                 FoodType.fromCode(s.getCategoryCode()),
                 s.getRoadAddress() != null ? s.getRoadAddress() : s.getJibunAddress(),
-                certs);
+                certs,
+                GeoPoint.ofNullable(s.getLatitude(), s.getLongitude()));
     }
 
     /** LIKE 와일드카드를 이스케이프한 부분 일치 패턴. */

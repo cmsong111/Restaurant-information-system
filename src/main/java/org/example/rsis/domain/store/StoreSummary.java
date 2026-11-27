@@ -1,5 +1,7 @@
 package org.example.rsis.domain.store;
 
+import org.example.rsis.domain.common.GeoPoint;
+
 import java.util.Optional;
 import java.util.Set;
 
@@ -10,7 +12,8 @@ public record StoreSummary(
         Optional<BusanDistrict> district,
         FoodType category,
         String roadAddress,
-        Set<Certification> certifications) {
+        Set<Certification> certifications,
+        Optional<GeoPoint> coordinates) {
 
     public StoreSummary {
         certifications = Set.copyOf(certifications);

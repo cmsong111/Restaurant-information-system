@@ -107,6 +107,16 @@ tasks.register('componentGallery', JavaExec) {
     systemProperty 'java.awt.headless', 'true'
 }
 
+// 개발용: 실측 데이터를 넣은 임시 DB로 탐색 화면을 Light/Dark/최소 창 등 상황별 PNG로 그린다. build/screen-gallery/
+tasks.register('exploreGallery', JavaExec) {
+    group = 'rsis dev'
+    description = '탐색 화면 미리보기 PNG를 build/screen-gallery에 만든다'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'org.example.rsis.dev.ExploreScreenGallery'
+    args layout.buildDirectory.dir('screen-gallery').get().asFile.absolutePath
+    systemProperty 'java.awt.headless', 'true'
+}
+
 tasks.named('shadowJar') {
     archiveBaseName = 'restaurant-information-system'
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE

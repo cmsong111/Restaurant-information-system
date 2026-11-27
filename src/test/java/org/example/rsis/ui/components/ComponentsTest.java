@@ -135,7 +135,7 @@ class ComponentsTest {
     }
 
     private static StoreSummary summary(long id, String name) {
-        return new StoreSummary(id, name, Optional.of(BusanDistrict.JUNG), FoodType.KOREAN, "중구 광복로 1", Set.of());
+        return new StoreSummary(id, name, Optional.of(BusanDistrict.JUNG), FoodType.KOREAN, "중구 광복로 1", Set.of(), Optional.empty());
     }
 
     private static void onEdt(Runnable body) throws Exception {
