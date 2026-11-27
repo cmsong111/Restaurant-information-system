@@ -124,17 +124,17 @@ class StoreSearchServiceIntegrationTest {
     }
 
     @Test
-    void certificationFilterAndHiddenStores() {
+    void certificationFilterAndDeletedStores() {
         assertEquals(539, search(StoreSearchCriteria.ALL.withCertifications(Set.of(Certification.BUSAN_FOOD)), 1, 6).totalCount());
         assertEquals(0, search(StoreSearchCriteria.ALL.withCertifications(Set.of(Certification.EXEMPLARY)), 1, 6).totalCount());
 
         var target = search(StoreSearchCriteria.ALL.withQuery("만드리곤드레밥"), 1, 1).items().get(0);
-        tx.writeTxVoid(() -> tx.currentEntityManager().find(StoreEntity.class, target.id()).setHiddenAt(Instant.now()));
+        tx.writeTxVoid(() -> tx.currentEntityManager().find(StoreEntity.class, target.id()).setDeletedAt(Instant.now()));
         try {
             assertFalse(search(StoreSearchCriteria.ALL.withQuery("만드리곤드레밥"), 1, 1).items().stream()
-                    .anyMatch(s -> s.id() == target.id()), "숨긴 음식점은 검색에 나오지 않는다");
+                    .anyMatch(s -> s.id() == target.id()), "삭제한 음식점은 검색에 나오지 않는다");
         } finally {
-            tx.writeTxVoid(() -> tx.currentEntityManager().find(StoreEntity.class, target.id()).setHiddenAt(null));
+            tx.writeTxVoid(() -> tx.currentEntityManager().find(StoreEntity.class, target.id()).setDeletedAt(null));
         }
     }
 

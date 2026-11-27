@@ -6,7 +6,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * 탐색 화면의 검색 조건. 숨긴 음식점은 항상 제외한다.
+ * 탐색 화면의 검색 조건. 삭제한 음식점은 항상 제외한다.
  *
  * @param query          음식점 이름(띄어쓰기·기호 무시)·주소에서 찾을 말. 비어 있으면 조건 없음
  * @param certifications 모두 만족해야 하는 인증(AND)

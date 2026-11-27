@@ -57,8 +57,8 @@ public final class JpaStoreCatalogRepository implements StoreCatalogRepository {
     @Override
     public void updateStoreFromSource(long storeId, ImportedStoreRecord record, Set<OverrideField> protectedFields, Instant now) {
         StoreEntity store = em().find(StoreEntity.class, storeId);
-        if (store == null || store.getHiddenAt() != null) {
-            // 없는 음식점(논리 참조)이나 삭제(숨김)한 음식점은 갱신하지 않는다. 출처 레코드만 갱신된다.
+        if (store == null || store.getDeletedAt() != null) {
+            // 없는 음식점(논리 참조)이나 삭제한 음식점은 갱신하지 않는다. 출처 레코드만 갱신된다.
             return;
         }
         store.setName(name(record));
@@ -111,7 +111,7 @@ public final class JpaStoreCatalogRepository implements StoreCatalogRepository {
         entity.setLastSeenAt(now);
     }
 
-    /** 공공데이터가 소유한 필드를 반영한다. 관리자 수정 필드는 건너뛴다. 숨김·생성 출처는 건드리지 않는다. */
+    /** 공공데이터가 소유한 필드를 반영한다. 관리자 수정 필드는 건너뛴다. 삭제 상태·생성 출처는 건드리지 않는다. */
     private static void applySourceValues(StoreEntity store, ImportedStoreRecord r, Set<OverrideField> skip) {
         store.setRoadAddress(StoreText.truncate(r.roadAddress(), 255));
         store.setJibunAddress(StoreText.truncate(r.jibunAddress(), 255));

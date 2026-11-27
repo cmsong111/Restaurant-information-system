@@ -171,7 +171,8 @@ erDiagram
         boolean is_kids_card
         boolean is_busan_food
         string origin_type "PUBLIC_DATA | MANUAL"
-        timestamp hidden_at "소프트 삭제"
+        timestamp deleted_at "소프트 삭제"
+        bigint deleted_by "논리 ID"
         timestamp updated_at
     }
     STORE_SOURCE_RECORD {
@@ -296,7 +297,7 @@ ERD로 확정한 10개 테이블은 `V1__create_schema.sql`에서 함께 만든�
 - **최초 시스템 관리자**: 공공데이터 동기화와 API 토큰 설정은 `SYSTEM_ADMIN`만 실행할 수 있으므로, `APP_USER`가 비어 있는 첫 실행에서 "로컬 관리자 계정 만들기" 흐름을 제공한다. 첫 계정은 `SYSTEM_ADMIN`으로 만들고, 이후 회원가입은 `USER`로 만든다. 관리자 계정 없이도 탐색·오프라인 조회는 가능해야 한다.
 - **비밀번호 저장**: 외부 의존성 없이 JDK `SecretKeyFactory`의 `PBKDF2WithHmacSHA256`(사용자별 랜덤 salt, 반복 횟수는 문자열에 함께 저장)을 사용한다. 해시 형식은 `pbkdf2-sha256$<iterations>$<salt>$<hash>`로 두어 이후 알고리즘·반복 횟수를 올릴 수 있게 한다. 비밀번호 평문은 상태·로그·예외에 남기지 않는다.
 - **회원 탈퇴**: 행을 물리 삭제하지 않고 `status = WITHDRAWN`으로 바꾼 뒤 이메일·비밀번호 해시·표시 이름을 익명화한다. 같은 트랜잭션에서 `USER_BOOKMARK`, `STORE_MANAGER`, `user.{id}.sysprops.*`를 삭제한다. `REVIEW`는 유지하고, 작성자가 없거나 `WITHDRAWN`이면 `"탈퇴한 사용자"`로 표시한다.
-- **매장 삭제**: `STORE`는 물리 삭제하지 않고 `hidden_at`을 기록한다(소프트 삭제). 연결된 출처 레코드·메뉴·리뷰·즐겨찾기는 보존하며, 재동기화는 숨긴 매장을 되살리거나 새 매장으로 중복 생성하지 않는다. 관리자가 직접 등록한 매장은 `origin_type = MANUAL`로 구분해 출처 병합 대상에서 제외한다.
+- **매장 삭제**: `STORE`는 물리 삭제하지 않고 `deleted_at`(삭제 시각, NULL이면 정상)과 `deleted_by`(삭제한 관리자)를 기록한다(소프트 삭제). `REVIEW.deleted_at`·`deleted_by`와 같은 방식이다. 연결된 출처 레코드·메뉴·리뷰·즐겨찾기는 보존하며, 재동기화는 숨긴 매장을 되살리거나 새 매장으로 중복 생성하지 않는다. 관리자가 직접 등록한 매장은 `origin_type = MANUAL`로 구분해 출처 병합 대상에서 제외한다.
 - **권한의 의미**: 로컬 H2 파일은 PC 사용자가 직접 열 수 있으므로 3단계 권한은 앱 안의 기능 분리이며 보안 경계가 아니다. 공용 PC나 여러 사용자의 동시 편집이 필요해지면 서버 구성을 별도로 결정한다.
 
 ### 연동 대상

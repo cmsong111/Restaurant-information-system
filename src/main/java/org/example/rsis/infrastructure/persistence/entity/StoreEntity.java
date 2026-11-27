@@ -91,8 +91,13 @@ public class StoreEntity {
     @Column(name = "origin_type", nullable = false, length = 20)
     private String originType = "PUBLIC_DATA";
 
-    @Column(name = "hidden_at")
-    private Instant hiddenAt;
+    /** 삭제(소프트 삭제) 시각. null이면 정상. */
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
+    /** 삭제한 관리자 ID(논리 ID). */
+    @Column(name = "deleted_by")
+    private Long deletedBy;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;

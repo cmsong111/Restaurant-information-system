@@ -508,7 +508,7 @@ public interface MapContentServer {          // application.port.map — 루프�
 3. **복수 출처 병합 (`STORE_SOURCE_RECORD`)**:
    - `UNIQUE(source_code, external_key)`로 동일 출처 재수집 중복을 방지한다(`BUSAN_FOOD`는 `UC_SEQ`, `BUSAN_EXEMPLARY`는 정규화 상호·주소·전화번호 조합).
    - `StoreMatcher`가 기존 `STORE`와 유사도를 계산해 임계치 이상이면 자동 `LINKED`, 애매한 구간이면 `store_id = NULL`, `match_status = PENDING_REVIEW`로 저장해 `SYSTEM_ADMIN`이 `Widget/SourceMergeCard`에서 수동 연결/분리한다. `origin_type = MANUAL` 매장은 매칭 후보에서 제외한다.
-4. **매장 삭제는 소프트 삭제 (`STORE.hidden_at`)**: 물리 삭제하면 논리 참조(`MENU_ITEM`·`REVIEW`·`USER_BOOKMARK`·`STORE_SOURCE_RECORD`)가 고아가 되고, 다음 동기화가 같은 출처 레코드로 매장을 새로 만든다. `hidden_at`이 있는 매장은 검색·추천에서 제외하고, 동기화는 출처 레코드만 갱신하며 매장을 되살리지 않는다.
+4. **매장 삭제는 소프트 삭제 (`STORE.deleted_at`, `deleted_by`)**: 물리 삭제하면 논리 참조(`MENU_ITEM`·`REVIEW`·`USER_BOOKMARK`·`STORE_SOURCE_RECORD`)가 고아가 되고, 다음 동기화가 같은 출처 레코드로 매장을 새로 만든다. `deleted_at`이 있는 매장은 검색·추천에서 제외하고, 동기화는 출처 레코드만 갱신하며 매장을 되살리지 않는다.
 5. **회원 탈퇴**: `APP_USER` 행은 유지하고 `status = WITHDRAWN` + 개인정보 익명화, `USER_BOOKMARK`·`STORE_MANAGER`·`user.{id}.sysprops.*`는 같은 트랜잭션에서 삭제한다. 따라서 물리 FK 3개의 `ON DELETE` 동작에 의존하지 않는다.
 
 ---

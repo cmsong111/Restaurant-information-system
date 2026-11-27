@@ -91,14 +91,14 @@ class CatalogImportServiceIntegrationTest {
         service.apply(PublicDataSource.BUSAN_FOOD, parser.parse(page).records());
         long storeId = storeIdOf("만드리곤드레밥");
         Instant deletedAt = Instant.parse("2026-11-01T00:00:00Z");
-        tx.writeTxVoid(() -> tx.currentEntityManager().find(StoreEntity.class, storeId).setHiddenAt(deletedAt));
+        tx.writeTxVoid(() -> tx.currentEntityManager().find(StoreEntity.class, storeId).setDeletedAt(deletedAt));
 
         String changed = page.replaceFirst("10:00-20:00", "11:00-21:00");
         var result = service.apply(PublicDataSource.BUSAN_FOOD, parser.parse(changed).records());
 
         assertEquals(new CatalogImportService.ImportResult(0, 1, 2), result, "출처 레코드 변경은 이력으로 남는다");
         StoreEntity store = find(storeId);
-        assertEquals(deletedAt, store.getHiddenAt(), "삭제한 음식점을 되살리지 않는다");
+        assertEquals(deletedAt, store.getDeletedAt(), "삭제한 음식점을 되살리지 않는다");
         assertEquals("10:00-20:00\n(19:50 라스트오더)", store.getBusinessHours(), "삭제한 음식점은 갱신하지 않는다");
         assertEquals(3L, count("select count(s) from StoreEntity s"), "같은 출처 레코드로 음식점을 새로 만들지 않는다");
     }

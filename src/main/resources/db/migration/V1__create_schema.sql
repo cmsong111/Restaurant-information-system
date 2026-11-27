@@ -58,7 +58,8 @@ CREATE TABLE STORE (
     is_kids_card           BOOLEAN DEFAULT FALSE NOT NULL,
     is_busan_food          BOOLEAN DEFAULT FALSE NOT NULL,
     origin_type            CHARACTER VARYING(20) DEFAULT 'PUBLIC_DATA' NOT NULL,
-    hidden_at              TIMESTAMP(6) WITH TIME ZONE,
+    deleted_at             TIMESTAMP(6) WITH TIME ZONE,
+    deleted_by             BIGINT,
     created_at             TIMESTAMP(6) WITH TIME ZONE NOT NULL,
     updated_at             TIMESTAMP(6) WITH TIME ZONE NOT NULL,
     CONSTRAINT pk_store PRIMARY KEY (id),
@@ -224,7 +225,8 @@ COMMENT ON COLUMN STORE.is_good_price IS '착한가격업소 여부';
 COMMENT ON COLUMN STORE.is_kids_card IS '아동급식카드 가맹 여부';
 COMMENT ON COLUMN STORE.is_busan_food IS '부산맛집정보 등재 여부';
 COMMENT ON COLUMN STORE.origin_type IS 'PUBLIC_DATA(공공데이터 생성) | MANUAL(관리자 직접 등록)';
-COMMENT ON COLUMN STORE.hidden_at IS '숨김(소프트 삭제) 시각. NULL이면 노출. 재동기화가 되살리지 않으며 연결 출처 레코드·리뷰·메뉴는 보존';
+COMMENT ON COLUMN STORE.deleted_at IS '삭제(소프트 삭제) 시각. NULL이면 정상. 재동기화가 다시 만들거나 갱신하지 않으며 연결된 출처 레코드·리뷰·메뉴·즐겨찾기는 보존';
+COMMENT ON COLUMN STORE.deleted_by IS '삭제한 관리자 ID (감사용 논리 ID, FK 없음)';
 COMMENT ON COLUMN STORE.created_at IS '최초 생성 시각';
 COMMENT ON COLUMN STORE.updated_at IS '최종 갱신 시각';
 COMMENT ON TABLE STORE_OVERRIDE IS '관리자 수정값 보호 테이블 (공공데이터 재동기화가 덮어쓰지 않음)';

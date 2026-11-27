@@ -35,7 +35,7 @@ public final class JpaStoreQueryRepository implements StoreQueryRepository {
 
     @Override
     public PageResult<StoreSummary> search(StoreSearchCriteria criteria, PageRequest page) {
-        StringBuilder where = new StringBuilder(" where s.hiddenAt is null");
+        StringBuilder where = new StringBuilder(" where s.deletedAt is null");
         Map<String, Object> params = new LinkedHashMap<>();
 
         if (!criteria.query().isEmpty()) {
