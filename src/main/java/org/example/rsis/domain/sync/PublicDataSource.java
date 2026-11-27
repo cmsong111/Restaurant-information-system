@@ -1,0 +1,50 @@
+package org.example.rsis.domain.sync;
+
+/**
+ * 공공데이터 출처의 정적 스펙. DB에 저장하지 않고 코드에서만 관리한다.
+ * {@code STORE_SOURCE_RECORD.source_code}, {@code SYNC_RUN.source_code}에는 {@link #name()}을 저장한다.
+ */
+public enum PublicDataSource {
+
+    BUSAN_FOOD(
+            "BUSAN_FOOD_KR", "15063472", "부산맛집정보", "부산광역시",
+            "https://apis.data.go.kr/6260000/FoodService",
+            "https://www.data.go.kr/data/15063472/openapi.do",
+            "admin.data.api.busan-food.token", "ODCLOUD_API_KEY"),
+    BUSAN_EXEMPLARY(
+            "BUSAN_EXEMPLARY_LIST", "15034029", "구·군 모범음식점", "부산광역시",
+            "https://apis.data.go.kr/6260000/BusanTblFnrstrnStusService",
+            "https://www.data.go.kr/data/15034029/openapi.do",
+            "admin.data.api.busan-exemplary.token", "ODCLOUD_API_KEY");
+
+    private final String operationCode;
+    private final String datasetId;
+    private final String displayName;
+    private final String providerName;
+    private final String apiBaseUrl;
+    private final String catalogUrl;
+    private final String tokenPropKey;
+    private final String envVarName;
+
+    PublicDataSource(String operationCode, String datasetId, String displayName, String providerName,
+                     String apiBaseUrl, String catalogUrl, String tokenPropKey, String envVarName) {
+        this.operationCode = operationCode;
+        this.datasetId = datasetId;
+        this.displayName = displayName;
+        this.providerName = providerName;
+        this.apiBaseUrl = apiBaseUrl;
+        this.catalogUrl = catalogUrl;
+        this.tokenPropKey = tokenPropKey;
+        this.envVarName = envVarName;
+    }
+
+    public String sourceCode() { return name(); }
+    public String operationCode() { return operationCode; }
+    public String datasetId() { return datasetId; }
+    public String displayName() { return displayName; }
+    public String providerName() { return providerName; }
+    public String apiBaseUrl() { return apiBaseUrl; }
+    public String catalogUrl() { return catalogUrl; }
+    public String tokenPropKey() { return tokenPropKey; }
+    public String envVarName() { return envVarName; }
+}

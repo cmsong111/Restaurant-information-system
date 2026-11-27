@@ -1,6 +1,8 @@
 package org.example.rsis.infrastructure.persistence;
 
 import org.example.rsis.infrastructure.persistence.entity.StoreEntity;
+import org.example.rsis.infrastructure.persistence.entity.StoreOverrideEntity;
+import org.example.rsis.infrastructure.persistence.entity.StoreSourceRecordEntity;
 import org.example.rsis.infrastructure.persistence.entity.SysPropEntity;
 
 import java.util.List;
@@ -13,6 +15,8 @@ public final class PersistenceEntities {
 
     public static final List<Class<?>> ALL = List.of(
             StoreEntity.class,
+            StoreSourceRecordEntity.class,
+            StoreOverrideEntity.class,
             SysPropEntity.class);
 
     private PersistenceEntities() {

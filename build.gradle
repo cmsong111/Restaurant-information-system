@@ -80,6 +80,21 @@ tasks.named('test', Test) {
     systemProperty 'rsis.home', layout.buildDirectory.dir('test-rsis-home').get().asFile.absolutePath
 }
 
+// 개발용: 테스트 리소스의 부산맛집 실측 응답을 로컬 H2에 적재한다(공공 API 호출 없음, 출시 JAR 미포함).
+// .\gradlew.bat devSeedBusanFood [-Drsis.db.path=...] [-Drsis.home=...]
+tasks.register('devSeedBusanFood', JavaExec) {
+    group = 'rsis dev'
+    description = '부산맛집 실측 응답 539건을 로컬 H2에 적재한다'
+    classpath = sourceSets.test.runtimeClasspath
+    mainClass = 'org.example.rsis.dev.DevSeedBusanFood'
+    ['rsis.db.path', 'rsis.home'].each { key ->
+        def value = System.getProperty(key)
+        if (value) {
+            systemProperty key, value
+        }
+    }
+}
+
 tasks.named('shadowJar') {
     archiveBaseName = 'restaurant-information-system'
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
