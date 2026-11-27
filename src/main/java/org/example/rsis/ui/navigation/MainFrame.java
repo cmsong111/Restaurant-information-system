@@ -53,7 +53,7 @@ public final class MainFrame extends JFrame implements ThemeAware {
         applyTheme(theme);
     }
 
-    /** Figma 기준 1440×920을 쓰되, 150% 배율 등으로 작업 영역이 더 작으면 그 안에 맞춘다. */
+    /** 기본 창은 제목 표시줄을 포함하며 화면 작업 영역에 맞춘다. */
     private Dimension initialSize() {
         GraphicsConfiguration gc = getGraphicsConfiguration();
         Rectangle bounds = gc.getBounds();

@@ -57,8 +57,8 @@ public final class AppMetrics {
     public static final int SCROLLBAR = 10;
     public static final int SCROLLBAR_INSET = 2;
 
-    /** Figma 데스크톱 예제 기준 창 크기와, 레이아웃이 깨지지 않는 최소 크기. */
-    public static final Dimension WINDOW_PREFERRED = new Dimension(1440, 920);
+    /** Figma 1440×920 콘텐츠에 운영체제 창 테두리와 제목 표시줄 높이를 더한다. */
+    public static final Dimension WINDOW_PREFERRED = new Dimension(1440, 960);
     public static final Dimension WINDOW_MINIMUM = new Dimension(1024, 680);
 
     private AppMetrics() {

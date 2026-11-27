@@ -97,6 +97,8 @@ public final class ExploreScreen implements ScreenLifecycle, ThemeAware {
     private final Map<Certification, ToggleChip> certChips = new LinkedHashMap<>();
     private final RsisCheckBox openOnly;
     private final RefreshBanner refreshBanner;
+    private final Box.Filler refreshGap = new Box.Filler(new Dimension(), new Dimension(), new Dimension());
+    private final CardPanel filters;
 
     private final CardPanel listCard;
     private final JLabel listTitle = new JLabel("검색 결과");
@@ -133,6 +135,7 @@ public final class ExploreScreen implements ScreenLifecycle, ThemeAware {
             certChips.put(c, new ToggleChip(c == Certification.BUSAN_FOOD ? "부산맛집정보" : c.label(), theme));
         }
         refreshBanner = new RefreshBanner(theme);
+        filters = new CardPanel(new BorderLayout(0, AppMetrics.SPACE_MD), theme);
         openOnly = new RsisCheckBox("영업 중 매장만 보기", theme);
         sort = new FilterChip<>(StoreSearchCriteria.Sort.NAME_ASC.label(),
                 List.of(new FilterChip.Option<>(StoreSearchCriteria.Sort.UPDATED_DESC.label(), StoreSearchCriteria.Sort.UPDATED_DESC)), theme);
@@ -150,21 +153,37 @@ public final class ExploreScreen implements ScreenLifecycle, ThemeAware {
         listScroll.getViewport().setOpaque(false);
         listScroll.getVerticalScrollBar().setUnitIncrement(AppMetrics.STORE_ROW / 3);
 
-        split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, buildListCard(), selectedPanel);
+        split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, buildListCard(), selectedPanel) {
+            @Override
+            public void doLayout() {
+                super.doLayout();
+                if (!selectedPanel.isVisible()) {
+                    return;
+                }
+                int minimum = listCard.getMinimumSize().width;
+                int maximum = getWidth() - getDividerSize() - selectedPanel.getMinimumSize().width;
+                int location = listCard.getWidth();
+                // 큰 창의 구분선 위치가 작은 창에 그대로 남으면 오른쪽 카드가 최소 폭보다 좁아진다.
+                if (maximum >= minimum && (location < minimum || location > maximum)) {
+                    setDividerLocation(Math.max(minimum, Math.min(maximum, location)));
+                    super.doLayout();
+                }
+            }
+        };
         header = buildHeader();
         root.add(header, BorderLayout.NORTH);
         root.add(split, BorderLayout.CENTER);
         configureSplit();
         applyDensity(false);
-        root.addComponentListener(new java.awt.event.ComponentAdapter() {
-            @Override
-            public void componentResized(java.awt.event.ComponentEvent e) {
-                applyDensity(isCompact());
-            }
-        });
         // 창이 낮으면 콘텐츠 영역만 세로 스크롤(가로 스크롤 금지, Figma 29).
         screenScroll = new JScrollPane(root, ScrollPaneConstants.VERTICAL_SCROLLBAR_AS_NEEDED,
-                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER);
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_NEVER) {
+            @Override
+            public void doLayout() {
+                applyDensity(isCompact(getWidth(), getHeight()));
+                super.doLayout();
+            }
+        };
         screenScroll.setBorder(BorderFactory.createEmptyBorder());
         screenScroll.getVerticalScrollBar().setUnitIncrement(AppMetrics.SPACE_LG);
         wireInputs();
@@ -179,30 +198,41 @@ public final class ExploreScreen implements ScreenLifecycle, ThemeAware {
         return screenScroll;
     }
 
-    /** Figma 29: 콘텐츠 폭이 표준 레이아웃 기준(1280 - 사이드바)보다 좁으면 컴팩트. */
-    private boolean isCompact() {
-        int width = root.getWidth();
-        return width > 0 && width < AppMetrics.COMPACT_BREAKPOINT - AppMetrics.SIDEBAR_WIDTH;
+    /** 폭 또는 높이가 작으면 콘텐츠를 컴팩트하게 배치한다. */
+    private static boolean isCompact(int width, int height) {
+        return (width > 0 && width < AppMetrics.COMPACT_BREAKPOINT - AppMetrics.SIDEBAR_WIDTH)
+                || (height > 0 && height < AppMetrics.WINDOW_MINIMUM.height + 2 * AppMetrics.SPACE_2XL);
     }
 
     private boolean compactApplied;
 
-    /** 표준: 여백 32·카드 간격 24, 컴팩트: 여백 16·카드 간격 12. */
+    /** 작은 작업 영역에서는 탐색 조작부와 지도 카드의 수직 간격을 줄인다. */
     private void applyDensity(boolean compact) {
         if (compact == compactApplied && root.getBorder() != null) {
             return;
         }
         compactApplied = compact;
         int pad = compact ? AppMetrics.SPACE_LG : AppMetrics.SPACE_2XL;
-        root.setBorder(BorderFactory.createEmptyBorder(pad, pad, pad, pad));
+        int verticalPad = compact ? AppMetrics.SPACE_MD : pad;
+        root.setBorder(BorderFactory.createEmptyBorder(verticalPad, pad, verticalPad, pad));
+        ((BorderLayout) root.getLayout()).setVgap(compact ? AppMetrics.SPACE_LG : AppMetrics.SPACE_XL);
+        subtitle.setBorder(BorderFactory.createEmptyBorder(0, 0, compact ? AppMetrics.SPACE_MD : AppMetrics.SPACE_XL, 0));
+        int cardPad = compact ? AppMetrics.SPACE_MD : CardPanel.PADDING;
+        int cardSidePad = compact ? AppMetrics.SPACE_LG : CardPanel.PADDING;
+        filters.setBorder(BorderFactory.createEmptyBorder(cardPad, cardSidePad, cardPad, cardSidePad));
+        listCard.setBorder(BorderFactory.createEmptyBorder(cardPad, cardSidePad, cardPad, cardSidePad));
+        ((BorderLayout) filters.getLayout()).setVgap(compact ? AppMetrics.SPACE_SM : AppMetrics.SPACE_MD);
+        ((BorderLayout) listCard.getLayout()).setVgap(compact ? AppMetrics.SPACE_SM : AppMetrics.SPACE_MD);
+        selectedPanel.setCompact(compact);
         split.setDividerSize(compact ? AppMetrics.SPACE_MD : AppMetrics.SPACE_XL);
         root.revalidate();
     }
 
     /** 뷰포트 폭을 따라가고, 높이가 모자랄 때만 세로 스크롤하는 화면 루트. */
     private final class ScrollableRoot extends JPanel implements javax.swing.Scrollable {
-        /** 목록 3행·페이지 이동·상세(지도 최소 180)가 들어가는 본문 최소 높이. */
+        /** 목록 3행 이상과 페이지 이동, 선택 매장의 기본 정보와 지도 조작부가 들어가는 높이. */
         private static final int BODY_MIN_HEIGHT = 460;
+        private static final int COMPACT_BODY_MIN_HEIGHT = 400;
 
         ScrollableRoot() {
             super(new BorderLayout(0, AppMetrics.SPACE_XL));
@@ -211,13 +241,14 @@ public final class ExploreScreen implements ScreenLifecycle, ThemeAware {
         int minContentHeight() {
             java.awt.Insets in = getInsets();
             int head = header == null ? 0 : header.getPreferredSize().height;
-            return in.top + in.bottom + head + AppMetrics.SPACE_XL + BODY_MIN_HEIGHT;
+            return in.top + in.bottom + head + ((BorderLayout) getLayout()).getVgap()
+                    + (compactApplied ? COMPACT_BODY_MIN_HEIGHT : BODY_MIN_HEIGHT);
         }
 
         @Override
         public Dimension getPreferredSize() {
             Dimension d = super.getPreferredSize();
-            return new Dimension(d.width, Math.max(minContentHeight(), Math.min(d.height, minContentHeight())));
+            return new Dimension(d.width, minContentHeight());
         }
 
         @Override public Dimension getPreferredScrollableViewportSize() { return getPreferredSize(); }
@@ -273,9 +304,7 @@ public final class ExploreScreen implements ScreenLifecycle, ThemeAware {
         header.add(title);
         header.add(Box.createVerticalStrut(AppMetrics.SPACE_XS));
         header.add(subtitle);
-        header.add(Box.createVerticalStrut(AppMetrics.SPACE_XL));
 
-        CardPanel filters = new CardPanel(new BorderLayout(0, AppMetrics.SPACE_MD), theme);
         filters.setAlignmentX(Component.LEFT_ALIGNMENT);
 
         JPanel chips = flow(FlowLayout.RIGHT);
@@ -300,7 +329,7 @@ public final class ExploreScreen implements ScreenLifecycle, ThemeAware {
         filters.add(row1, BorderLayout.NORTH);
         filters.add(row2, BorderLayout.CENTER);
         header.add(filters);
-        header.add(Box.createVerticalStrut(AppMetrics.SPACE_MD));
+        header.add(refreshGap);
         refreshBanner.setAlignmentX(Component.LEFT_ALIGNMENT);
         header.add(refreshBanner);
         return header;
@@ -434,7 +463,10 @@ public final class ExploreScreen implements ScreenLifecycle, ThemeAware {
             split.revalidate();
         }
 
-        refreshBanner.setMessage(v.phase() == ExploreState.Phase.REFRESHING
+        boolean refreshing = v.phase() == ExploreState.Phase.REFRESHING;
+        var bannerGap = new Dimension(0, refreshing ? AppMetrics.SPACE_MD : 0);
+        refreshGap.changeShape(bannerGap, bannerGap, bannerGap);
+        refreshBanner.setMessage(refreshing
                 ? "새 조건으로 조회 중 (요청 #" + v.requestNo() + ") · 깜빡임 방지를 위해 기존 결과 " + v.total() + "건을 유지합니다"
                 : null);
 

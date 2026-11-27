@@ -37,6 +37,7 @@ final class SelectedStorePanel extends CardPanel {
 
     /** Figma 29: 상세 카드 최소 폭 420. */
     static final int MIN_WIDTH = 420;
+    private static final int COMPACT_MIN_WIDTH = 380;
 
     private final CardLayout cards = new CardLayout();
     private final JPanel content = new JPanel(cards);
@@ -49,6 +50,8 @@ final class SelectedStorePanel extends CardPanel {
     private final JLabel sourceLabel = new JLabel("데이터 출처");
     private final JLabel source = new JLabel();
     private final JLabel locationTitle = new JLabel("위치");
+    private final JPanel detailsPanel = new JPanel(new BorderLayout(0, AppMetrics.SPACE_LG));
+    private final List<Box.Filler> detailsGaps = new ArrayList<>();
     private final JPanel mapSlot = new JPanel(new BorderLayout());
     private final KakaoMapPanel map;
     private final RsisButton openDetail;
@@ -128,6 +131,17 @@ final class SelectedStorePanel extends CardPanel {
         }
     }
 
+    void setCompact(boolean compact) {
+        setMinimumSize(new Dimension(compact ? COMPACT_MIN_WIDTH : MIN_WIDTH, 0));
+        int vertical = compact ? AppMetrics.SPACE_MD : CardPanel.PADDING;
+        int horizontal = compact ? AppMetrics.SPACE_LG : CardPanel.PADDING;
+        setBorder(BorderFactory.createEmptyBorder(vertical, horizontal, vertical, horizontal));
+        int gap = compact ? AppMetrics.SPACE_SM : AppMetrics.SPACE_LG;
+        ((BorderLayout) detailsPanel.getLayout()).setVgap(gap);
+        var spacing = new Dimension(0, gap);
+        detailsGaps.forEach(filler -> filler.changeShape(spacing, spacing, spacing));
+    }
+
     static String sourceText(StoreSummary s) {
         List<String> parts = new ArrayList<>();
         if (s.certifications().contains(Certification.BUSAN_FOOD)) {
@@ -140,8 +154,7 @@ final class SelectedStorePanel extends CardPanel {
     }
 
     private JComponent details() {
-        JPanel panel = new JPanel(new BorderLayout(0, AppMetrics.SPACE_LG));
-        panel.setOpaque(false);
+        detailsPanel.setOpaque(false);
 
         JPanel top = new JPanel();
         top.setOpaque(false);
@@ -155,11 +168,11 @@ final class SelectedStorePanel extends CardPanel {
         top.add(name);
         top.add(Box.createVerticalStrut(AppMetrics.SPACE_XS));
         top.add(meta);
-        top.add(Box.createVerticalStrut(AppMetrics.SPACE_LG));
+        top.add(detailGap());
         Divider divider = new Divider();
         divider.setAlignmentX(Component.LEFT_ALIGNMENT);
         top.add(divider);
-        top.add(Box.createVerticalStrut(AppMetrics.SPACE_LG));
+        top.add(detailGap());
 
         JPanel info = new JPanel(new GridBagLayout());
         info.setOpaque(false);
@@ -167,7 +180,7 @@ final class SelectedStorePanel extends CardPanel {
         addRow(info, 0, addressLabel, address);
         addRow(info, 1, sourceLabel, source);
         top.add(info);
-        top.add(Box.createVerticalStrut(AppMetrics.SPACE_LG));
+        top.add(detailGap());
         locationTitle.setAlignmentX(Component.LEFT_ALIGNMENT);
         top.add(locationTitle);
 
@@ -176,10 +189,17 @@ final class SelectedStorePanel extends CardPanel {
         buttons.add(openDetail);
         buttons.add(openKakao);
 
-        panel.add(top, BorderLayout.NORTH);
-        panel.add(mapSlot, BorderLayout.CENTER);
-        panel.add(buttons, BorderLayout.SOUTH);
-        return panel;
+        detailsPanel.add(top, BorderLayout.NORTH);
+        detailsPanel.add(mapSlot, BorderLayout.CENTER);
+        detailsPanel.add(buttons, BorderLayout.SOUTH);
+        return detailsPanel;
+    }
+
+    private Box.Filler detailGap() {
+        var height = new Dimension(0, AppMetrics.SPACE_LG);
+        var filler = new Box.Filler(height, height, height);
+        detailsGaps.add(filler);
+        return filler;
     }
 
     private static void addRow(JPanel panel, int row, JLabel label, JLabel value) {
