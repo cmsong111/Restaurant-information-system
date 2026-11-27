@@ -122,6 +122,35 @@ tasks.register('detailGallery', JavaExec) {
     systemProperty 'java.awt.headless', 'true'
 }
 
+// 개발용: 실제 앱을 띄워 README 화면을 캡처한다(로컬 H2·지도·사진 포함, 데스크톱 필요). img/v2/
+// 루트 .env가 있으면 환경변수로 넘긴다(값은 출력하지 않음). 화면을 가리지 않도록 실행 중에는 다른 창을 올리지 않는다.
+['Light', 'Dark'].each { variant ->
+    tasks.register("readmeScreenshots${variant}", JavaExec) {
+        group = 'rsis dev'
+        description = "README용 ${variant} 화면을 img/v2에 캡처한다"
+        classpath = sourceSets.test.runtimeClasspath
+        mainClass = 'org.example.rsis.dev.ReadmeScreenshots'
+        args file('img/v2').absolutePath, variant.toUpperCase(Locale.ROOT)
+        systemProperty 'file.encoding', 'UTF-8'
+        def dotenv = file('.env')
+        if (dotenv.exists()) {
+            dotenv.readLines('UTF-8').each { line ->
+                def trimmed = line.trim()
+                int eq = trimmed.indexOf('=')
+                if (!trimmed.startsWith('#') && eq > 0) {
+                    environment(trimmed.substring(0, eq).trim(), trimmed.substring(eq + 1).trim())
+                }
+            }
+        }
+    }
+}
+tasks.register('readmeScreenshots') {
+    group = 'rsis dev'
+    description = 'README용 Light·Dark 화면을 img/v2에 캡처한다'
+    dependsOn 'readmeScreenshotsLight', 'readmeScreenshotsDark'
+}
+tasks.named('readmeScreenshotsDark') { mustRunAfter 'readmeScreenshotsLight' }
+
 // 개발용: 초기 데이터 Flyway 마이그레이션(db/migration/V3__seed_initial_data.sql)을 실측 응답으로 다시 생성한다.
 // 커밋된 V3는 수정하지 않는 것이 원칙이므로, 1.0 이전 개발 DB를 다시 만들 때만 쓴다.
 tasks.register('generateInitialData', JavaExec) {
