@@ -1,12 +1,40 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <configuration>
+    <!-- 앱 홈: -Drsis.home → RSIS_HOME → ${user.home}/.restaurant-information-system (AppPaths와 같은 규칙) -->
+    <property name="RSIS_HOME" value="${rsis.home:-${RSIS_HOME:-${user.home}/.restaurant-information-system}}"/>
+
     <appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
         <encoder>
-            <Pattern>%d %highlight(%-5level) [%thread] %cyan(%logger{15}): %msg%n</Pattern>
+            <charset>UTF-8</charset>
+            <pattern>%d %highlight(%-5level) [%thread] %cyan(%logger{15}): %msg%n</pattern>
         </encoder>
     </appender>
 
-    <root level="trace">
-        <appender-ref ref="STDOUT" />
+    <appender name="FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
+        <file>${RSIS_HOME}/logs/rsis.log</file>
+        <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
+            <fileNamePattern>${RSIS_HOME}/logs/rsis.%d{yyyy-MM-dd}.%i.log</fileNamePattern>
+            <maxFileSize>10MB</maxFileSize>
+            <maxHistory>14</maxHistory>
+            <totalSizeCap>100MB</totalSizeCap>
+        </rollingPolicy>
+        <encoder>
+            <charset>UTF-8</charset>
+            <pattern>%d %-5level [%thread] %logger{36} [%X{syncRunId}]: %msg%n</pattern>
+        </encoder>
+    </appender>
+
+    <!-- 바인딩 파라미터에는 SYS_PROPS 토큰·비밀번호 해시가 포함될 수 있으므로 항상 끈다. -->
+    <logger name="org.hibernate.orm.jdbc.bind" level="OFF"/>
+    <logger name="org.hibernate.type.descriptor.jdbc" level="OFF"/>
+    <logger name="org.hibernate.SQL" level="OFF"/>
+    <!-- 요청 URL에 인증키 쿼리가 포함될 수 있으므로 OkHttp 로그는 경고 이상만 남긴다. -->
+    <logger name="okhttp3" level="WARN"/>
+
+    <logger name="org.example.rsis" level="DEBUG"/>
+
+    <root level="INFO">
+        <appender-ref ref="STDOUT"/>
+        <appender-ref ref="FILE"/>
     </root>
 </configuration>
