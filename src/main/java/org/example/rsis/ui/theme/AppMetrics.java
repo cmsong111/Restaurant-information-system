@@ -30,6 +30,8 @@ public final class AppMetrics {
     public static final int MAP_VIEW_HEIGHT = 320;
     public static final int MAP_PREVIEW_HEIGHT = 180;
     public static final int DIALOG_WIDTH = 480;
+    public static final int STARTUP_DIALOG_WIDTH = 676;
+    public static final int STARTUP_DIALOG_HEIGHT = 380;
     public static final int DIALOG_ACTION_WIDTH = 140;
     public static final int AUTH_BRAND_WIDTH = 440;
     public static final int AUTH_INPUT_ICON = 16;

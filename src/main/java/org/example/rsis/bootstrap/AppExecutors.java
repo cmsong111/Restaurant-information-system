@@ -38,6 +38,7 @@ public final class AppExecutors {
     private final ThreadPoolExecutor dbRead;
     private final ThreadPoolExecutor dbWrite;
     private final ThreadPoolExecutor http;
+    private final ThreadPoolExecutor system;
     private final AtomicBoolean shuttingDown = new AtomicBoolean();
 
     public AppExecutors() {
@@ -48,6 +49,7 @@ public final class AppExecutors {
         this.dbRead = pool("rsis-db-read", sizes.dbReadThreads(), sizes.dbReadQueue());
         this.dbWrite = pool("rsis-db-write", 1, sizes.dbWriteQueue());
         this.http = pool("rsis-http", sizes.httpThreads(), sizes.httpQueue());
+        this.system = pool("rsis-system", 1, 4);
     }
 
     public ExecutorService dbRead() {
@@ -62,6 +64,10 @@ public final class AppExecutors {
         return http;
     }
 
+    public ExecutorService system() {
+        return system;
+    }
+
     public boolean isShuttingDown() {
         return shuttingDown.get();
     }
@@ -71,6 +77,7 @@ public final class AppExecutors {
         if (shuttingDown.compareAndSet(false, true)) {
             dbRead.shutdown();
             http.shutdown();
+            system.shutdownNow();
             dbWrite.shutdown();
         }
     }
@@ -91,6 +98,7 @@ public final class AppExecutors {
             log.warn("DB 쓰기 작업이 {} {} 안에 끝나지 않았습니다. 남은 작업 {}건", writeTimeout, unit, dbWrite.getQueue().size());
         }
         dbRead.awaitTermination(1, TimeUnit.SECONDS);
+        system.awaitTermination(1, TimeUnit.SECONDS);
         log.info("실행기 종료: 버린 조회 {}건, 버린 HTTP {}건, 쓰기 완료={}", droppedReads.size(), droppedHttp.size(), writesDone);
         return writesDone;
     }

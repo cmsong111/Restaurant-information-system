@@ -408,9 +408,6 @@ public final class AdminStoresScreen implements ScreenLifecycle, ThemeAware {
             button.applyTheme(theme);
         }
         rebuildRows();
-        current = new AdminStoresController.State(current.query(), current.hidden(), current.page(), current.listLoading(),
-                current.listFailed(), current.selected(), Optional.empty(), current.formLoading(), current.saving(),
-                current.message(), current.error());
     }
 
     /** 목록 한 줄(Figma {@code Widget/AdminStoreRow}). 누르면 오른쪽 편집 카드에 연다. */

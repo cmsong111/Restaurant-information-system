@@ -35,7 +35,7 @@ public final class WindowsMacOsThemeDetector implements OsThemeDetector {
                 String out = run(List.of("defaults", "read", "-g", "AppleInterfaceStyle"));
                 return out.trim().equalsIgnoreCase("Dark") ? ResolvedTheme.DARK : ResolvedTheme.LIGHT;
             }
-        } catch (IOException e) {
+        } catch (IOException | SecurityException e) {
             log.debug("OS 테마를 판정하지 못해 라이트로 표시합니다", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

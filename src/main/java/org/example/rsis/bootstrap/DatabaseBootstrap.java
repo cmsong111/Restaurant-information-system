@@ -65,7 +65,7 @@ public final class DatabaseBootstrap {
     private void prepareDirectory() {
         try {
             Files.createDirectories(paths.databaseBasePath().getParent());
-        } catch (IOException e) {
+        } catch (IOException | SecurityException e) {
             throw failure(DatabaseInitFailure.Kind.LOCKED_OR_READONLY, e);
         }
     }

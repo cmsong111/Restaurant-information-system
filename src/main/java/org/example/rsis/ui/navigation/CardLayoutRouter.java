@@ -1,6 +1,8 @@
 package org.example.rsis.ui.navigation;
 
 import org.example.rsis.domain.common.Subscription;
+import org.example.rsis.ui.theme.AppTheme;
+import org.example.rsis.ui.theme.ThemeAware;
 
 import javax.swing.JComponent;
 import javax.swing.JPanel;
@@ -47,6 +49,15 @@ public final class CardLayoutRouter implements NavigationRouter {
     /** 사이드바 오른쪽에 놓을 화면 영역. */
     public JComponent container() {
         return container;
+    }
+
+    void applyTheme(AppTheme theme) {
+        requireEdt();
+        for (var screen : screens.values()) {
+            if (screen instanceof ThemeAware aware) {
+                aware.applyTheme(theme);
+            }
+        }
     }
 
     @Override

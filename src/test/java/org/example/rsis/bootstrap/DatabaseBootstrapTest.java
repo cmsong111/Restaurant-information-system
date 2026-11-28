@@ -7,8 +7,13 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import org.example.rsis.application.settings.ThemeService;
+import org.example.rsis.domain.settings.ThemeMode;
+import org.example.rsis.infrastructure.persistence.JpaTransactionRunner;
 import org.example.rsis.infrastructure.persistence.PersistenceEntities;
 import org.example.rsis.infrastructure.persistence.entity.SysPropEntity;
+import org.example.rsis.infrastructure.persistence.repository.JpaLoginAccountRepository;
+import org.example.rsis.infrastructure.persistence.repository.JpaThemePreferenceRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -21,9 +26,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -95,6 +102,10 @@ class DatabaseBootstrapTest {
         var failure = assertThrows(DatabaseInitFailure.class, () -> openAndClose(PersistenceEntities.ALL));
         assertEquals(DatabaseInitFailure.Kind.MIGRATION_MISMATCH, failure.kind());
         assertEquals(paths.databaseFile(), failure.databaseFile());
+        var diagnostic = StartupDiagnostics.database(paths, failure);
+        assertEquals("MIGRATION_MISMATCH", diagnostic.code());
+        assertEquals(paths.logDir(), diagnostic.actionFolder());
+        assertEquals(1, diagnostic.exitCode());
     }
 
     @Test
@@ -112,6 +123,10 @@ class DatabaseBootstrapTest {
     void entityThatDoesNotMatchMigrationsIsReportedAsSchemaMismatch() {
         var failure = assertThrows(DatabaseInitFailure.class, () -> openAndClose(List.of(BrokenStoreEntity.class)));
         assertEquals(DatabaseInitFailure.Kind.SCHEMA_MISMATCH, failure.kind());
+        var diagnostic = StartupDiagnostics.database(paths, failure);
+        assertEquals("SCHEMA_MISMATCH", diagnostic.code());
+        assertTrue(diagnostic.copyText().toLowerCase(java.util.Locale.ROOT).contains("column_not_in_migration"));
+        assertEquals("진단 정보 복사", diagnostic.actionLabel());
     }
 
     /** ERD(설계 문서)와 Flyway 결과 스키마의 테이블·컬럼이 같아야 한다. 스키마를 바꿀 때 둘을 함께 갱신한다. */
@@ -144,6 +159,64 @@ class DatabaseBootstrapTest {
 
         assertTrue(DatabaseBootstrap.isLockedOrReadOnly(locked));
         assertFalse(DatabaseBootstrap.isLockedOrReadOnly(other));
+    }
+
+    @Test
+    void startupDiagnosticsUseSafeDetailsAndCorrectExitActions() {
+        var lock = StartupDiagnostics.appLock(paths);
+        assertEquals("APP_LOCK", lock.code());
+        assertEquals(0, lock.exitCode());
+        assertTrue(lock.copyText().contains(paths.instanceLockFile().toString()));
+        var raw = new SQLException("jdbc:h2:mem:db;PASSWORD=secret", "HY000", 90020);
+        var failure = new DatabaseInitFailure(DatabaseInitFailure.Kind.LOCKED_OR_READONLY, paths.databaseFile(), raw);
+        var db = StartupDiagnostics.database(paths, failure);
+        assertEquals(paths.databaseFile().getParent(), db.actionFolder());
+        assertTrue(db.copyText().contains("H2 90020"));
+        assertFalse(db.copyText().contains("PASSWORD"));
+
+        var migration = StartupDiagnostics.database(paths,
+                new DatabaseInitFailure(DatabaseInitFailure.Kind.MIGRATION_FAILED, paths.databaseFile(), raw));
+        assertEquals("MIGRATION_FAILED", migration.code());
+        assertEquals(paths.logDir(), migration.actionFolder());
+        assertFalse(migration.copyText().contains("PASSWORD"));
+    }
+
+    @Test
+    void themeModesPersistByOwnerAndGuestsKeepTheirOwnDefault() throws SQLException {
+        Optional<Long> guest = Optional.empty();
+        var user = Optional.of(2L);
+        var other = Optional.of(3L);
+        try (var emf = new DatabaseBootstrap(paths, PersistenceEntities.ALL).open()) {
+            var service = themeService(emf, Optional.empty());
+            assertEquals(ThemeMode.SYSTEM, service.load(guest));
+            service.save(guest, ThemeMode.DARK);
+            assertEquals(ThemeMode.DARK, service.load(user), "개인값이 없는 사용자는 기본값을 따른다");
+            service.save(user, ThemeMode.LIGHT);
+            service.save(other, ThemeMode.SYSTEM);
+        }
+        try (var emf = new DatabaseBootstrap(paths, PersistenceEntities.ALL).open()) {
+            var service = themeService(emf, Optional.empty());
+            assertEquals(ThemeMode.DARK, service.load(guest));
+            assertEquals(ThemeMode.LIGHT, service.load(user));
+            assertEquals(ThemeMode.SYSTEM, service.load(other));
+            var forced = themeService(emf, Optional.of(ThemeMode.DARK));
+            assertEquals(ThemeMode.DARK, forced.load(user));
+            assertThrows(IllegalStateException.class, () -> forced.save(user, ThemeMode.DARK));
+            assertThrows(SecurityException.class, () -> service.save(Optional.of(Long.MAX_VALUE), ThemeMode.DARK));
+        }
+        try (var c = jdbc()) {
+            assertEquals(1, count(c, """
+                    SELECT COUNT(*) FROM SYS_PROPS WHERE prop_key = 'user.2.sysprops.appearance.theme'
+                    AND scope_type = 'USER' AND owner_user_id = 2 AND NOT is_secret
+                    """));
+        }
+    }
+
+    private static ThemeService themeService(EntityManagerFactory emf, Optional<ThemeMode> forced) {
+        var tx = new JpaTransactionRunner(emf);
+        var accounts = new JpaLoginAccountRepository(tx);
+        return new ThemeService(tx, new JpaThemePreferenceRepository(tx), id -> accounts.findActiveRole(id).isPresent(),
+                Clock.systemUTC(), forced);
     }
 
     private void openAndClose(List<Class<?>> entities) {

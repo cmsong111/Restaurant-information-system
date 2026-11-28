@@ -13,6 +13,7 @@ import org.example.rsis.bootstrap.KakaoMapSettings;
 import org.example.rsis.bootstrap.PackagedNotices;
 import org.example.rsis.bootstrap.ShutdownCoordinator;
 import org.example.rsis.bootstrap.SingleInstanceLock;
+import org.example.rsis.bootstrap.StartupDiagnostics;
 import org.example.rsis.domain.settings.ResolvedTheme;
 import org.example.rsis.domain.settings.ThemeMode;
 import org.example.rsis.infrastructure.persistence.PersistenceEntities;
@@ -33,6 +34,7 @@ import org.example.rsis.application.store.AdminStoreDetailService;
 import org.example.rsis.application.port.external.SourcePayloadDecoder;
 import org.example.rsis.domain.sync.DefaultSourcePriority;
 import org.example.rsis.application.review.ReviewService;
+import org.example.rsis.application.settings.ThemeService;
 import org.example.rsis.application.security.AuthService;
 import org.example.rsis.application.security.AccessGuard;
 import org.example.rsis.application.security.AccountService;
@@ -60,6 +62,7 @@ import org.example.rsis.infrastructure.persistence.repository.JpaReviewRepositor
 import org.example.rsis.infrastructure.persistence.repository.JpaStoreDetailRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaStoreCatalogRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaSyncRunRepository;
+import org.example.rsis.infrastructure.persistence.repository.JpaThemePreferenceRepository;
 import org.example.rsis.ui.screens.detail.StoreDetailController;
 import org.example.rsis.ui.screens.detail.StoreDetailScreen;
 import org.example.rsis.ui.screens.detail.ReviewComposer;
@@ -88,6 +91,9 @@ import org.example.rsis.ui.screens.recommend.RecommendScreen;
 import org.example.rsis.ui.screens.recommend.RecommendState;
 import org.example.rsis.ui.screens.settings.SettingsScreen;
 import org.example.rsis.ui.screens.settings.AdminApiSettingsController;
+import org.example.rsis.ui.screens.settings.ThemeController;
+import org.example.rsis.ui.screens.startup.StartupDiagnostic;
+import org.example.rsis.ui.screens.startup.StartupDiagnosticDialog;
 import org.example.rsis.ui.screens.sync.DataSyncScreen;
 import org.example.rsis.ui.screens.sync.MergeReviewController;
 import org.example.rsis.ui.screens.sync.SyncBoard;
@@ -113,8 +119,8 @@ import org.example.rsis.ui.theme.AppTypography;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
+import java.awt.GraphicsEnvironment;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.time.Clock;
@@ -136,7 +142,7 @@ import java.util.function.Predicate;
  */
 public final class RsisApplication {
 
-    /** 개발용: {@code -Drsis.theme=LIGHT|DARK|SYSTEM}. 설정 화면이 생기면 SYS_PROPS 값이 기본이 된다. */
+    /** 개발용 테마 지정. RSIS_THEME가 설정돼 있으면 환경변수를 우선 사용한다. */
     public static final String THEME_PROPERTY = "rsis.theme";
 
     private static final Logger log = LoggerFactory.getLogger(RsisApplication.class);
@@ -158,15 +164,13 @@ public final class RsisApplication {
             var acquired = SingleInstanceLock.tryAcquire(paths.instanceLockFile());
             if (acquired.isEmpty()) {
                 log.warn("이미 실행 중인 인스턴스가 있어 종료합니다: {}", paths.instanceLockFile());
-                showMessageAndExit("음식점 정보 시스템이 이미 실행 중입니다.",
-                        "이미 실행 중", JOptionPane.INFORMATION_MESSAGE, 0);
+                showStartupDiagnosticAndExit(StartupDiagnostics.appLock(paths));
                 return;
             }
             instanceLock = acquired.get();
-        } catch (IOException e) {
-            log.error("실행 잠금 파일을 만들 수 없습니다: {}", paths.instanceLockFile(), e);
-            showMessageAndExit("앱 폴더에 쓸 수 없습니다.\n\n폴더: " + paths.appHome(),
-                    "시작할 수 없습니다", JOptionPane.ERROR_MESSAGE, 1);
+        } catch (IOException | SecurityException e) {
+            log.error("실행 잠금을 열 수 없습니다: {} ({})", paths.instanceLockFile(), e.getClass().getSimpleName());
+            showStartupDiagnosticAndExit(StartupDiagnostics.appFolder(paths));
             return;
         }
 
@@ -174,8 +178,7 @@ public final class RsisApplication {
         try {
             emf = new DatabaseBootstrap(paths, PersistenceEntities.ALL).open();
         } catch (DatabaseInitFailure failure) {
-            log.error("DB 초기화 실패: {}", failure.kind(), failure);
-            showStartupFailureAndExit(failure);
+            showStartupDiagnosticAndExit(StartupDiagnostics.database(paths, failure));
             return;
         }
 
@@ -184,13 +187,6 @@ public final class RsisApplication {
         AppIcons.load();
         var packagedNotices = PackagedNotices.load();
         String appVersion = RsisApplication.class.getPackage().getImplementationVersion();
-        ThemeMode mode = ThemeMode.parse(System.getProperty(THEME_PROPERTY));
-        ResolvedTheme resolved = mode.resolve(mode == ThemeMode.SYSTEM
-                ? new WindowsMacOsThemeDetector().detect()
-                : ResolvedTheme.LIGHT);
-        AppTheme theme = AppTheme.of(resolved, typography);
-        log.info("테마: 모드={}, 적용={}", mode, resolved);
-
         AppExecutors executors = new AppExecutors();
         ShutdownCoordinator shutdown = new ShutdownCoordinator();
 
@@ -221,6 +217,14 @@ public final class RsisApplication {
         }
         final Optional<UserSession> autoLogin = startSession;
         autoLogin.ifPresent(user -> log.info("기본 시스템 관리자로 자동 로그인합니다(비밀번호 변경 권장)"));
+        var appearance = new ThemeService(tx, new JpaThemePreferenceRepository(tx),
+                id -> accounts.findActiveRole(id).isPresent(), Clock.systemUTC(), forcedTheme());
+        var osThemeDetector = new WindowsMacOsThemeDetector();
+        var initialOwner = autoLogin.map(UserSession::userId);
+        var mode = initialMode(appearance, initialOwner);
+        var osTheme = mode == ThemeMode.SYSTEM ? osThemeDetector.detect() : ResolvedTheme.LIGHT;
+        var initialTheme = AppTheme.of(mode.resolve(osTheme), typography);
+        log.info("테마: 모드={}, 적용={}", mode, initialTheme.mode());
         var reviewService = new ReviewService(validatorFactory.getValidator(), tx, new JpaReviewRepository(tx),
                 Clock.systemUTC());
         Clock catalogClock = Clock.system(ZoneId.of("Asia/Seoul"));
@@ -253,8 +257,12 @@ public final class RsisApplication {
                 SourcePayloadDecoder.of(providers), new DefaultSourcePriority(), Clock.systemUTC());
 
         SwingUtilities.invokeLater(() -> {
-            AppThemeDefaults.install(theme);
-            var mapPanel = new KakaoMapPanel(theme, mapServer, mapSettings.port(), executors.http(),
+            AppThemeDefaults.install(initialTheme);
+            var activeTheme = new AtomicReference<>(initialTheme);
+            var themeController = new ThemeController(appearance, osThemeDetector,
+                    new EdtStateStore<>(new ThemeController.State(mode, osTheme, false, false, "")), initialOwner,
+                    executors.dbRead(), executors.dbWrite(), executors.system());
+            var mapPanel = new KakaoMapPanel(initialTheme, mapServer, mapSettings.port(), executors.http(),
                     browser::open, RsisApplication::copyToClipboard);
             // 탐색 흐름 상태는 앱 실행 동안 유지한다(상세 → 뒤로 가기에서 재조회하지 않음).
             var exploreStore = new EdtStateStore<>(ExploreState.INITIAL);
@@ -267,7 +275,7 @@ public final class RsisApplication {
                     bookmarkService, executors.dbRead(), executors.dbWrite());
             Runnable openLogin = () -> routerRef.get().navigate(new ScreenRoute.Login());
             var reviewComposer = new ReviewComposer(session, reviewService, executors.dbWrite(), openLogin);
-            Supplier<ScreenLifecycle> explore = () -> new ExploreScreen(theme, exploreStore, exploreController,
+            Supplier<ScreenLifecycle> explore = () -> new ExploreScreen(activeTheme.get(), exploreStore, exploreController,
                     route -> routerRef.get().navigate(route),
                     store -> store.coordinates().ifPresent(p -> browser.open(KakaoMapLinks.place(store.name(), p))),
                     mapPanel, images);
@@ -281,12 +289,12 @@ public final class RsisApplication {
                     recommendController.catalogChanged();
                 }
             }));
-            Supplier<ScreenLifecycle> recommend = () -> new RecommendScreen(theme, recommendStore, recommendController,
+            Supplier<ScreenLifecycle> recommend = () -> new RecommendScreen(activeTheme.get(), recommendStore, recommendController,
                     mapPanel, bookmarks, route -> routerRef.get().navigate(route));
             var detailStore = new EdtStateStore<>(StoreDetailState.INITIAL);
             var detailController = new StoreDetailController(detailStore, detailService::load, detailService::reviews,
                     executors.dbRead(), SwingUtilities::invokeLater);
-            Supplier<ScreenLifecycle> detail = () -> new StoreDetailScreen(theme, detailStore, detailController,
+            Supplier<ScreenLifecycle> detail = () -> new StoreDetailScreen(activeTheme.get(), detailStore, detailController,
                     () -> {
                         if (!routerRef.get().back()) {
                             boolean fromRecommend = routerRef.get().currentRoute().orElse(null)
@@ -299,8 +307,8 @@ public final class RsisApplication {
             var apiSettingsController = new AdminApiSettingsController(
                     new EdtStateStore<>(AdminApiSettingsController.State.HIDDEN), apiSettings,
                     executors.dbRead(), executors.dbWrite());
-            Supplier<ScreenLifecycle> settings = () -> new SettingsScreen(theme,
-                    () -> routerRef.get().navigate(new ScreenRoute.Licenses()), session, apiSettingsController);
+            Supplier<ScreenLifecycle> settings = () -> new SettingsScreen(activeTheme.get(),
+                    () -> routerRef.get().navigate(new ScreenRoute.Licenses()), session, apiSettingsController, themeController);
             var historyController = new SyncHistoryController(new EdtStateStore<>(SyncHistoryController.State.INITIAL),
                     sync, executors.dbRead());
             var mergeController = new MergeReviewController(new EdtStateStore<>(MergeReviewController.State.INITIAL),
@@ -309,9 +317,9 @@ public final class RsisApplication {
                         exploreController.catalogChanged();
                         recommendController.catalogChanged();
                     });
-            Supplier<ScreenLifecycle> dataSync = () -> new DataSyncScreen(theme, session, syncProgress, sync,
+            Supplier<ScreenLifecycle> dataSync = () -> new DataSyncScreen(activeTheme.get(), session, syncProgress, sync,
                     historyController, mergeController, () -> routerRef.get().navigate(new ScreenRoute.Settings()));
-            Supplier<ScreenLifecycle> licenses = () -> new LicensesScreen(theme, appVersion, packagedNotices, () -> {
+            Supplier<ScreenLifecycle> licenses = () -> new LicensesScreen(activeTheme.get(), appVersion, packagedNotices, () -> {
                 if (!routerRef.get().back()) {
                     routerRef.get().navigateRoot(new ScreenRoute.Settings());
                 }
@@ -323,7 +331,7 @@ public final class RsisApplication {
                 }
             };
             var loginController = new LoginController(loginState, session, auth, executors.dbRead(), returnFromLogin);
-            Supplier<ScreenLifecycle> login = () -> new LoginScreen(theme, loginState, loginController,
+            Supplier<ScreenLifecycle> login = () -> new LoginScreen(activeTheme.get(), loginState, loginController,
                     returnFromLogin, () -> routerRef.get().navigate(new ScreenRoute.SignUp()));
             var signUpState = new EdtStateStore<>(SignUpController.State.IDLE);
             Runnable returnToLogin = () -> {
@@ -339,13 +347,13 @@ public final class RsisApplication {
                 session.update(ignored -> Optional.of(user));
                 exitSignUp.run();
             });
-            Supplier<ScreenLifecycle> signUp = () -> new SignUpScreen(theme, signUpState, signUpController,
+            Supplier<ScreenLifecycle> signUp = () -> new SignUpScreen(activeTheme.get(), signUpState, signUpController,
                     returnToLogin, exitSignUp);
             var accountReviews = new AccountReviewController(new EdtStateStore<>(AccountReviewController.State.GUEST),
                     reviewService, executors.dbRead(), executors.dbWrite(), detailController::ownReviewChanged);
             var accountController = new AccountController(new EdtStateStore<>(AccountController.State.INITIAL), accountService,
                     session, defaultAdminNotice, executors.dbRead(), executors.dbWrite(), SwingUtilities::invokeLater);
-            Supplier<ScreenLifecycle> account = () -> new AccountScreen(theme, session, openLogin, accountController,
+            Supplier<ScreenLifecycle> account = () -> new AccountScreen(activeTheme.get(), session, openLogin, accountController,
                     accountReviews, reviewComposer, () -> routerRef.get().navigateRoot(new ScreenRoute.Explore()));
             var adminStoresController = new AdminStoresController(new EdtStateStore<>(AdminStoresController.State.INITIAL),
                     adminStores, storeMerge, session::current, executors.dbRead(), executors.dbWrite(), SwingUtilities::invokeLater,
@@ -353,7 +361,7 @@ public final class RsisApplication {
                         exploreController.catalogChanged();
                         recommendController.catalogChanged();
                     });
-            Supplier<ScreenLifecycle> adminStoresScreen = () -> new AdminStoresScreen(theme, adminStoresController, session,
+            Supplier<ScreenLifecycle> adminStoresScreen = () -> new AdminStoresScreen(activeTheme.get(), adminStoresController, session,
                     route -> routerRef.get().navigate(route));
             var adminStoreDetail = new AdminStoreDetailService(tx, adminStores, adminStoreRepository,
                     new JpaStoreDetailRepository(tx), Clock.systemUTC());
@@ -363,19 +371,19 @@ public final class RsisApplication {
                         exploreController.catalogChanged();
                         recommendController.catalogChanged();
                     });
-            Supplier<ScreenLifecycle> adminDetailScreen = () -> new AdminStoreDetailScreen(theme, adminDetailController, () -> {
+            Supplier<ScreenLifecycle> adminDetailScreen = () -> new AdminStoreDetailScreen(activeTheme.get(), adminDetailController, () -> {
                 if (!routerRef.get().back()) {
                     routerRef.get().navigateRoot(new ScreenRoute.AdminStores(null));
                 }
             });
             var memberAdminController = new MemberAdminController(new EdtStateStore<>(MemberAdminController.State.INITIAL),
                     memberAdmin, session, executors.dbRead(), executors.dbWrite());
-            Supplier<ScreenLifecycle> members = () -> new MemberAdminScreen(theme, memberAdminController);
-            CardLayoutRouter router = buildRouter(theme, explore, recommend, detail, settings, licenses, login, signUp,
+            Supplier<ScreenLifecycle> members = () -> new MemberAdminScreen(activeTheme.get(), memberAdminController);
+            CardLayoutRouter router = buildRouter(activeTheme::get, explore, recommend, detail, settings, licenses, login, signUp,
                     account, dataSync, adminStoresScreen, adminDetailScreen, members,
                     route -> NavSection.allows(route, session.current()));
             routerRef.set(router);
-            MainFrame frame = new MainFrame(theme, router, () -> {
+            MainFrame frame = new MainFrame(initialTheme, router, () -> {
                 // 종료 단계는 rsis-shutdown 스레드에서 실행한다. EDT에서 대기하지 않는다.
                 shutdown.startAsync(() -> SwingUtilities.invokeLater(() -> {
                     log.info("RSIS 종료");
@@ -386,7 +394,16 @@ public final class RsisApplication {
                 frame.sidebar().showSession(user);
                 router.recheckAccess(new ScreenRoute.Explore());
             });
-            frame.setTopBanner(new DefaultAdminBanner(theme, () -> router.navigate(new ScreenRoute.Account())));
+            frame.setTopBanner(new DefaultAdminBanner(initialTheme, () -> router.navigate(new ScreenRoute.Account())));
+            var themeSession = session.subscribe(user -> user.map(UserSession::userId), themeController::showOwner);
+            var themeSubscription = themeController.onResolvedTheme(resolved -> {
+                if (activeTheme.get().mode() != resolved) {
+                    var next = AppTheme.of(resolved, typography);
+                    activeTheme.set(next);
+                    frame.applyTheme(next);
+                    mapPanel.applyTheme(next);
+                }
+            });
             // 자동 로그인한 그 관리자 세션이 유지되고 비밀번호를 아직 바꾸지 않은 동안만 안내 배너를 보인다.
             Runnable bannerUpdate = () -> frame.setTopBannerVisible(defaultAdminNotice.current() && autoLogin.isPresent()
                     && session.current().map(UserSession::userId).equals(autoLogin.map(UserSession::userId)));
@@ -403,6 +420,9 @@ public final class RsisApplication {
                         bannerSession.close();
                         bannerNotice.close();
                         catalogSubscription.close();
+                        themeSubscription.close();
+                        themeSession.close();
+                        themeController.close();
                         frame.disposeScreens();
                         frame.dispose();
                     }))
@@ -493,7 +513,7 @@ public final class RsisApplication {
         }
     }
 
-    private static CardLayoutRouter buildRouter(AppTheme theme, Supplier<ScreenLifecycle> explore,
+    private static CardLayoutRouter buildRouter(Supplier<AppTheme> theme, Supplier<ScreenLifecycle> explore,
                                                 Supplier<ScreenLifecycle> recommend, Supplier<ScreenLifecycle> detail,
                                                 Supplier<ScreenLifecycle> settings,
                                                 Supplier<ScreenLifecycle> licenses, Supplier<ScreenLifecycle> login,
@@ -505,7 +525,7 @@ public final class RsisApplication {
                                                 Predicate<ScreenRoute> access) {
         CardLayoutRouter.Builder builder = CardLayoutRouter.builder().access(access);
         for (NavSection section : NavSection.values()) {
-            builder.screen(section.root().getClass(), () -> new PlaceholderScreen(section.label(), theme));
+            builder.screen(section.root().getClass(), () -> new PlaceholderScreen(section.label(), theme.get()));
         }
         builder.screen(ScreenRoute.Explore.class, explore);
         return builder
@@ -523,25 +543,51 @@ public final class RsisApplication {
                 .build();
     }
 
-    private static void showStartupFailureAndExit(DatabaseInitFailure failure) {
-        String reason = switch (failure.kind()) {
-            case LOCKED_OR_READONLY -> "다른 프로그램이 DB를 사용 중이거나 파일에 쓸 수 없습니다.";
-            case MIGRATION_FAILED -> "DB 구조를 갱신하는 중 오류가 발생했습니다.";
-            case MIGRATION_MISMATCH -> "DB가 이 앱 버전과 맞지 않습니다. 더 새 버전의 앱으로 만든 DB일 수 있습니다.";
-            case SCHEMA_MISMATCH -> "DB 구조가 앱이 기대하는 구조와 다릅니다.";
-            case UNKNOWN -> "DB를 여는 중 알 수 없는 오류가 발생했습니다.";
-        };
-        showMessageAndExit(reason + "\n\nDB 파일: " + failure.databaseFile(),
-                "DB를 열 수 없습니다", JOptionPane.ERROR_MESSAGE, 1);
+    private static Optional<ThemeMode> forcedTheme() {
+        String configured = System.getenv("RSIS_THEME");
+        if (configured == null || configured.isBlank()) {
+            configured = System.getProperty(THEME_PROPERTY);
+        }
+        return Optional.ofNullable(configured).filter(value -> !value.isBlank()).map(ThemeMode::parse);
     }
 
-    /** 메인 창을 만들기 전의 시작 실패 안내. 헤드리스 환경에서는 로그만 남기고 종료한다. */
-    private static void showMessageAndExit(String message, String title, int messageType, int exitCode) {
+    private static ThemeMode initialMode(ThemeService preferences, Optional<Long> owner) {
         try {
-            SwingUtilities.invokeAndWait(() -> JOptionPane.showMessageDialog(null, message, title, messageType));
-        } catch (Exception dialogError) {
-            log.error("안내 대화상자 표시 실패", dialogError);
+            return preferences.load(owner);
+        } catch (RuntimeException e) {
+            log.warn("테마 설정을 읽지 못해 시스템 설정을 사용합니다");
+            return ThemeMode.SYSTEM;
         }
-        System.exit(exitCode);
+    }
+
+    private static void showStartupDiagnosticAndExit(StartupDiagnostic diagnostic) {
+        if (diagnostic.exitCode() != 0) {
+            log.error("부팅 진단\n{}", diagnostic.copyText());
+        }
+        try {
+            if (!GraphicsEnvironment.isHeadless()) {
+                var mode = forcedTheme().orElse(ThemeMode.SYSTEM);
+                var resolved = mode.resolve(mode == ThemeMode.SYSTEM
+                        ? new WindowsMacOsThemeDetector().detect() : ResolvedTheme.LIGHT);
+                var theme = AppTheme.of(resolved, AppTypography.from(AppFonts.load()));
+                SwingUtilities.invokeAndWait(() -> {
+                    AppThemeDefaults.install(theme);
+                    StartupDiagnosticDialog.show(diagnostic, theme);
+                });
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } catch (Exception e) {
+            log.error("부팅 진단 화면 표시 실패 ({})", e.getClass().getSimpleName());
+        } finally {
+            if (instanceLock != null) {
+                try {
+                    instanceLock.close();
+                } catch (IOException e) {
+                    log.warn("종료 중 실행 잠금을 닫지 못했습니다");
+                }
+            }
+        }
+        System.exit(diagnostic.exitCode());
     }
 }

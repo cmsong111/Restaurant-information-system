@@ -114,6 +114,7 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
     private final JPanel heroSlot = new JPanel(new BorderLayout());
     private final JPanel tabRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
     private StoreDetailState rendered;
+    private boolean active;
     private PhotoSlot photoSlot;
     private String returnLabel = "검색 목록으로";
     private BookmarkController.Phase bookmarkPhase = BookmarkController.Phase.GUEST;
@@ -190,6 +191,7 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
         if (!(route instanceof ScreenRoute.StoreDetail detail)) {
             return;
         }
+        active = true;
         returnLabel = switch (detail.origin()) {
             case EXPLORE -> "검색 목록으로";
             case RECOMMEND -> "추천으로";
@@ -214,6 +216,7 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
 
     @Override
     public void onLeave() {
+        active = false;
         subscriptions.close();
         bookmarks.leave();
         mapPanel.clear();
@@ -935,7 +938,9 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
         if (rendered != null) {
             StoreDetailState s = rendered;
             rendered = null;
-            render(s);
+            if (active) {
+                render(s);
+            }
         }
     }
 

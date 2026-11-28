@@ -65,6 +65,18 @@ public class SysPropEntity {
         changeCredential(credential, value, updatedBy, now);
     }
 
+    public static SysPropEntity appearancePreference(String key, Long owner, String mode, Instant now) {
+        var property = new SysPropEntity();
+        property.propKey = key;
+        property.scopeType = owner == null ? "SYSTEM" : "USER";
+        property.ownerUserId = owner;
+        property.requiredRole = owner == null ? "SYSTEM_ADMIN" : "USER";
+        property.category = "APPEARANCE";
+        property.description = owner == null ? "비로그인 상태의 테마 모드" : "사용자 화면 테마 모드";
+        property.changeValue(mode, owner, now);
+        return property;
+    }
+
     public void changeCredential(ApiCredential credential, String value, long updatedBy, Instant now) {
         this.scopeType = "ADMIN";
         this.ownerUserId = null;

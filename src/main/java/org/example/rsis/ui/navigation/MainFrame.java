@@ -120,6 +120,7 @@ public final class MainFrame extends JFrame implements ThemeAware {
         AppThemeDefaults.install(theme);
         SwingUtilities.updateComponentTreeUI(this);
         getContentPane().setBackground(theme.palette().surface().canvas());
+        router.applyTheme(theme);
         propagate(getContentPane(), theme);
     }
 
