@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 검증을 마친 출처 레코드 전체를 한 트랜잭션으로 카탈로그에 반영한다. 음식점 1개에 출처 레코드 N개가 연결되고,
@@ -103,6 +104,15 @@ public final class CatalogImportService {
                 importNew(source, record, matcher, counter, now);
             }
             return counter.result();
+        });
+    }
+
+    /** 유효한 전체 수집 결과에만 누락 판정을 적용한다. */
+    ImportResult applySnapshot(PublicDataSource source, List<ImportedStoreRecord> records) {
+        return tx.writeTx(() -> {
+            var result = apply(source, records);
+            catalog.markMissing(source, records.stream().map(ImportedStoreRecord::externalKey).collect(Collectors.toSet()));
+            return result;
         });
     }
 

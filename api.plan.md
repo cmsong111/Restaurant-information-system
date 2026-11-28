@@ -168,7 +168,7 @@ bootstrap
 | ~~출처 병합 검토 UI~~ ✅ | 데이터 동기화 화면의 "출처 병합 검토" 섹션(`SourceMergeReviewService` · `MergeReviewController` · `Widget/SourceMergeCard`). 후보는 열 때마다 `StoreMatcher`로 다시 계산, 같은 매장으로 연결/별도 매장으로 유지(보강 전용 출처는 `REJECTED_MERGE`)/방금 한 연결 해제. 연결 해제는 배지만 재계산하고, 연결 때 빈 칸에 채운 값은 되돌리지 않는다. 미리보기: `.\gradlew.bat syncGallery` |
 | 관리자 매장 병합 | 중복 매장 둘을 하나로: 출처 레코드·메뉴·리뷰·즐겨찾기 `store_id` 이동 후 한쪽 `deleted_at`. 도메인 간 물리 FK가 없으므로 한 트랜잭션에서 애플리케이션이 이동 |
 | `SYNC_RUN` 카운트 | 컬럼이 4개라 연결은 "갱신", 검토 대기·건너뜀은 "변경 없음"에 합산 중. 구분해 보여 주려면 V6에 `linked_count`·`pending_count`·`skipped_count` 추가 |
-| 수집에서 빠진 레코드 | 지금은 아무 처리도 하지 않는다. `source_status = 'MISSING'` 표시 후 관리자 확인 흐름 검토 |
+| 수집에서 빠진 레코드 | 성공한 전체 수집에서 확인되지 않은 같은 출처의 레코드만 `source_status = 'MISSING'`으로 표시한다. 재수집되면 표시를 지우며 매장 연결·영업 상태와 마지막 확인 날짜는 누락 처리 시 유지한다. |
 | 실측 회귀 | 출처별 전체 실측 샘플을 시드 위에 반영하는 통합 테스트를 유지해, 매칭 규칙을 바꿀 때 연결/검토/신규 수치 변화를 확인 |
 
 ---

@@ -56,8 +56,11 @@ public interface StoreCatalogRepository {
     /** 내용이 바뀐 출처 레코드의 해시·정규화 값·확인 시각을 갱신한다. 연결 상태는 바꾸지 않는다. */
     void updateSourceRecord(long sourceRecordId, ImportedStoreRecord record, Instant now);
 
-    /** 변경 없이 다시 확인된 레코드의 {@code last_seen_at}만 갱신한다. */
+    /** 변경 없이 확인된 레코드에서 확인 시각과 누락 표시를 갱신한다. */
     void touchSourceRecord(long sourceRecordId, Instant now);
+
+    /** 전체 수집에서 확인되지 않은 해당 출처 레코드에 누락 표시만 남긴다. */
+    void markMissing(PublicDataSource source, Set<String> seenKeys);
 
     // ---- 병합 검토 ----
 

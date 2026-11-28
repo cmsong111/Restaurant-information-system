@@ -24,6 +24,7 @@ import org.example.rsis.infrastructure.persistence.PersistenceEntities;
 import org.example.rsis.infrastructure.persistence.repository.JpaLoginAccountRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaStoreCatalogRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaSyncRunRepository;
+import org.example.rsis.domain.sync.SyncRun;
 import org.example.rsis.ui.navigation.ScreenRoute;
 import org.example.rsis.ui.screens.sync.DataSyncScreen;
 import org.example.rsis.ui.screens.sync.MergeReviewController;
@@ -78,9 +79,15 @@ public final class DataSyncScreenGallery {
         ExecutorService reads = Executors.newSingleThreadExecutor();
         ExecutorService writes = Executors.newSingleThreadExecutor();
         try (EntityManagerFactory emf = new DatabaseBootstrap(new AppPaths(tmp.resolve("db"), tmp.resolve("home")),
-                PersistenceEntities.ALL).migrateOnlyUpTo("2").open()) {
+                PersistenceEntities.ALL).open()) {
             var tx = new JpaTransactionRunner(emf);
             var catalog = new JpaStoreCatalogRepository(tx);
+            // 임시 갤러리 DB에서 최신 스키마를 사용하고, 병합 전 카탈로그는 원본 데이터로 구성한다.
+            tx.writeTxVoid(() -> {
+                for (String entity : List.of("ReviewEntity", "MenuItemEntity", "StoreSourceRecordEntity", "StoreEntity")) {
+                    tx.currentEntityManager().createQuery("delete from " + entity).executeUpdate();
+                }
+            });
             // 시드에는 검토 대기가 없으므로 부산맛집 원본(병합 전)에 모범음식점을 반영해 검토 대기를 만든다.
             var seedImporter = new CatalogImportService(tx, catalog, Clock.systemUTC());
             seedImporter.apply(PublicDataSource.BUSAN_FOOD, BusanFoodFixtures.loadAll());
@@ -92,8 +99,16 @@ public final class DataSyncScreenGallery {
                             new PublicDataProvider.PagingPolicy(100, 10_000, false), new BusanFoodResponseParser(), transport),
                     new DatagoProvider(PublicDataSource.BUSAN_EXEMPLARY, QuerySpec.DATAGO,
                             new PublicDataProvider.PagingPolicy(100, 10_000, true), new BusanExemplaryResponseParser(), transport));
+            var runs = new JpaSyncRunRepository(tx);
+            tx.writeTxVoid(() -> {
+                var now = Clock.systemUTC().instant();
+                var source = providers.get(0);
+                long id = runs.start(source.source(), source.endpoint(), 1, now);
+                runs.finish(id, SyncRun.Status.SUCCESS, new SyncRun.Counts(14, 8, 500, 0, 7, 3, 2),
+                        Optional.empty(), now);
+            });
             var sync = new PublicDataSyncService(providers, source -> null, access, tx,
-                    new CatalogImportService(tx, catalog, Clock.systemUTC()), new JpaSyncRunRepository(tx),
+                    new CatalogImportService(tx, catalog, Clock.systemUTC()), runs,
                     reads, writes, Clock.systemUTC(), update -> { });
             var review = new SourceMergeReviewService(tx, access, catalog, SourcePayloadDecoder.of(providers),
                     new DefaultSourcePriority(), Clock.systemUTC());
@@ -106,7 +121,8 @@ public final class DataSyncScreenGallery {
                 var mergeStore = new EdtStateStore<>(MergeReviewController.State.INITIAL);
                 var merge = new MergeReviewController(mergeStore, review, session::current, reads, writes,
                         SwingUtilities::invokeLater, () -> { });
-                var history = new SyncHistoryController(new EdtStateStore<>(SyncHistoryController.State.INITIAL), sync, reads);
+                var historyStore = new EdtStateStore<>(SyncHistoryController.State.INITIAL);
+                var history = new SyncHistoryController(historyStore, sync, reads);
                 DataSyncScreen[] screen = new DataSyncScreen[1];
                 SwingUtilities.invokeAndWait(() -> {
                     screen[0] = new DataSyncScreen(theme, session, board, sync, history, merge, () -> { });
@@ -124,6 +140,9 @@ public final class DataSyncScreenGallery {
                 write(outDir, "sync-review-linked-" + suffix, screen[0].component(), 1440, 1400);
                 SwingUtilities.invokeAndWait(() -> merge.unlink(first[0]));
                 await(() -> mergeStore.current().items().get(0).status() == MergeReviewController.Status.PENDING);
+                await(() -> historyStore.current().history().isPresent());
+                SwingUtilities.invokeAndWait(() -> session.update(ignored -> Optional.empty()));
+                write(outDir, "sync-history-" + suffix, screen[0].component(), 1024, 700);
                 SwingUtilities.invokeAndWait(() -> screen[0].onLeave());
             }
         } finally {

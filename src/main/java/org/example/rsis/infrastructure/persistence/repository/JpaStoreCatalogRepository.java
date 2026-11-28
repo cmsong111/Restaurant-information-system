@@ -1,5 +1,7 @@
 package org.example.rsis.infrastructure.persistence.repository;
 
+import org.example.rsis.domain.sync.SourceRecordStatus;
+
 import jakarta.persistence.EntityManager;
 import org.example.rsis.application.port.persistence.StoreCatalogRepository;
 import org.example.rsis.domain.common.GeoPoint;
@@ -164,7 +166,25 @@ public final class JpaStoreCatalogRepository implements StoreCatalogRepository {
     public void touchSourceRecord(long sourceRecordId, Instant now) {
         StoreSourceRecordEntity entity = em().find(StoreSourceRecordEntity.class, sourceRecordId);
         if (entity != null) {
-            entity.setLastSeenAt(now);
+            confirmSeen(entity, now);
+        }
+    }
+
+    @Override public void markMissing(PublicDataSource source, Set<String> seenKeys) {
+        // 반영한 레코드의 확인 시각이 같을 수 있으므로 외부 키로 비교한다.
+        var missingIds = em().createQuery("""
+                select r.id, r.externalKey from StoreSourceRecordEntity r
+                where r.sourceCode = :source and (r.sourceStatus is null or r.sourceStatus <> :missing)
+                """, Object[].class).setParameter("source", source.sourceCode())
+                .setParameter("missing", SourceRecordStatus.MISSING.name()).getResultList().stream()
+                .filter(row -> !seenKeys.contains((String) row[1])).map(row -> (Long) row[0]).toList();
+        final int batchSize = 500;
+        for (int offset = 0; offset < missingIds.size(); offset += batchSize) {
+            em().createQuery("""
+                    update StoreSourceRecordEntity r set r.sourceStatus = :missing where r.id in :ids
+                    """).setParameter("missing", SourceRecordStatus.MISSING.name())
+                    .setParameter("ids", missingIds.subList(offset, Math.min(offset + batchSize, missingIds.size())))
+                    .executeUpdate();
         }
     }
 
@@ -298,7 +318,14 @@ public final class JpaStoreCatalogRepository implements StoreCatalogRepository {
         entity.setContentHash(record.contentHash());
         entity.setNormalizedPayload(record.normalizedPayload());
         entity.setSourceUpdatedAt(record.sourceUpdatedAt().orElse(null));
+        confirmSeen(entity, now);
+    }
+
+    private static void confirmSeen(StoreSourceRecordEntity entity, Instant now) {
         entity.setLastSeenAt(now);
+        if (SourceRecordStatus.MISSING.name().equals(entity.getSourceStatus())) {
+            entity.setSourceStatus(null);
+        }
     }
 
     /** 고른 필드만 출처 값으로 쓴다. 삭제 상태·생성 출처·인증 배지는 건드리지 않는다. */

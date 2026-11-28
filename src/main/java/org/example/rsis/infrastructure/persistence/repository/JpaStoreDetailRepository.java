@@ -14,6 +14,7 @@ import org.example.rsis.domain.store.FoodType;
 import org.example.rsis.domain.store.OverrideField;
 import org.example.rsis.domain.store.SourceLink;
 import org.example.rsis.domain.store.StoreDetail;
+import org.example.rsis.domain.sync.SourceRecordStatus;
 import org.example.rsis.infrastructure.persistence.JpaTransactionRunner;
 import org.example.rsis.infrastructure.persistence.entity.MenuItemEntity;
 import org.example.rsis.infrastructure.persistence.entity.ReviewEntity;
@@ -51,7 +52,8 @@ public final class JpaStoreDetailRepository implements StoreDetailRepository {
                 .setParameter("id", storeId)
                 .getResultList().stream()
                 .map(r -> new SourceLink(r.getSourceCode(), SourceLink.sourceOf(r.getSourceCode()), r.getExternalKey(),
-                        r.getMatchStatus(), Optional.ofNullable(r.getMatchConfidence()), r.getLastSeenAt()))
+                        r.getMatchStatus(), Optional.ofNullable(r.getMatchConfidence()), r.getLastSeenAt(),
+                        SourceRecordStatus.MISSING.name().equals(r.getSourceStatus())))
                 .toList();
         return Optional.of(new StoreDetail(
                 s.getId(),

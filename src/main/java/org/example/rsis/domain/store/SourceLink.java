@@ -17,7 +17,8 @@ public record SourceLink(
         String externalKey,
         String matchStatus,
         Optional<BigDecimal> matchConfidence,
-        Instant lastSeenAt) {
+        Instant lastSeenAt,
+        boolean missing) {
 
     public static Optional<PublicDataSource> sourceOf(String sourceCode) {
         for (PublicDataSource s : PublicDataSource.values()) {

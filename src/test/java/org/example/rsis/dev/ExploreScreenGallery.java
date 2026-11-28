@@ -83,7 +83,7 @@ public final class ExploreScreenGallery {
         AppTheme dark = AppTheme.of(ResolvedTheme.DARK, type);
         render(outDir, "explore-light", light, 1440, 920, seededSearch::search, c -> { });
         render(outDir, "explore-dark", dark, 1440, 920, seededSearch::search, c -> { });
-        render(outDir, "explore-compact-1024", light, 1024, 680, seededSearch::search,
+        render(outDir, "explore-compact-1024", light, 1024, 700, seededSearch::search,
                 c -> c.changeDistrict(Optional.of(BusanDistrict.HAEUNDAE)));
         render(outDir, "explore-no-results", light, 1440, 920, seededSearch::search, c -> c.changeQuery("존재하지않는가게"));
         render(outDir, "explore-empty-catalog", light, 1440, 920, emptySearch::search, c -> { });

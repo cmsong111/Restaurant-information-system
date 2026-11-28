@@ -65,7 +65,7 @@ public final class AppMetrics {
 
     /** Figma 1440×920 콘텐츠에 운영체제 창 테두리와 제목 표시줄 높이를 더한다. */
     public static final Dimension WINDOW_PREFERRED = new Dimension(1440, 960);
-    public static final Dimension WINDOW_MINIMUM = new Dimension(1024, 680);
+    public static final Dimension WINDOW_MINIMUM = new Dimension(1024, 700);
 
     private AppMetrics() {
     }

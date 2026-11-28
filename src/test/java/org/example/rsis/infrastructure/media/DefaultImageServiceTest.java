@@ -130,6 +130,31 @@ class DefaultImageServiceTest {
         assertTrue(memory.get(large).isEmpty());
     }
 
+    @Test
+    void diskCacheEvictsImagesToStayUnderItsConfiguredLimit() throws Exception {
+        final long maxBytes = 1_200;
+        try (var server = new MockWebServer()) {
+            server.start();
+            var disk = new Cache(cacheDirectory.toFile(), maxBytes);
+            var http = client().cache(disk).build();
+            try (var service = new DefaultImageService(http, SwingUtilities::invokeLater, 1_000_000)) {
+                for (int i = 0; i < 6; i++) {
+                    server.enqueue(png("max-age=600"));
+                    var url = server.url("/photo-" + i).toString();
+                    assertTrue(load(service, url, 44, 44).get(5, TimeUnit.SECONDS).isPresent());
+                }
+                disk.flush();
+                assertTrue(disk.size() > 0 && disk.size() <= maxBytes);
+                int retained = 0;
+                for (var urls = disk.urls(); urls.hasNext(); ) {
+                    urls.next();
+                    retained++;
+                }
+                assertTrue(retained > 0 && retained < server.getRequestCount(), "상한을 넘긴 응답은 일부 제거한다");
+            }
+        }
+    }
+
     private DefaultImageService diskService() {
         var client = client().cache(new Cache(cacheDirectory.toFile(), 1_000_000)).build();
         return new DefaultImageService(client, SwingUtilities::invokeLater, 1_000_000);

@@ -249,7 +249,7 @@
       "03hbawaniv2u6g7a1lt41ww8c": {
         "id": "03hbawaniv2u6g7a1lt41ww8c",
         "name": "SYNC_RUN",
-        "comment": "공공데이터 동기화 실행 이력 (성공·부분성공·실패·취소 요약 · 상세 diff는 Logback 기록)",
+        "comment": "공공데이터 동기화 실행 이력과 결과별 건수 (성공·부분성공·실패·취소)",
         "columnIds": [
           "03hbawaniv2u6g7a1lvd4018j",
           "03hbawaniv2u6g7a1lxiooc4q",
@@ -265,6 +265,9 @@
           "03hbawaniv2u6g7a1mebfraqd",
           "03hbawaniv2u6g7a1mgnqj8nr",
           "03hbawaniv2u6g7a1mjg0g4yc",
+          "03hbawrsisv6synclinked01",
+          "03hbawrsisv6syncpending1",
+          "03hbawrsisv6syncskipped1",
           "03hbawaniv2u6g7a1mkcs0bng",
           "03hbawaniv2u6g7a1mmwn80yt"
         ],
@@ -875,7 +878,7 @@
         "id": "03hbawaniv2u6g7a1ljvnsxs6",
         "tableId": "03hbawaniv2u6g7a1l5wog6k5",
         "name": "source_status",
-        "comment": "출처 기준 영업·지정 상태",
+        "comment": "출처 기준 상태. 성공한 전체 수집에서 빠진 레코드는 MISSING",
         "dataType": "varchar(30)",
         "options": 0
       },
@@ -1017,6 +1020,33 @@
         "tableId": "03hbawaniv2u6g7a1lt41ww8c",
         "name": "failed_count",
         "comment": "실패 건수",
+        "dataType": "int",
+        "default": "0",
+        "options": 8
+      },
+      "03hbawrsisv6synclinked01": {
+        "id": "03hbawrsisv6synclinked01",
+        "tableId": "03hbawaniv2u6g7a1lt41ww8c",
+        "name": "linked_count",
+        "comment": "기존 매장 신규 연결 건수",
+        "dataType": "int",
+        "default": "0",
+        "options": 8
+      },
+      "03hbawrsisv6syncpending1": {
+        "id": "03hbawrsisv6syncpending1",
+        "tableId": "03hbawaniv2u6g7a1lt41ww8c",
+        "name": "pending_count",
+        "comment": "신규 검토 대기 건수",
+        "dataType": "int",
+        "default": "0",
+        "options": 8
+      },
+      "03hbawrsisv6syncskipped1": {
+        "id": "03hbawrsisv6syncskipped1",
+        "tableId": "03hbawaniv2u6g7a1lt41ww8c",
+        "name": "skipped_count",
+        "comment": "수집 또는 반영 대상에서 제외한 건수",
         "dataType": "int",
         "default": "0",
         "options": 8

@@ -14,8 +14,8 @@ public record SyncRun(long id, String sourceCode, Optional<PublicDataSource> sou
                       Optional<String> error) {
     public enum Status { RUNNING, SUCCESS, PARTIAL_SUCCESS, FAILED, CANCELLED }
 
-    public record Counts(int inserted, int updated, int unchanged, int failed) {
-        public static final Counts EMPTY = new Counts(0, 0, 0, 0);
+    public record Counts(int inserted, int updated, int unchanged, int failed, int linked, int pending, int skipped) {
+        public static final Counts EMPTY = new Counts(0, 0, 0, 0, 0, 0, 0);
     }
 
     /** 화면 표시용 출처 이름. */

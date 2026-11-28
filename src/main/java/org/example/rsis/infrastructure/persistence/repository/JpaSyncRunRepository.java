@@ -64,7 +64,8 @@ public final class JpaSyncRunRepository implements SyncRunRepository {
         int end = url == null ? -1 : url.indexOf('?');
         return new SyncRun(r.getId(), r.getSourceCode(), SourceLink.sourceOf(r.getSourceCode()), r.getOperationCode(), url == null ? "" : end < 0 ? url : url.substring(0, end),
                 r.getStatus(), r.getStartedAt(), Optional.ofNullable(r.getFinishedAt()),
-                new SyncRun.Counts(r.getInsertedCount(), r.getUpdatedCount(), r.getUnchangedCount(), r.getFailedCount()),
+                new SyncRun.Counts(r.getInsertedCount(), r.getUpdatedCount(), r.getUnchangedCount(), r.getFailedCount(),
+                        r.getLinkedCount(), r.getPendingCount(), r.getSkippedCount()),
                 Optional.ofNullable(r.getErrorCode()).map(JpaSyncRunRepository::errorSummary));
     }
 

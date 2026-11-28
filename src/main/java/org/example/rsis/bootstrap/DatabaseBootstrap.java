@@ -3,6 +3,8 @@ package org.example.rsis.bootstrap;
 import jakarta.persistence.EntityManagerFactory;
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.FlywayException;
+import org.flywaydb.core.api.MigrationVersion;
+import org.example.rsis.infrastructure.persistence.entity.SyncRunEntity;
 import org.flywaydb.core.api.exception.FlywayValidateException;
 import org.h2.api.ErrorCode;
 import org.hibernate.cfg.AvailableSettings;
@@ -49,7 +51,7 @@ public final class DatabaseBootstrap {
 
     /**
      * 지정한 버전까지만 마이그레이션한다(예: {@code "2"} = 스키마·기본 설정만, V3 초기 데이터 제외).
-     * 초기 데이터 생성기와 빈 카탈로그가 필요한 테스트에서만 쓴다. 앱은 항상 최신까지 적용한다.
+     * 초기 데이터 생성기와 테스트에서만 쓴다. V6 이전 대상은 새 건수 컬럼을 사용하는 동기화 이력 엔티티를 등록하지 않는다.
      */
     public DatabaseBootstrap migrateOnlyUpTo(String version) {
         this.targetVersion = version;
@@ -98,7 +100,9 @@ public final class DatabaseBootstrap {
                 .jdbcCredentials(USER, PASSWORD)
                 .jdbcPoolSize(POOL_SIZE)
                 .property(AvailableSettings.HBM2DDL_AUTO, "validate");
-        managedClasses.forEach(config::managedClass);
+        boolean legacyHistory = targetVersion != null
+                && MigrationVersion.fromVersion(targetVersion).compareTo(MigrationVersion.fromVersion("6")) < 0;
+        managedClasses.stream().filter(type -> !legacyHistory || type != SyncRunEntity.class).forEach(config::managedClass);
         try {
             return config.createEntityManagerFactory();
         } catch (RuntimeException e) {

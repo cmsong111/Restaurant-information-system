@@ -284,7 +284,7 @@ public final class RsisApplication {
                     executors.dbRead(), SwingUtilities::invokeLater, catalogClock);
             var catalogSubscription = syncProgress.subscribe(SyncBoard::last, last -> last.ifPresent(update -> {
                 if (update.phase() == PublicDataSyncService.Phase.SUCCESS
-                        && (update.counts().inserted() > 0 || update.counts().updated() > 0)) {
+                        && (update.counts().inserted() > 0 || update.counts().updated() > 0 || update.counts().linked() > 0)) {
                     exploreController.catalogChanged();
                     recommendController.catalogChanged();
                 }

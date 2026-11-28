@@ -52,6 +52,12 @@ public class SyncRunEntity {
     private int unchangedCount;
     @Column(name = "failed_count", nullable = false)
     private int failedCount;
+    @Column(name = "linked_count", nullable = false)
+    private int linkedCount;
+    @Column(name = "pending_count", nullable = false)
+    private int pendingCount;
+    @Column(name = "skipped_count", nullable = false)
+    private int skippedCount;
     @Column(name = "error_code", length = 60)
     private String errorCode;
     @Column(name = "error_message", length = 500)
@@ -72,6 +78,9 @@ public class SyncRunEntity {
         updatedCount = counts.updated();
         unchangedCount = counts.unchanged();
         failedCount = counts.failed();
+        linkedCount = counts.linked();
+        pendingCount = counts.pending();
+        skippedCount = counts.skipped();
         errorCode = issue.map(Enum::name).orElse(null);
         errorMessage = issue.map(SyncIssue::message).orElse(null);
     }

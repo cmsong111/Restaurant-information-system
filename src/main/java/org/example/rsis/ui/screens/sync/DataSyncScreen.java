@@ -277,14 +277,20 @@ public final class DataSyncScreen implements ScreenLifecycle, ThemeAware {
             case FAILED -> new Badge("실패", Badge.Tone.ERROR, theme);
             case CANCELLED -> new Badge("취소", Badge.Tone.WARNING, theme);
         });
-        row.add(meta, BorderLayout.WEST);
-        JLabel detail = label(item.error().orElseGet(() -> item.status() == SyncRun.Status.RUNNING
-                ? "페이지 수집 또는 반영 중" : counts(item.counts())), false);
-        detail.setToolTipText(detail.getText());
-        row.add(detail, BorderLayout.CENTER);
         var time = label(TIME.format(item.startedAt()), false);
         time.setToolTipText(item.finishedAt().map(end -> "종료 " + TIME.format(end)).orElse(item.endpoint()));
-        row.add(time, BorderLayout.EAST);
+        var header = new JPanel(new BorderLayout(AppMetrics.SPACE_SM, 0));
+        header.setOpaque(false);
+        header.add(meta, BorderLayout.CENTER);
+        header.add(time, BorderLayout.EAST);
+        row.add(header, BorderLayout.NORTH);
+        var detail = new WrappedLabel().followWidth();
+        detail.setFont(theme.type().caption().font());
+        detail.setLineHeight(theme.type().caption().lineHeight());
+        detail.setForeground(theme.palette().text().secondary());
+        detail.setText(item.error().orElseGet(() -> item.status() == SyncRun.Status.RUNNING
+                ? "페이지 수집 또는 반영 중" : counts(item.counts())));
+        row.add(detail, BorderLayout.CENTER);
         return row;
     }
 
@@ -296,8 +302,9 @@ public final class DataSyncScreen implements ScreenLifecycle, ThemeAware {
     }
 
     private static String counts(SyncRun.Counts counts) {
-        return "추가 %,d · 갱신 %,d · 변경 없음 %,d · 실패 %,d".formatted(
-                counts.inserted(), counts.updated(), counts.unchanged(), counts.failed());
+        return "추가 %,d · 갱신 %,d · 연결 %,d · 검토 대기 %,d · 건너뜀 %,d · 변경 없음 %,d · 실패 %,d".formatted(
+                counts.inserted(), counts.updated(), counts.linked(), counts.pending(), counts.skipped(),
+                counts.unchanged(), counts.failed());
     }
 
     @Override public void applyTheme(AppTheme theme) {

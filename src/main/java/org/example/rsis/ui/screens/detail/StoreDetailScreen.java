@@ -600,7 +600,13 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
                     + s.matchConfidence().map(c -> " · 유사도 " + c.stripTrailingZeros().toPlainString() + "%").orElse("");
             JPanel tagWrap = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
             tagWrap.setOpaque(false);
-            tagWrap.add(new Tag(status, "LINKED".equals(s.matchStatus()) ? Tag.Tone.INFO : Tag.Tone.WARNING, theme));
+            if (s.missing()) {
+                var missing = new Tag("최근 수집에서 누락", Tag.Tone.WARNING, theme);
+                missing.setToolTipText("MISSING · 마지막으로 확인한 출처 데이터를 표시합니다.");
+                tagWrap.add(missing);
+            } else {
+                tagWrap.add(new Tag(status, "LINKED".equals(s.matchStatus()) ? Tag.Tone.INFO : Tag.Tone.WARNING, theme));
+            }
             head.add(tagWrap, BorderLayout.EAST);
             item.add(aligned(head));
             item.add(Box.createVerticalStrut(AppMetrics.SPACE_SM));

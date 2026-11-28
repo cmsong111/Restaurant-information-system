@@ -37,8 +37,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class PublicDataSyncServiceIntegrationTest {
@@ -65,7 +67,7 @@ class PublicDataSyncServiceIntegrationTest {
             assertTrue(fixture.service.start(SOURCE, ADMIN));
             var complete = fixture.end();
             assertEquals(PublicDataSyncService.Phase.SUCCESS, complete.phase());
-            assertEquals(new SyncRun.Counts(2, 0, 0, 0), complete.counts());
+            assertEquals(new SyncRun.Counts(2, 0, 0, 0, 0, 0, 0), complete.counts());
             assertTrue(fixture.progress.stream().anyMatch(progress -> progress.pages() == 1 && progress.received() == 1));
             assertEquals(List.of("1", "2"), fixture.requested.stream()
                     .map(url -> url.queryParameter("pageNo")).toList());
@@ -76,7 +78,7 @@ class PublicDataSyncServiceIntegrationTest {
             fixture.server.enqueue(response(1, 2, "901111"));
             fixture.server.enqueue(response(2, 2, "901112"));
             fixture.service.start(SOURCE, ADMIN);
-            assertEquals(new SyncRun.Counts(0, 0, 2, 0), fixture.end().counts());
+            assertEquals(new SyncRun.Counts(0, 0, 2, 0, 0, 0, 0), fixture.end().counts());
             var history = fixture.service.history(HISTORY);
             assertEquals(2, history.runs().totalCount());
             assertTrue(history.lastSuccess().containsKey(SOURCE));
@@ -159,7 +161,7 @@ class PublicDataSyncServiceIntegrationTest {
 
             var exemplaryDone = fixture.awaitFinal(PublicDataSource.BUSAN_EXEMPLARY);
             assertEquals(PublicDataSyncService.Phase.SUCCESS, exemplaryDone.phase());
-            assertEquals(new SyncRun.Counts(2, 0, 0, 0), exemplaryDone.counts());
+            assertEquals(new SyncRun.Counts(2, 0, 0, 0, 0, 0, 0), exemplaryDone.counts());
             assertTrue(fixture.latest(SOURCE).running(), "느린 출처는 아직 진행 중");
 
             release.countDown();
@@ -185,7 +187,8 @@ class PublicDataSyncServiceIntegrationTest {
 
             assertEquals(PublicDataSyncService.Phase.SUCCESS, done.phase());
             assertEquals(4, done.received(), "걸러 낸 항목과 중복 항목도 받은 건수에 포함한다");
-            assertEquals(new SyncRun.Counts(2, 0, 0, 0), done.counts());
+            assertEquals(new SyncRun.Counts(2, 0, 0, 0, 0, 0, 2), done.counts());
+            assertEquals(done.counts(), fixture.service.history(HISTORY).runs().items().get(0).counts());
             assertEquals(fixture.baseline + 2, fixture.storeCount());
         }
     }
@@ -200,6 +203,63 @@ class PublicDataSyncServiceIntegrationTest {
 
             assertEquals(SyncIssue.INVALID_RESPONSE, fixture.awaitFinal(PublicDataSource.BUSAN_EXEMPLARY).issue().orElseThrow());
             assertEquals(fixture.baseline, fixture.storeCount());
+        }
+    }
+
+    @Test
+    void onlyCompleteSnapshotsMarkMissingAndReappearingRecordsKeepTheirLink() throws Exception {
+        try (var fixture = new Fixture()) {
+            fixture.server.enqueue(response(1, 2, "901111"));
+            fixture.server.enqueue(response(2, 2, "901112"));
+            assertTrue(fixture.service.start(SOURCE, ADMIN));
+            assertEquals(PublicDataSyncService.Phase.SUCCESS, fixture.end().phase());
+            var found = fixture.source("901112");
+            long otherSourceMissing = fixture.otherSourceMissing();
+
+            fixture.server.enqueue(response(1, 2, "901111"));
+            fixture.server.enqueue(new MockResponse.Builder().code(429).build());
+            assertTrue(fixture.service.start(SOURCE, ADMIN));
+            assertEquals(PublicDataSyncService.Phase.FAILED, fixture.end().phase());
+            assertArrayEquals(found, fixture.source("901112"));
+
+            fixture.server.enqueue(response(1, 1, "901111"));
+            assertTrue(fixture.service.start(SOURCE, ADMIN));
+            assertEquals(PublicDataSyncService.Phase.SUCCESS, fixture.end().phase());
+            var missing = fixture.source("901112");
+            assertEquals("MISSING", missing[0]);
+            assertEquals(found[1], missing[1], "최근 확인 시각을 보존한다");
+            assertEquals(found[2], missing[2], "매장 연결을 유지한다");
+            assertEquals(found[3], missing[3], "영업 상태를 바꾸지 않는다");
+            assertEquals(otherSourceMissing, fixture.otherSourceMissing());
+            assertEquals(fixture.baseline + 2, fixture.storeCount());
+
+            fixture.server.enqueue(response(1, 2, "901111"));
+            fixture.server.enqueue(response(2, 2, "901112"));
+            assertTrue(fixture.service.start(SOURCE, ADMIN));
+            assertEquals(2, fixture.end().counts().unchanged());
+            var restored = fixture.source("901112");
+            assertNull(restored[0]);
+            assertEquals(found[2], restored[2]);
+            assertEquals(fixture.baseline + 2, fixture.storeCount());
+        }
+    }
+
+    @Test
+    void linkAndReviewOutcomesAreRecordedSeparatelyInHistory() throws Exception {
+        var exemplary = PublicDataSource.BUSAN_EXEMPLARY;
+        var direct = store(SOURCE, "qa-direct", "출시검증연결식당", "051-700-0191");
+        var ambiguous = store(SOURCE, "qa-ambiguous", "출시검증검토식당", "051-700-0192");
+        var provider = new FakeProvider(exemplary, new PublicDataProvider.PagingPolicy(2, 100, false), null,
+                page(1, 2, 2, 0, SyncRecords.asSource(direct, exemplary, "qa-link"),
+                        SyncRecords.record(exemplary, "qa-review", ambiguous.name())));
+        try (var fixture = new Fixture(http -> List.of(provider))) {
+            var importer = new CatalogImportService(fixture.tx, new JpaStoreCatalogRepository(fixture.tx), Clock.systemUTC());
+            importer.apply(SOURCE, List.of(direct, ambiguous));
+            assertTrue(fixture.service.start(exemplary, ADMIN));
+            var result = fixture.end();
+            assertEquals(PublicDataSyncService.Phase.SUCCESS, result.phase());
+            assertEquals(new SyncRun.Counts(0, 0, 0, 0, 1, 1, 0), result.counts());
+            assertEquals(result.counts(), fixture.service.history(HISTORY).runs().items().get(0).counts());
         }
     }
 
@@ -337,6 +397,21 @@ class PublicDataSyncServiceIntegrationTest {
         private long storeCount() {
             return tx.readOnly(() -> tx.currentEntityManager()
                     .createQuery("select count(s) from StoreEntity s", Long.class).getSingleResult());
+        }
+
+        private Object[] source(String externalKey) {
+            return tx.readOnly(() -> (Object[]) tx.currentEntityManager().createNativeQuery("""
+                    SELECT r.source_status, r.last_seen_at, r.store_id, s.business_status
+                    FROM STORE_SOURCE_RECORD r JOIN STORE s ON r.store_id = s.id
+                    WHERE r.source_code = :code AND r.external_key = :key
+                    """).setParameter("code", SOURCE.sourceCode()).setParameter("key", externalKey).getSingleResult());
+        }
+
+        private long otherSourceMissing() {
+            return tx.readOnly(() -> tx.currentEntityManager().createQuery("""
+                    select count(r) from StoreSourceRecordEntity r
+                    where r.sourceCode <> :code and r.sourceStatus = 'MISSING'
+                    """, Long.class).setParameter("code", SOURCE.sourceCode()).getSingleResult());
         }
 
         @Override public void close() throws Exception {

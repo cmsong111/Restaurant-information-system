@@ -1,0 +1,8 @@
+ALTER TABLE SYNC_RUN ADD COLUMN linked_count INTEGER DEFAULT 0 NOT NULL;
+ALTER TABLE SYNC_RUN ADD COLUMN pending_count INTEGER DEFAULT 0 NOT NULL;
+ALTER TABLE SYNC_RUN ADD COLUMN skipped_count INTEGER DEFAULT 0 NOT NULL;
+
+COMMENT ON COLUMN SYNC_RUN.linked_count IS '기존 매장 신규 연결 건수';
+COMMENT ON COLUMN SYNC_RUN.pending_count IS '신규 검토 대기 건수';
+COMMENT ON COLUMN SYNC_RUN.skipped_count IS '수집 또는 반영 대상에서 제외한 건수';
+COMMENT ON COLUMN STORE_SOURCE_RECORD.source_status IS '출처 기준 상태. 성공한 전체 수집에서 빠진 레코드는 MISSING';

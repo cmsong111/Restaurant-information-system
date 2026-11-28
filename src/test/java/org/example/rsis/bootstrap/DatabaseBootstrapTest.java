@@ -67,7 +67,7 @@ class DatabaseBootstrapTest {
         try (Connection c = jdbc()) {
             assertEquals(APP_TABLES, columnsByTable(c).keySet());
             // Flyway는 버전 없는 "<< Empty Schema >>" 표시 행도 남기므로 버전이 있는 행만 센다.
-            assertEquals(5, count(c, VERSIONED_SUCCESS));
+            assertEquals(6, count(c, VERSIONED_SUCCESS));
             assertEquals(3, count(c, "SELECT COUNT(*) FROM SYS_PROPS WHERE scope_type = 'SYSTEM'"));
             assertEquals(3, count(c, "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS "
                     + "WHERE CONSTRAINT_SCHEMA = 'PUBLIC' AND CONSTRAINT_TYPE = 'FOREIGN KEY'"));
@@ -88,7 +88,7 @@ class DatabaseBootstrapTest {
         openAndClose(PersistenceEntities.ALL);
 
         try (Connection c = jdbc()) {
-            assertEquals(5, count(c, VERSIONED_SUCCESS));
+            assertEquals(6, count(c, VERSIONED_SUCCESS));
             assertEquals(3, count(c, "SELECT COUNT(*) FROM SYS_PROPS"));
             assertEquals("512", string(c, "SELECT prop_value FROM SYS_PROPS WHERE prop_key = 'system.cache.image.max_mb'"));
         }
@@ -106,6 +106,23 @@ class DatabaseBootstrapTest {
         assertEquals("MIGRATION_MISMATCH", diagnostic.code());
         assertEquals(paths.logDir(), diagnostic.actionFolder());
         assertEquals(1, diagnostic.exitCode());
+    }
+
+    @Test
+    void legacyHistorySurvivesV6UpgradeWithZeroNewOutcomeCounts() throws SQLException {
+        new DatabaseBootstrap(paths, PersistenceEntities.ALL).migrateOnlyUpTo("5").open().close();
+        execute("""
+                INSERT INTO SYNC_RUN(source_code, operation_code, status, started_at, updated_count, unchanged_count)
+                VALUES ('BUSAN_FOOD', 'getFoodKr', 'SUCCESS', CURRENT_TIMESTAMP, 7, 8)
+                """);
+        openAndClose(PersistenceEntities.ALL);
+        try (var connection = jdbc()) {
+            assertEquals(6, count(connection, VERSIONED_SUCCESS));
+            assertEquals(1, count(connection, """
+                    SELECT COUNT(*) FROM SYNC_RUN WHERE updated_count = 7 AND unchanged_count = 8
+                    AND linked_count = 0 AND pending_count = 0 AND skipped_count = 0
+                    """));
+        }
     }
 
     @Test

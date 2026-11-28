@@ -520,7 +520,7 @@ public interface MapContentServer extends AutoCloseable { // application.port.ma
   - **효과**: `APP_USER`가 탈퇴(`WITHDRAWN` 또는 물리 삭제)해도 `REVIEW`는 절대 연쇄 삭제되지 않는다. `ReviewService`가 작성자 ID 집합을 `UserRepository.findDisplayNamesByIds(ids)`로 한 번에 조회(N+1 방지)해 미존재/탈퇴 작성자를 `"탈퇴한 사용자"`로 매핑한다.
 
 ### 8.2 데이터 소유권 및 병합 우선순위 (`STORE` vs `STORE_OVERRIDE` vs `STORE_SOURCE_RECORD`)
-1. **공적 인허가 상태 (`business_status`)**: 공공데이터 출처가 우선하며 관리자가 임의로 덮어쓰지 않는다. 단, 단일 동기화에서 누락됐다는 이유만으로 `CLOSED`로 바꾸지 않고 `last_seen_at`만 기록한다.
+1. **공적 인허가 상태 (`business_status`)**: 공공데이터 출처가 우선하며 관리자가 임의로 덮어쓰지 않는다. 검증된 전체 수집에서 빠진 항목은 출처 레코드에 `source_status = 'MISSING'`을 남기고 `last_seen_at`과 연결·영업 상태를 유지한다. 재수집 시 누락 표시를 제거한다.
 2. **관리자 수정 보호 필드 (`STORE_OVERRIDE`)**: `OverrideField` 허용 목록(`business_hours`, `phone`, `description`, `image_url`, `representative_menu`)에 한해 관리자가 수정하면 `STORE_OVERRIDE`에 기록하고 `STORE` 대표값을 갱신한다. 이후 공공데이터 재동기화가 실행될 때 `STORE_OVERRIDE`에 존재하는 필드는 **덮어쓰기를 건너뛴다**.
 3. **복수 출처 병합 (`STORE_SOURCE_RECORD`)**:
    - `UNIQUE(source_code, external_key)`로 동일 출처 재수집 중복을 방지한다(`BUSAN_FOOD`는 `UC_SEQ`, `BUSAN_EXEMPLARY`는 정규화 상호·주소·전화번호 조합).

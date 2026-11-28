@@ -46,7 +46,7 @@ class InitialDataMigrationTest {
         new DatabaseBootstrap(paths, PersistenceEntities.ALL).open().close(); // 재실행: 추가 적용 없음
 
         try (Connection c = DriverManager.getConnection(paths.jdbcUrl(), "sa", "")) {
-            assertEquals(5, count(c, "SELECT COUNT(*) FROM \"flyway_schema_history\" WHERE \"version\" IS NOT NULL"));
+            assertEquals(6, count(c, "SELECT COUNT(*) FROM \"flyway_schema_history\" WHERE \"version\" IS NOT NULL"));
             assertEquals(STORES, count(c, "SELECT COUNT(*) FROM STORE"));
             assertEquals(0, count(c, "SELECT COUNT(*) FROM STORE WHERE deleted_at IS NOT NULL"), "시드에 숨김 매장을 남기지 않는다");
             assertEquals(SOURCE_RECORDS, count(c, "SELECT COUNT(*) FROM STORE_SOURCE_RECORD"));
