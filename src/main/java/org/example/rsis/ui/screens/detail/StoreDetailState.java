@@ -43,9 +43,13 @@ public record StoreDetailState(
                 false, Optional.empty());
     }
 
-    StoreDetailState loaded(StoreDetailView loaded) {
+    StoreDetailState revealingLatestReview() {
+        return new StoreDetailState(storeId, phase, view, Tab.REVIEW, reviewSort, reviews, true, Optional.empty());
+    }
+
+    StoreDetailState loaded(StoreDetailView loaded, boolean revealLatestReview) {
         // 같은 음식점을 다시 불러온 경우(view가 남아 있음)에는 보고 있던 리뷰 정렬·페이지를 유지한다.
-        boolean keepReviews = view.isPresent() && reviews.isPresent();
+        boolean keepReviews = !revealLatestReview && view.isPresent() && reviews.isPresent();
         return new StoreDetailState(storeId, Phase.READY, Optional.of(loaded), tab,
                 keepReviews ? reviewSort : ReviewSort.LATEST,
                 keepReviews ? reviews : Optional.of(loaded.latestReviews()), false, Optional.empty());

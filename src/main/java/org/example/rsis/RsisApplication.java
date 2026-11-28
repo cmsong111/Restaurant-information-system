@@ -24,15 +24,18 @@ import org.example.rsis.application.store.StoreDetailService;
 import org.example.rsis.application.store.StoreSearchService;
 import org.example.rsis.application.store.StoreRecommendService;
 import org.example.rsis.application.store.BookmarkService;
+import org.example.rsis.application.review.ReviewService;
 import org.example.rsis.application.security.AuthService;
 import org.example.rsis.application.security.PasswordHasher;
 import org.example.rsis.application.security.RegistrationService;
 import org.example.rsis.domain.account.UserSession;
 import org.example.rsis.infrastructure.persistence.repository.JpaLoginAccountRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaBookmarkRepository;
+import org.example.rsis.infrastructure.persistence.repository.JpaReviewWriteRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaStoreDetailRepository;
 import org.example.rsis.ui.screens.detail.StoreDetailController;
 import org.example.rsis.ui.screens.detail.StoreDetailScreen;
+import org.example.rsis.ui.screens.detail.ReviewComposer;
 import org.example.rsis.ui.screens.bookmark.BookmarkController;
 import org.example.rsis.ui.screens.detail.StoreDetailState;
 import org.example.rsis.domain.store.KakaoMapLinks;
@@ -158,6 +161,8 @@ public final class RsisApplication {
         var validatorFactory = Validation.buildDefaultValidatorFactory();
         var registration = new RegistrationService(validatorFactory.getValidator(), tx, accounts,
                 new PasswordHasher(), Clock.systemUTC());
+        var reviewService = new ReviewService(validatorFactory.getValidator(), tx, new JpaReviewWriteRepository(tx),
+                Clock.systemUTC());
         Clock catalogClock = Clock.system(ZoneId.of("Asia/Seoul"));
         var detailService = new StoreDetailService(tx, new JpaStoreDetailRepository(tx));
         var browser = new DesktopBrowserOpener();
@@ -178,6 +183,7 @@ public final class RsisApplication {
             var bookmarks = new BookmarkController(session, new EdtStateStore<>(BookmarkController.State.GUEST),
                     bookmarkService, executors.dbRead(), executors.dbWrite());
             Runnable openLogin = () -> routerRef.get().navigate(new ScreenRoute.Login());
+            var reviewComposer = new ReviewComposer(session, reviewService, executors.dbWrite(), openLogin);
             Supplier<ScreenLifecycle> explore = () -> new ExploreScreen(theme, exploreStore, exploreController,
                     route -> routerRef.get().navigate(route),
                     store -> store.coordinates().ifPresent(p -> browser.open(KakaoMapLinks.place(store.name(), p))),
@@ -199,7 +205,7 @@ public final class RsisApplication {
                         }
                     },
                     () -> exploreStore.current().retainedSearchLabel(),
-                    mapPanel, images, bookmarks, openLogin);
+                    mapPanel, images, bookmarks, openLogin, reviewComposer::open);
             Supplier<ScreenLifecycle> settings = () -> new SettingsScreen(theme,
                     () -> routerRef.get().navigate(new ScreenRoute.Licenses()));
             Supplier<ScreenLifecycle> licenses = () -> new LicensesScreen(theme, appVersion, packagedNotices, () -> {

@@ -153,7 +153,7 @@ public final class StoreDetailScreenGallery {
                     new EdtStateStore<>(BookmarkController.State.GUEST), bookmarks, dbRead, dbRead);
             builder.screen(ScreenRoute.StoreDetail.class, () -> new StoreDetailScreen(theme, store, controller, () -> { },
                     () -> "검색 상태 유지됨 · 해운대구 · 한식", mapPanel, ImageService.NONE,
-                    bookmarkController, () -> { }));
+                    bookmarkController, () -> { }, (owner, appTheme, id, storeName, onSaved) -> { }));
             CardLayoutRouter router = builder.build();
             AppShellSidebar sidebar = new AppShellSidebar(theme, router);
             JPanel root = new JPanel(new BorderLayout());

@@ -48,6 +48,7 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
+import javax.swing.SwingUtilities;
 import javax.swing.KeyStroke;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.Scrollable;
@@ -83,7 +84,10 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
 
     static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm", Locale.KOREA)
             .withZone(ZoneId.of("Asia/Seoul"));
-    static final String REVIEW_PENDING = "리뷰 작성 기능은 준비 중입니다";
+    @FunctionalInterface
+    public interface OnWriteReview {
+        void open(java.awt.Window owner, AppTheme theme, long storeId, String storeName, Runnable onSaved);
+    }
     /** Figma 22 리뷰 요약 열 폭. */
     static final int REVIEW_SUMMARY_WIDTH = 340;
 
@@ -94,6 +98,7 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
     private final KakaoMapPanel mapPanel;
     private final ImageService images;
     private final BookmarkController bookmarks;
+    private final OnWriteReview onWriteReview;
     private final CompositeSubscription subscriptions = new CompositeSubscription();
     private AppTheme theme;
 
@@ -115,7 +120,7 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
 
     public StoreDetailScreen(AppTheme theme, StateStore<StoreDetailState> store, StoreDetailController controller,
                              Runnable onBack, Supplier<String> backContext, KakaoMapPanel mapPanel, ImageService images,
-                             BookmarkController bookmarks, Runnable onLogin) {
+                             BookmarkController bookmarks, Runnable onLogin, OnWriteReview onWriteReview) {
         this.theme = theme;
         this.store = store;
         this.controller = controller;
@@ -124,6 +129,7 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
         this.mapPanel = mapPanel;
         this.images = images;
         this.bookmarks = bookmarks;
+        this.onWriteReview = onWriteReview;
 
         back = new RsisButton("← 검색 목록으로", RsisButton.Tone.SECONDARY, theme);
         back.addActionListener(e -> onBack.run());
@@ -138,8 +144,7 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
             }
         });
         writeReview = new RsisButton("리뷰 작성하기", RsisButton.Tone.PRIMARY, theme);
-        writeReview.setEnabled(false);
-        writeReview.setToolTipText(REVIEW_PENDING);
+        writeReview.addActionListener(e -> openReviewForm());
         tabs = new TabBar(List.of("정보 · 카카오 지도", "메뉴", "리뷰"), theme);
         tabs.onSelect(i -> controller.selectTab(StoreDetailState.Tab.values()[i]));
 
@@ -657,6 +662,26 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
 
     // ---- 리뷰 탭 (Figma 22) ----
 
+    private void openReviewForm() {
+        var current = store.current();
+        current.view().ifPresent(view -> {
+            var owner = SwingUtilities.getWindowAncestor(root);
+            if (owner != null) {
+                onWriteReview.open(owner, theme, current.storeId(), view.store().name(), () -> {
+                    controller.reviewCreated(current.storeId());
+                    SwingUtilities.invokeLater(() -> {
+                        if (root.isShowing() && store.current().storeId() == current.storeId()
+                                && store.current().tab() == StoreDetailState.Tab.REVIEW) {
+                            var viewport = scroll.getViewport();
+                            int bottom = Math.max(0, root.getHeight() - viewport.getHeight());
+                            viewport.setViewPosition(new java.awt.Point(0, Math.min(bottom, body.getY())));
+                        }
+                    });
+                });
+            }
+        });
+    }
+
     private JComponent reviewTab(StoreDetailState s, ReviewStats stats) {
         JPanel layout = new JPanel(new BorderLayout(AppMetrics.SPACE_XL, 0));
         layout.setOpaque(false);
@@ -706,8 +731,7 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
         }
         col.add(Box.createVerticalStrut(AppMetrics.SPACE_LG));
         RsisButton write = new RsisButton("이 매장에 리뷰 작성하기", RsisButton.Tone.PRIMARY, theme);
-        write.setEnabled(false);
-        write.setToolTipText(REVIEW_PENDING);
+        write.addActionListener(e -> openReviewForm());
         JPanel writeWrap = new JPanel(new BorderLayout());
         writeWrap.setOpaque(false);
         writeWrap.add(write, BorderLayout.CENTER);
@@ -749,7 +773,7 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
         for (ReviewSort sort : ReviewSort.values()) {
             ToggleChip chip = new ToggleChip(sort.label(), theme);
             chip.setSelected(sort == s.reviewSort());
-            chip.setEnabled(total > 0);
+            chip.setEnabled(total > 0 && !s.reviewsBusy());
             chip.addActionListener(e -> {
                 chip.setSelected(true);
                 controller.changeReviewSort(sort);
@@ -785,7 +809,11 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
         JLabel statusLabel = label(status, t.caption().font(),
                 s.errorCode().isPresent() ? p.status().errorText() : p.text().secondary());
         foot.add(statusLabel, BorderLayout.WEST);
-        if (page != null && page.totalPages() > 1) {
+        if (s.errorCode().isPresent()) {
+            var retry = new RsisButton("다시 시도", RsisButton.Tone.GHOST, theme);
+            retry.addActionListener(event -> controller.retryReviews());
+            foot.add(retry, BorderLayout.EAST);
+        } else if (!s.reviewsBusy() && page != null && page.totalPages() > 1) {
             Pagination pagination = new Pagination(theme);
             pagination.setPage(page.request().page(), page.totalPages(), total);
             pagination.onPageSelected(controller::goToReviewPage);

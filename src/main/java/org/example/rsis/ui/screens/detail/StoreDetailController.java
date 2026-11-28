@@ -42,6 +42,7 @@ public final class StoreDetailController {
     private final Consumer<Runnable> toEdt;
     private final RequestGate detailGate = RequestGate.forDatabase();
     private final RequestGate reviewGate = RequestGate.forDatabase();
+    private long reviewRefreshStoreId;
 
     public StoreDetailController(StateStore<StoreDetailState> store, Loader loader, ReviewLoader reviewLoader,
                                  ExecutorService dbRead, Consumer<Runnable> toEdt) {
@@ -55,13 +56,20 @@ public final class StoreDetailController {
     /** 화면에 들어올 때. 같은 음식점이어도 최신 값을 다시 읽되, 보고 있던 내용은 유지한다. */
     public void open(long storeId) {
         reviewGate.cancelCurrent();
-        store.update(s -> s.loading(storeId));
+        boolean revealLatestReview = reviewRefreshStoreId == storeId;
+        store.update(s -> {
+            var loading = s.loading(storeId);
+            return revealLatestReview ? loading.revealingLatestReview() : loading;
+        });
         long token = detailGate.nextToken();
         submit(detailGate, () -> {
             Optional<StoreDetailView> view = loader.load(storeId);
             toEdt.accept(() -> {
                 if (detailGate.isLatest(token)) {
-                    store.update(s -> view.map(s::loaded).orElseGet(s::notFound));
+                    if (revealLatestReview) {
+                        reviewRefreshStoreId = 0;
+                    }
+                    store.update(s -> view.map(result -> s.loaded(result, revealLatestReview)).orElseGet(s::notFound));
                 }
             });
         }, code -> {
@@ -69,6 +77,22 @@ public final class StoreDetailController {
                 store.update(s -> s.failed(code));
             }
         });
+    }
+
+    public void reviewCreated(long storeId) {
+        if (store.current().storeId() == storeId) {
+            reviewRefreshStoreId = storeId;
+            open(storeId);
+        }
+    }
+
+    public void retryReviews() {
+        var current = store.current();
+        if (reviewRefreshStoreId == current.storeId()) {
+            retry();
+        } else {
+            requestReviews(current.reviewSort(), current.reviewPage());
+        }
     }
 
     public void retry() {
@@ -106,8 +130,10 @@ public final class StoreDetailController {
     }
 
     private void requestReviews(ReviewSort sort, int page) {
-        long storeId = store.current().storeId();
-        if (storeId <= 0 || store.current().view().isEmpty()) {
+        var current = store.current();
+        long storeId = current.storeId();
+        if (storeId <= 0 || current.view().isEmpty()
+                || (reviewRefreshStoreId == storeId && current.phase() == StoreDetailState.Phase.LOADING)) {
             return;
         }
         store.update(s -> s.reviewsRequested(sort));

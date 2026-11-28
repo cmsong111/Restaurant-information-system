@@ -61,4 +61,14 @@ public class ReviewEntity {
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    public ReviewEntity(long storeId, long authorId, String title, String body, int rating, Instant now) {
+        this.storeId = storeId;
+        this.authorId = authorId;
+        this.title = title;
+        this.body = body;
+        this.rating = rating;
+        this.createdAt = now;
+        this.updatedAt = now;
+    }
 }
