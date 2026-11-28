@@ -16,6 +16,12 @@ public final class JpaLoginAccountRepository implements LoginAccountRepository, 
         this.transactions = transactions;
     }
 
+    public Optional<UserSession.Role> findActiveRole(long userId) {
+        var account = transactions.currentEntityManager().find(AppUserEntity.class, userId);
+        return account != null && "ACTIVE".equals(account.getStatus())
+                ? Optional.of(UserSession.Role.valueOf(account.getRole())) : Optional.empty();
+    }
+
     @Override
     public Optional<Credentials> findActiveByLoginId(String loginId) {
         return transactions.currentEntityManager().createQuery(

@@ -1,5 +1,6 @@
 package org.example.rsis.bootstrap;
 
+import org.example.rsis.domain.settings.ApiCredential;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -10,7 +11,8 @@ public record KakaoMapSettings(String jsKey, int port) {
     private static final Logger log = LoggerFactory.getLogger(KakaoMapSettings.class);
 
     public static KakaoMapSettings load(Function<String, String> env, Function<String, String> local) {
-        String key = resolve(env, local, "KAKAO_JS_KEY", "admin.data.api.kakao-map.js_key");
+        var credential = ApiCredential.KAKAO_MAP;
+        String key = resolve(env, local, credential.environment(), credential.property());
         String port = resolve(env, local, "KAKAO_LOOPBACK_PORT", "system.kakao.loopback_port");
         try {
             int number = Integer.parseInt(port);

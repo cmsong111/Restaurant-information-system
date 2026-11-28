@@ -34,6 +34,7 @@ import java.util.Optional;
 public final class AppShellSidebar extends JPanel implements ThemeAware {
 
     private final Map<NavSection, SidebarItem> items = new EnumMap<>(NavSection.class);
+    private final Map<NavSection, Component> itemGaps = new EnumMap<>(NavSection.class);
     private final JLabel brandTitle = new JLabel("RSIS");
     private final JLabel brandCaption = new JLabel("음식점 정보 시스템");
     private final JLabel menuCaption = new JLabel("작업 메뉴");
@@ -62,7 +63,9 @@ public final class AppShellSidebar extends JPanel implements ThemeAware {
             SidebarItem item = new SidebarItem(section.label(), theme, () -> router.navigateRoot(section.root()));
             items.put(section, item);
             top.add(item);
-            top.add(Box.createVerticalStrut(AppMetrics.NAV_GAP));
+            var gap = Box.createVerticalStrut(AppMetrics.NAV_GAP);
+            itemGaps.put(section, gap);
+            top.add(gap);
         }
 
         JPanel footer = column();
@@ -84,11 +87,18 @@ public final class AppShellSidebar extends JPanel implements ThemeAware {
 
     public void showSession(Optional<UserSession> session) {
         signedIn = session.isPresent();
+        items.forEach((section, item) -> {
+            boolean visible = section.visibleTo(session);
+            item.setVisible(visible);
+            itemGaps.get(section).setVisible(visible);
+        });
         String primary = session.map(UserSession::displayName).orElse("게스트 · 로그인");
         footerPrimary.setText(primary);
         footerPrimary.setToolTipText(primary);
         footerPrimary.getAccessibleContext().setAccessibleName(signedIn ? primary + " · 내 계정" : "로그인");
         footerSecondary.setText(session.map(user -> user.role().label()).orElse("로컬 H2 · 오프라인 둘러보기"));
+        revalidate();
+        repaint();
     }
 
     SidebarItem item(NavSection section) {

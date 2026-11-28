@@ -26,10 +26,13 @@ import org.example.rsis.application.store.StoreRecommendService;
 import org.example.rsis.application.store.BookmarkService;
 import org.example.rsis.application.review.ReviewService;
 import org.example.rsis.application.security.AuthService;
+import org.example.rsis.application.security.AccessGuard;
+import org.example.rsis.application.security.AdminApiSettingsService;
 import org.example.rsis.application.security.PasswordHasher;
 import org.example.rsis.application.security.RegistrationService;
 import org.example.rsis.domain.account.UserSession;
 import org.example.rsis.infrastructure.persistence.repository.JpaLoginAccountRepository;
+import org.example.rsis.infrastructure.persistence.repository.JpaApiCredentialRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaBookmarkRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaReviewRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaStoreDetailRepository;
@@ -60,6 +63,7 @@ import org.example.rsis.ui.screens.recommend.RecommendController;
 import org.example.rsis.ui.screens.recommend.RecommendScreen;
 import org.example.rsis.ui.screens.recommend.RecommendState;
 import org.example.rsis.ui.screens.settings.SettingsScreen;
+import org.example.rsis.ui.screens.settings.AdminApiSettingsController;
 import org.example.rsis.ui.state.EdtStateStore;
 import org.example.rsis.ui.navigation.MainFrame;
 import org.example.rsis.ui.navigation.NavSection;
@@ -85,6 +89,7 @@ import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
+import java.util.function.Predicate;
 
 /**
  * refactor-v2 Fat JAR 진입점.
@@ -159,6 +164,9 @@ public final class RsisApplication {
         var bookmarkService = new BookmarkService(tx, new JpaBookmarkRepository(tx), Clock.systemUTC());
         var accounts = new JpaLoginAccountRepository(tx);
         var auth = new AuthService(tx, accounts);
+        var adminAccess = new AccessGuard(accounts::findActiveRole);
+        var apiSettings = new AdminApiSettingsService(tx, adminAccess, new JpaApiCredentialRepository(tx),
+                System::getenv, Clock.systemUTC());
         var validatorFactory = Validation.buildDefaultValidatorFactory();
         var registration = new RegistrationService(validatorFactory.getValidator(), tx, accounts,
                 new PasswordHasher(), Clock.systemUTC());
@@ -207,8 +215,11 @@ public final class RsisApplication {
                     },
                     () -> exploreStore.current().retainedSearchLabel(),
                     mapPanel, images, bookmarks, openLogin, reviewComposer::open);
+            var apiSettingsController = new AdminApiSettingsController(
+                    new EdtStateStore<>(AdminApiSettingsController.State.HIDDEN), apiSettings,
+                    executors.dbRead(), executors.dbWrite());
             Supplier<ScreenLifecycle> settings = () -> new SettingsScreen(theme,
-                    () -> routerRef.get().navigate(new ScreenRoute.Licenses()));
+                    () -> routerRef.get().navigate(new ScreenRoute.Licenses()), session, apiSettingsController);
             Supplier<ScreenLifecycle> licenses = () -> new LicensesScreen(theme, appVersion, packagedNotices, () -> {
                 if (!routerRef.get().back()) {
                     routerRef.get().navigateRoot(new ScreenRoute.Settings());
@@ -242,7 +253,8 @@ public final class RsisApplication {
             var accountReviews = new AccountReviewController(new EdtStateStore<>(AccountReviewController.State.GUEST),
                     reviewService, executors.dbRead(), executors.dbWrite(), detailController::ownReviewChanged);
             Supplier<ScreenLifecycle> account = () -> new AccountScreen(theme, session, openLogin, accountReviews, reviewComposer);
-            CardLayoutRouter router = buildRouter(theme, explore, recommend, detail, settings, licenses, login, signUp, account);
+            CardLayoutRouter router = buildRouter(theme, explore, recommend, detail, settings, licenses, login, signUp,
+                    account, route -> NavSection.allows(route, session.current()));
             routerRef.set(router);
             MainFrame frame = new MainFrame(theme, router, () -> {
                 // 종료 단계는 rsis-shutdown 스레드에서 실행한다. EDT에서 대기하지 않는다.
@@ -251,7 +263,10 @@ public final class RsisApplication {
                     System.exit(0);
                 }));
             });
-            var sidebarSession = session.subscribe(value -> value, frame.sidebar()::showSession);
+            var sidebarSession = session.subscribe(value -> value, user -> {
+                frame.sidebar().showSession(user);
+                router.recheckAccess(new ScreenRoute.Explore());
+            });
 
             shutdown.register("신규 작업 차단", () -> {
                         images.stopAccepting();
@@ -338,8 +353,9 @@ public final class RsisApplication {
                                                 Supplier<ScreenLifecycle> recommend, Supplier<ScreenLifecycle> detail,
                                                 Supplier<ScreenLifecycle> settings,
                                                 Supplier<ScreenLifecycle> licenses, Supplier<ScreenLifecycle> login,
-                                                Supplier<ScreenLifecycle> signUp, Supplier<ScreenLifecycle> account) {
-        CardLayoutRouter.Builder builder = CardLayoutRouter.builder();
+                                                Supplier<ScreenLifecycle> signUp, Supplier<ScreenLifecycle> account,
+                                                Predicate<ScreenRoute> access) {
+        CardLayoutRouter.Builder builder = CardLayoutRouter.builder().access(access);
         for (NavSection section : NavSection.values()) {
             builder.screen(section.root().getClass(), () -> new PlaceholderScreen(section.label(), theme));
         }

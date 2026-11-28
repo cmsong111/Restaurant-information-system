@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -26,14 +27,17 @@ public final class CardLayoutRouter implements NavigationRouter {
     private final CardLayout cards = new CardLayout();
     private final JPanel container = new JPanel(cards);
     private final Map<Class<? extends ScreenRoute>, Supplier<? extends ScreenLifecycle>> factories;
+    private final Predicate<ScreenRoute> access;
     private final Map<Class<? extends ScreenRoute>, ScreenLifecycle> screens = new HashMap<>();
     private final Deque<ScreenRoute> backStack = new ArrayDeque<>();
     private final List<Consumer<ScreenRoute>> listeners = new ArrayList<>();
     private ScreenRoute current;
     private ScreenLifecycle currentScreen;
 
-    private CardLayoutRouter(Map<Class<? extends ScreenRoute>, Supplier<? extends ScreenLifecycle>> factories) {
+    private CardLayoutRouter(Map<Class<? extends ScreenRoute>, Supplier<? extends ScreenLifecycle>> factories,
+                             Predicate<ScreenRoute> access) {
         this.factories = Map.copyOf(factories);
+        this.access = access;
     }
 
     public static Builder builder() {
@@ -48,7 +52,7 @@ public final class CardLayoutRouter implements NavigationRouter {
     @Override
     public void navigate(ScreenRoute route) {
         requireEdt();
-        if (route.equals(current)) {
+        if (!access.test(route) || route.equals(current)) {
             return;
         }
         if (current != null) {
@@ -60,6 +64,9 @@ public final class CardLayoutRouter implements NavigationRouter {
     @Override
     public void navigateRoot(ScreenRoute route) {
         requireEdt();
+        if (!access.test(route)) {
+            return;
+        }
         backStack.clear();
         if (!route.equals(current)) {
             show(route);
@@ -69,11 +76,22 @@ public final class CardLayoutRouter implements NavigationRouter {
     @Override
     public boolean back() {
         requireEdt();
-        if (backStack.isEmpty()) {
-            return false;
+        while (!backStack.isEmpty()) {
+            var route = backStack.pop();
+            if (access.test(route)) {
+                show(route);
+                return true;
+            }
         }
-        show(backStack.pop());
-        return true;
+        return false;
+    }
+
+    public void recheckAccess(ScreenRoute fallback) {
+        requireEdt();
+        backStack.removeIf(route -> !access.test(route));
+        if (current != null && !access.test(current)) {
+            navigateRoot(fallback);
+        }
     }
 
     @Override
@@ -137,14 +155,20 @@ public final class CardLayoutRouter implements NavigationRouter {
 
     public static final class Builder {
         private final Map<Class<? extends ScreenRoute>, Supplier<? extends ScreenLifecycle>> factories = new LinkedHashMap<>();
+        private Predicate<ScreenRoute> access = route -> true;
 
         public <R extends ScreenRoute> Builder screen(Class<R> routeType, Supplier<? extends ScreenLifecycle> factory) {
             factories.put(routeType, factory);
             return this;
         }
 
+        public Builder access(Predicate<ScreenRoute> access) {
+            this.access = access;
+            return this;
+        }
+
         public CardLayoutRouter build() {
-            return new CardLayoutRouter(factories);
+            return new CardLayoutRouter(factories, access);
         }
     }
 }

@@ -10,6 +10,7 @@ import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.example.rsis.domain.settings.ApiCredential;
 
 import java.time.Instant;
 
@@ -58,6 +59,22 @@ public class SysPropEntity {
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    public SysPropEntity(ApiCredential credential, String value, long updatedBy, Instant now) {
+        this.propKey = credential.property();
+        changeCredential(credential, value, updatedBy, now);
+    }
+
+    public void changeCredential(ApiCredential credential, String value, long updatedBy, Instant now) {
+        this.scopeType = "ADMIN";
+        this.ownerUserId = null;
+        this.requiredRole = "SYSTEM_ADMIN";
+        this.category = credential.category();
+        this.valueType = "STRING";
+        this.secret = true;
+        this.description = credential.label();
+        changeValue(value, updatedBy, now);
+    }
 
     public void changeValue(String newValue, Long changedBy, Instant now) {
         this.propValue = newValue;

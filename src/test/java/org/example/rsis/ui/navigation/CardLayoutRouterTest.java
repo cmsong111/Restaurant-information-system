@@ -1,5 +1,6 @@
 package org.example.rsis.ui.navigation;
 
+import org.example.rsis.domain.account.UserSession;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JComponent;
@@ -7,6 +8,7 @@ import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -15,6 +17,49 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CardLayoutRouterTest {
+
+    @Test
+    void roleChangesProtectRoutesAndRemoveRestrictedHistory() throws Exception {
+        onEdt(() -> {
+            var authority = new java.util.concurrent.atomic.AtomicReference<Optional<UserSession>>(Optional.empty());
+            List<String> log = new ArrayList<>();
+            var home = new ScreenRoute.Explore();
+            var shops = new ScreenRoute.AdminStores(null);
+            var history = new ScreenRoute.DataSync(false);
+            var merge = new ScreenRoute.DataSync(true);
+            var router = CardLayoutRouter.builder()
+                    .access(route -> NavSection.allows(route, authority.get()))
+                    .screen(ScreenRoute.Explore.class, () -> new RecordingScreen("home", log))
+                    .screen(ScreenRoute.AdminStores.class, () -> new RecordingScreen("shops", log))
+                    .screen(ScreenRoute.DataSync.class, () -> new RecordingScreen("sync", log)).build();
+            router.navigateRoot(home);
+            router.navigate(shops);
+            router.navigateRoot(merge);
+            assertEquals(home, router.currentRoute().orElseThrow());
+            router.navigate(history);
+            assertEquals(history, router.currentRoute().orElseThrow());
+
+            authority.set(Optional.of(new UserSession(1, "매장 계정", UserSession.Role.STORE_ADMIN)));
+            router.navigate(shops);
+            router.navigate(merge);
+            assertEquals(shops, router.currentRoute().orElseThrow());
+            router.navigate(history);
+            authority.set(Optional.empty());
+            router.recheckAccess(home);
+            assertTrue(router.back());
+            assertEquals(history, router.currentRoute().orElseThrow());
+            assertTrue(router.back());
+            assertEquals(home, router.currentRoute().orElseThrow());
+
+            authority.set(Optional.of(new UserSession(2, "시스템 계정", UserSession.Role.SYSTEM_ADMIN)));
+            router.navigate(merge);
+            assertEquals(merge, router.currentRoute().orElseThrow());
+            authority.set(Optional.of(new UserSession(3, "일반 계정", UserSession.Role.USER)));
+            router.recheckAccess(home);
+            assertEquals(home, router.currentRoute().orElseThrow());
+            assertFalse(router.back());
+        });
+    }
 
     /** 화면 수명 호출을 기록하는 테스트용 화면. */
     static final class RecordingScreen implements ScreenLifecycle {

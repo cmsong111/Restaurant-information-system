@@ -1,10 +1,12 @@
 package org.example.rsis.ui.navigation;
 
+import org.example.rsis.application.security.AccessGuard;
+import org.example.rsis.domain.account.UserSession;
+
 import java.util.Optional;
 
 /**
  * 사이드바의 최상위 메뉴(Figma {@code Widget/AppShellSidebar}). 하위 화면(상세 등)은 부모 메뉴를 선택 상태로 보인다.
- * 권한별 노출은 세션 상태가 생기는 Phase 3~4에서 연결한다.
  */
 public enum NavSection {
     EXPLORE("음식점 탐색", new ScreenRoute.Explore()),
@@ -28,6 +30,21 @@ public enum NavSection {
 
     public ScreenRoute root() {
         return root;
+    }
+
+    public boolean visibleTo(Optional<UserSession> session) {
+        return (this != ACCOUNT || session.isPresent()) && allows(root, session);
+    }
+
+    /** 동기화 이력은 공개이며, 병합 작업과 관리자 화면에는 역할 확인을 적용한다. */
+    public static boolean allows(ScreenRoute route, Optional<UserSession> session) {
+        if (route instanceof ScreenRoute.AdminStores || route instanceof ScreenRoute.AdminStoreDetail) {
+            return AccessGuard.canManageStores(session);
+        }
+        if (route instanceof ScreenRoute.DataSync sync && sync.openMergeReview()) {
+            return AccessGuard.canManageSystem(session);
+        }
+        return true;
     }
 
     /** 라우트가 속한 메뉴. 로그인·회원가입처럼 메뉴에 없는 화면은 빈 값. */
