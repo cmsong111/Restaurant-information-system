@@ -27,6 +27,8 @@ public final class RecommendController {
     private final Consumer<Runnable> toEdt;
     private final Clock clock;
     private final RequestGate gate = RequestGate.forDatabase();
+    private boolean active;
+    private boolean catalogChanged;
 
     public RecommendController(StateStore<RecommendState> store, Function<Query, Optional<StoreRecommendation>> recommend,
                                ExecutorService dbRead, Consumer<Runnable> toEdt, Clock clock) {
@@ -38,14 +40,17 @@ public final class RecommendController {
     }
 
     public void enter() {
+        active = true;
         var state = store.current();
         Query query = forToday(state.query());
-        if (!query.equals(state.query()) || state.phase() == RecommendState.Phase.IDLE) {
+        if (catalogChanged || !query.equals(state.query()) || state.phase() == RecommendState.Phase.IDLE) {
+            catalogChanged = false;
             request(query);
         }
     }
 
     public void leave() {
+        active = false;
         gate.cancelCurrent();
         store.update(RecommendState::cancelled);
     }
@@ -64,6 +69,14 @@ public final class RecommendController {
 
     public void retry() {
         request(forToday(store.current().query()));
+    }
+
+    public void catalogChanged() {
+        if (active) {
+            retry();
+        } else {
+            catalogChanged = true;
+        }
     }
 
     public void reroll() {

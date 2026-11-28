@@ -43,6 +43,7 @@ public final class ExploreController {
     private final int pageSize;
     private long requestCounter;
     private boolean resumeRefresh;
+    private boolean active;
 
     public ExploreController(StateStore<ExploreState> store, Searcher searcher, ExecutorService dbRead,
                              Consumer<Runnable> toEdt, int pageSize) {
@@ -55,6 +56,7 @@ public final class ExploreController {
 
     /** 첫 조회를 시작하거나 화면 이탈로 중단된 갱신을 다시 시작한다. */
     public void enter() {
+        active = true;
         ExploreState s = store.current();
         if (resumeRefresh || s.phase() == ExploreState.Phase.NOT_LOADED) {
             resumeRefresh = false;
@@ -64,6 +66,7 @@ public final class ExploreController {
 
     /** 화면을 떠날 때. 진행 중인 조회를 취소하고, 결과가 있으면 그대로 둔다. */
     public void leave() {
+        active = false;
         gate.cancelCurrent();
         if (store.current().isBusy()) {
             resumeRefresh = store.current().phase() == ExploreState.Phase.REFRESHING;
@@ -109,6 +112,14 @@ public final class ExploreController {
     public void retry() {
         ExploreState s = store.current();
         request(s.criteria(), s.page(), true);
+    }
+
+    public void catalogChanged() {
+        if (active) {
+            retry();
+        } else {
+            resumeRefresh = true;
+        }
     }
 
     public void select(StoreSummary store) {

@@ -58,14 +58,27 @@ public final class BusanFoodResponseParser implements DatagoResponseParser {
             items.forEach(item -> records.add(toRecord(item)));
         } else if (items.isObject()) {
             records.add(toRecord(items)); // 한 건일 때 배열 대신 객체로 오는 경우 대비
+        } else if (!items.isMissingNode() && !items.isNull()) {
+            throw new DatagoRemoteErrorException(Origin.MALFORMED, "INVALID_ITEMS", "항목 형식이 올바르지 않습니다");
         }
 
-        int numOfRows = DatagoJson.integer(root.path("numOfRows"), records.size());
         return new ImportedStorePage(
-                DatagoJson.integer(root.path("pageNo"), 1),
-                numOfRows,
-                DatagoJson.integer(root.path("totalCount"), records.size()),
+                requiredInt(root, "pageNo"),
+                requiredInt(root, "numOfRows"),
+                requiredInt(root, "totalCount"),
                 records);
+    }
+
+    private static int requiredInt(JsonNode root, String field) {
+        var value = DatagoJson.decimal(root.path(field));
+        try {
+            if (value != null) {
+                return value.intValueExact();
+            }
+        } catch (ArithmeticException ignored) {
+            // 페이지 메타데이터는 정수여야 한다.
+        }
+        throw new DatagoRemoteErrorException(Origin.MALFORMED, "INVALID_PAGE_METADATA", "페이지 정보가 올바르지 않습니다");
     }
 
     private ImportedStoreRecord toRecord(JsonNode item) {

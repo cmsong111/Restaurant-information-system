@@ -96,12 +96,6 @@ final class DatagoJson {
         }
     }
 
-    /** 정수 또는 정수 문자열. 없으면 fallback. */
-    static int integer(JsonNode node, int fallback) {
-        BigDecimal value = decimal(node);
-        return value == null ? fallback : value.intValue();
-    }
-
     /** 키를 정렬한 정규화 JSON. 같은 항목이면 키 순서와 무관하게 같은 문자열이 된다. */
     static String canonical(JsonNode item) {
         try {

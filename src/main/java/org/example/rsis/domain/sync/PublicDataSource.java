@@ -9,11 +9,13 @@ public enum PublicDataSource {
     BUSAN_FOOD(
             "BUSAN_FOOD_KR", "15063472", "부산맛집정보", "부산광역시",
             "https://apis.data.go.kr/6260000/FoodService",
+            "getFoodKr",
             "https://www.data.go.kr/data/15063472/openapi.do",
             "admin.data.api.busan-food.token", "ODCLOUD_API_KEY"),
     BUSAN_EXEMPLARY(
             "BUSAN_EXEMPLARY_LIST", "15034029", "구·군 모범음식점", "부산광역시",
             "https://apis.data.go.kr/6260000/BusanTblFnrstrnStusService",
+            "getTblFnrstrnStusInfo",
             "https://www.data.go.kr/data/15034029/openapi.do",
             "admin.data.api.busan-exemplary.token", "ODCLOUD_API_KEY");
 
@@ -22,17 +24,19 @@ public enum PublicDataSource {
     private final String displayName;
     private final String providerName;
     private final String apiBaseUrl;
+    private final String operationPath;
     private final String catalogUrl;
     private final String tokenPropKey;
     private final String envVarName;
 
     PublicDataSource(String operationCode, String datasetId, String displayName, String providerName,
-                     String apiBaseUrl, String catalogUrl, String tokenPropKey, String envVarName) {
+                     String apiBaseUrl, String operationPath, String catalogUrl, String tokenPropKey, String envVarName) {
         this.operationCode = operationCode;
         this.datasetId = datasetId;
         this.displayName = displayName;
         this.providerName = providerName;
         this.apiBaseUrl = apiBaseUrl;
+        this.operationPath = operationPath;
         this.catalogUrl = catalogUrl;
         this.tokenPropKey = tokenPropKey;
         this.envVarName = envVarName;
@@ -44,6 +48,7 @@ public enum PublicDataSource {
     public String displayName() { return displayName; }
     public String providerName() { return providerName; }
     public String apiBaseUrl() { return apiBaseUrl; }
+    public String operationPath() { return operationPath; }
     public String catalogUrl() { return catalogUrl; }
     public String tokenPropKey() { return tokenPropKey; }
     public String envVarName() { return envVarName; }

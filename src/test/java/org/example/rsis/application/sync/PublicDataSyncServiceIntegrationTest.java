@@ -1,0 +1,199 @@
+package org.example.rsis.application.sync;
+
+import mockwebserver3.MockResponse;
+import mockwebserver3.MockWebServer;
+import okhttp3.OkHttpClient;
+import org.example.rsis.application.security.AccessGuard;
+import org.example.rsis.bootstrap.AppPaths;
+import org.example.rsis.bootstrap.DatabaseBootstrap;
+import org.example.rsis.domain.account.UserSession;
+import org.example.rsis.domain.common.PageRequest;
+import org.example.rsis.domain.sync.PublicDataSource;
+import org.example.rsis.domain.sync.SyncIssue;
+import org.example.rsis.domain.sync.SyncRun;
+import org.example.rsis.infrastructure.external.datago.BusanFoodResponseParser;
+import org.example.rsis.infrastructure.external.datago.RetrofitDatagoClient;
+import org.example.rsis.infrastructure.persistence.JpaTransactionRunner;
+import org.example.rsis.infrastructure.persistence.PersistenceEntities;
+import org.example.rsis.infrastructure.persistence.repository.JpaLoginAccountRepository;
+import org.example.rsis.infrastructure.persistence.repository.JpaStoreCatalogRepository;
+import org.example.rsis.infrastructure.persistence.repository.JpaSyncRunRepository;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class PublicDataSyncServiceIntegrationTest {
+    private static final String TEST_KEY = "sample+/key=";
+    private static final Optional<UserSession> ADMIN = Optional.of(new UserSession(1, "관리자", UserSession.Role.SYSTEM_ADMIN));
+    private static final PageRequest HISTORY = new PageRequest(1, 20);
+    private static final PublicDataSource SOURCE = PublicDataSource.BUSAN_FOOD;
+    @TempDir Path temp;
+
+    @Test
+    void paginatesWithOneEncodingAndKeepsIdempotentHistory() throws Exception {
+        try (var fixture = new Fixture()) {
+            var user = Optional.of(new UserSession(2, "회원", UserSession.Role.USER));
+            assertFalse(fixture.service.start(Optional.empty()));
+            assertFalse(fixture.service.start(user));
+            var forged = Optional.of(new UserSession(2, "회원", UserSession.Role.SYSTEM_ADMIN));
+            assertTrue(fixture.service.start(forged));
+            assertEquals(SyncIssue.PERMISSION, fixture.end().issue().orElseThrow());
+            assertEquals(0, fixture.server.getRequestCount());
+            assertTrue(fixture.service.history(HISTORY).runs().isEmpty());
+
+            fixture.server.enqueue(response(1, 2, "901111"));
+            fixture.server.enqueue(response(2, 2, "901112"));
+            assertTrue(fixture.service.start(ADMIN));
+            var complete = fixture.end();
+            assertEquals(PublicDataSyncService.Phase.SUCCESS, complete.phase());
+            assertEquals(new SyncRun.Counts(2, 0, 0, 0), complete.counts());
+            assertTrue(fixture.progress.stream().anyMatch(progress -> progress.pages() == 1 && progress.received() == 1));
+            assertEquals(List.of("1", "2"), fixture.requested.stream()
+                    .map(url -> url.queryParameter("pageNo")).toList());
+            assertTrue(fixture.requested.stream().allMatch(url -> TEST_KEY.equals(url.queryParameter("serviceKey"))));
+            assertEquals("json", fixture.requested.get(0).queryParameter("resultType"));
+            assertEquals(541, fixture.storeCount());
+
+            fixture.server.enqueue(response(1, 2, "901111"));
+            fixture.server.enqueue(response(2, 2, "901112"));
+            fixture.service.start(ADMIN);
+            assertEquals(new SyncRun.Counts(0, 0, 2, 0), fixture.end().counts());
+            var history = fixture.service.history(HISTORY);
+            assertEquals(2, history.runs().totalCount());
+            assertTrue(history.lastSuccess().isPresent());
+            assertTrue(history.runs().items().stream().allMatch(row ->
+                    row.endpoint().equals("https://apis.data.go.kr/6260000/FoodService/getFoodKr")));
+            assertEquals(541, fixture.storeCount());
+        }
+    }
+
+    @Test
+    void recordsRemoteErrorsAndCancellationWithoutImportingPartialPages() throws Exception {
+        try (var fixture = new Fixture()) {
+            fixture.server.enqueue(response(1, 2, "901111"));
+            fixture.server.enqueue(new MockResponse.Builder().code(429).body("secret echo " + TEST_KEY).build());
+            assertTrue(fixture.service.start(ADMIN));
+            assertEquals(SyncIssue.HTTP_429, fixture.end().issue().orElseThrow());
+            var failed = fixture.service.history(HISTORY).runs().items().get(0);
+            assertEquals(SyncRun.Status.FAILED, failed.status());
+            assertEquals(SyncIssue.HTTP_429.message(), failed.error().orElseThrow());
+            assertEquals(539, fixture.storeCount());
+            assertNotNull(fixture.server.takeRequest(2, TimeUnit.SECONDS));
+            assertNotNull(fixture.server.takeRequest(2, TimeUnit.SECONDS));
+
+            fixture.server.enqueue(response(1, 2, "901111"));
+            fixture.server.enqueue(new MockResponse.Builder().headersDelay(5, TimeUnit.SECONDS)
+                    .body("{\"example\":\"delayed\"}").build());
+            assertTrue(fixture.service.start(ADMIN));
+            assertNotNull(fixture.server.takeRequest(2, TimeUnit.SECONDS));
+            assertNotNull(fixture.server.takeRequest(2, TimeUnit.SECONDS));
+            assertFalse(fixture.service.start(ADMIN), "중복 실행이 차단되어야 한다");
+            assertEquals(SyncRun.Status.RUNNING, fixture.service.history(HISTORY).runs().items().get(0).status());
+            fixture.service.cancel(ADMIN);
+            assertEquals(PublicDataSyncService.Phase.CANCELLED, fixture.end().phase());
+            assertEquals(SyncRun.Status.CANCELLED, fixture.service.history(HISTORY).runs().items().get(0).status());
+            assertEquals(539, fixture.storeCount());
+
+            fixture.server.enqueue(response(1, 2, "901111"));
+            fixture.server.enqueue(response(2, 2, "901111"));
+            fixture.service.start(ADMIN);
+            assertEquals(SyncIssue.INVALID_RESPONSE, fixture.end().issue().orElseThrow());
+            assertEquals(539, fixture.storeCount());
+            assertTrue(fixture.service.history(HISTORY).lastSuccess().isEmpty());
+        }
+    }
+
+    @Test
+    void logsMissingKeysAndRecoversInterruptedHistory() throws Exception {
+        try (var fixture = new Fixture()) {
+            var runs = new JpaSyncRunRepository(fixture.tx);
+            fixture.tx.writeTx(() -> runs.start(SOURCE, SOURCE.apiBaseUrl() + "/" + SOURCE.operationPath(), 1,
+                    Clock.systemUTC().instant()));
+            fixture.service.recoverInterruptedRuns();
+            var interrupted = fixture.service.history(HISTORY).runs().items().get(0);
+            assertEquals(SyncRun.Status.CANCELLED, interrupted.status());
+            assertEquals(SyncIssue.INTERRUPTED.message(), interrupted.error().orElseThrow());
+            assertTrue(interrupted.finishedAt().isPresent());
+
+            fixture.token.set(null);
+            assertTrue(fixture.service.start(ADMIN));
+            assertEquals(SyncIssue.MISSING_KEY, fixture.end().issue().orElseThrow());
+            assertEquals(SyncRun.Status.FAILED, fixture.service.history(HISTORY).runs().items().get(0).status());
+            assertEquals(0, fixture.server.getRequestCount());
+        }
+    }
+
+    private static MockResponse response(int page, int total, String key) {
+        return new MockResponse.Builder().body("""
+                {"getFoodKr":{"header":{"code":"00"},"pageNo":%d,"numOfRows":1,"totalCount":%d,
+                "item":[{"UC_SEQ":"%s","PLACE":"테스트 부산맛집 %s","ADDR1":"부산광역시 중구"}]}}
+                """.formatted(page, total, key, key)).build();
+    }
+
+    private final class Fixture implements AutoCloseable {
+        private final MockWebServer server = new MockWebServer();
+        private final jakarta.persistence.EntityManagerFactory emf = new DatabaseBootstrap(
+                new AppPaths(temp.resolve("db"), temp.resolve("home")), PersistenceEntities.ALL).open();
+        private final JpaTransactionRunner tx = new JpaTransactionRunner(emf);
+        private final java.util.concurrent.ExecutorService reads = Executors.newSingleThreadExecutor();
+        private final java.util.concurrent.ExecutorService writes = Executors.newSingleThreadExecutor();
+        private final List<PublicDataSyncService.Progress> progress = new CopyOnWriteArrayList<>();
+        private final List<okhttp3.HttpUrl> requested = new CopyOnWriteArrayList<>();
+        private final java.util.concurrent.atomic.AtomicReference<String> token =
+                new java.util.concurrent.atomic.AtomicReference<>(TEST_KEY);
+        private final PublicDataSyncService service;
+
+        private Fixture() throws Exception {
+            server.start();
+            var gateway = server.url("/");
+            var http = new OkHttpClient.Builder().callTimeout(Duration.ofSeconds(7)).addInterceptor(chain -> {
+                var url = chain.request().url();
+                assertEquals("apis.data.go.kr", url.host());
+                assertTrue(url.isHttps());
+                requested.add(url);
+                var local = url.newBuilder().scheme(gateway.scheme()).host(gateway.host()).port(gateway.port()).build();
+                return chain.proceed(chain.request().newBuilder().url(local).build());
+            }).build();
+            var accounts = new JpaLoginAccountRepository(tx);
+            var clock = Clock.systemUTC();
+            service = new PublicDataSyncService(SOURCE, new RetrofitDatagoClient(http, new BusanFoodResponseParser()),
+                    source -> token.get(), new AccessGuard(accounts::findActiveRole), tx,
+                    new CatalogImportService(tx, new JpaStoreCatalogRepository(tx), clock), new JpaSyncRunRepository(tx),
+                    reads, writes, clock, progress::add);
+        }
+
+        private PublicDataSyncService.Progress end() throws InterruptedException {
+            service.awaitIdle(8);
+            var latest = progress.get(progress.size() - 1);
+            assertFalse(latest.running(), "작업이 시간 안에 종료되어야 한다");
+            return latest;
+        }
+
+        private long storeCount() {
+            return tx.readOnly(() -> tx.currentEntityManager()
+                    .createQuery("select count(s) from StoreEntity s", Long.class).getSingleResult());
+        }
+
+        @Override public void close() throws Exception {
+            service.stopAccepting();
+            service.awaitIdle(8);
+            reads.shutdownNow();
+            writes.shutdown();
+            server.close();
+            emf.close();
+        }
+    }
+}

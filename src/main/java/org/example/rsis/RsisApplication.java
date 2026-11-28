@@ -24,6 +24,8 @@ import org.example.rsis.application.store.StoreDetailService;
 import org.example.rsis.application.store.StoreSearchService;
 import org.example.rsis.application.store.StoreRecommendService;
 import org.example.rsis.application.store.BookmarkService;
+import org.example.rsis.application.sync.CatalogImportService;
+import org.example.rsis.application.sync.PublicDataSyncService;
 import org.example.rsis.application.review.ReviewService;
 import org.example.rsis.application.security.AuthService;
 import org.example.rsis.application.security.AccessGuard;
@@ -31,11 +33,16 @@ import org.example.rsis.application.security.AdminApiSettingsService;
 import org.example.rsis.application.security.PasswordHasher;
 import org.example.rsis.application.security.RegistrationService;
 import org.example.rsis.domain.account.UserSession;
+import org.example.rsis.domain.sync.PublicDataSource;
+import org.example.rsis.infrastructure.external.datago.BusanFoodResponseParser;
+import org.example.rsis.infrastructure.external.datago.RetrofitDatagoClient;
 import org.example.rsis.infrastructure.persistence.repository.JpaLoginAccountRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaApiCredentialRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaBookmarkRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaReviewRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaStoreDetailRepository;
+import org.example.rsis.infrastructure.persistence.repository.JpaStoreCatalogRepository;
+import org.example.rsis.infrastructure.persistence.repository.JpaSyncRunRepository;
 import org.example.rsis.ui.screens.detail.StoreDetailController;
 import org.example.rsis.ui.screens.detail.StoreDetailScreen;
 import org.example.rsis.ui.screens.detail.ReviewComposer;
@@ -64,6 +71,8 @@ import org.example.rsis.ui.screens.recommend.RecommendScreen;
 import org.example.rsis.ui.screens.recommend.RecommendState;
 import org.example.rsis.ui.screens.settings.SettingsScreen;
 import org.example.rsis.ui.screens.settings.AdminApiSettingsController;
+import org.example.rsis.ui.screens.sync.DataSyncScreen;
+import org.example.rsis.ui.screens.sync.SyncHistoryController;
 import org.example.rsis.ui.state.EdtStateStore;
 import org.example.rsis.ui.navigation.MainFrame;
 import org.example.rsis.ui.navigation.NavSection;
@@ -178,6 +187,21 @@ public final class RsisApplication {
         var mapSettings = KakaoMapSettings.load(System::getenv, key -> readLocalSetting(tx, key));
         var mapServer = new LoopbackMapHttpServer(mapSettings.jsKey());
         var images = buildImageService(paths, tx);
+        var syncProgress = new EdtStateStore<>(PublicDataSyncService.Progress.IDLE);
+        var publicDataHttp = new OkHttpClient.Builder().callTimeout(Duration.ofSeconds(25))
+                .connectTimeout(Duration.ofSeconds(5)).readTimeout(Duration.ofSeconds(15)).build();
+        var sync = new PublicDataSyncService(PublicDataSource.BUSAN_FOOD,
+                new RetrofitDatagoClient(publicDataHttp, new BusanFoodResponseParser()), source -> {
+                    String env = System.getenv(source.envVarName());
+                    return env != null && !env.isBlank() ? env : readLocalSetting(tx, source.tokenPropKey());
+                }, adminAccess, tx, new CatalogImportService(tx, new JpaStoreCatalogRepository(tx), Clock.systemUTC()),
+                new JpaSyncRunRepository(tx), executors.http(), executors.dbWrite(), Clock.systemUTC(),
+                update -> SwingUtilities.invokeLater(() -> syncProgress.update(previous -> update)));
+        try {
+            sync.recoverInterruptedRuns();
+        } catch (RuntimeException e) {
+            log.warn("종료되지 않은 동기화 기록을 정리하지 못했습니다");
+        }
 
         SwingUtilities.invokeLater(() -> {
             AppThemeDefaults.install(theme);
@@ -200,6 +224,13 @@ public final class RsisApplication {
             var recommendStore = new EdtStateStore<>(RecommendState.initial(LocalDate.now(catalogClock)));
             var recommendController = new RecommendController(recommendStore, recommendService::recommend,
                     executors.dbRead(), SwingUtilities::invokeLater, catalogClock);
+            var catalogSubscription = syncProgress.subscribe(value -> value, update -> {
+                if (update.phase() == PublicDataSyncService.Phase.SUCCESS
+                        && (update.counts().inserted() > 0 || update.counts().updated() > 0)) {
+                    exploreController.catalogChanged();
+                    recommendController.catalogChanged();
+                }
+            });
             Supplier<ScreenLifecycle> recommend = () -> new RecommendScreen(theme, recommendStore, recommendController,
                     mapPanel, bookmarks, route -> routerRef.get().navigate(route));
             var detailStore = new EdtStateStore<>(StoreDetailState.INITIAL);
@@ -220,6 +251,10 @@ public final class RsisApplication {
                     executors.dbRead(), executors.dbWrite());
             Supplier<ScreenLifecycle> settings = () -> new SettingsScreen(theme,
                     () -> routerRef.get().navigate(new ScreenRoute.Licenses()), session, apiSettingsController);
+            var historyController = new SyncHistoryController(new EdtStateStore<>(SyncHistoryController.State.INITIAL),
+                    sync, executors.dbRead());
+            Supplier<ScreenLifecycle> dataSync = () -> new DataSyncScreen(theme, session, syncProgress, sync,
+                    historyController, () -> routerRef.get().navigate(new ScreenRoute.Settings()));
             Supplier<ScreenLifecycle> licenses = () -> new LicensesScreen(theme, appVersion, packagedNotices, () -> {
                 if (!routerRef.get().back()) {
                     routerRef.get().navigateRoot(new ScreenRoute.Settings());
@@ -254,7 +289,7 @@ public final class RsisApplication {
                     reviewService, executors.dbRead(), executors.dbWrite(), detailController::ownReviewChanged);
             Supplier<ScreenLifecycle> account = () -> new AccountScreen(theme, session, openLogin, accountReviews, reviewComposer);
             CardLayoutRouter router = buildRouter(theme, explore, recommend, detail, settings, licenses, login, signUp,
-                    account, route -> NavSection.allows(route, session.current()));
+                    account, dataSync, route -> NavSection.allows(route, session.current()));
             routerRef.set(router);
             MainFrame frame = new MainFrame(theme, router, () -> {
                 // 종료 단계는 rsis-shutdown 스레드에서 실행한다. EDT에서 대기하지 않는다.
@@ -270,19 +305,22 @@ public final class RsisApplication {
 
             shutdown.register("신규 작업 차단", () -> {
                         images.stopAccepting();
-                        executors.beginShutdown();
+                        sync.stopAccepting();
                     })
                     .register("화면 정리", () -> SwingUtilities.invokeAndWait(() -> {
                         frame.setVisible(false);
                         sidebarSession.close();
+                        catalogSubscription.close();
                         frame.disposeScreens();
                         frame.dispose();
                     }))
+                    .register("동기화 종료", () -> sync.awaitIdle(5))
                     .register("지도 WebView 정리", mapPanel::awaitWebViewCleanup)
                     .register("지도 루프백 서버 종료", mapServer::close)
                     .register("JavaFX 종료", mapPanel::exitJavaFx)
                     .register("이미지 작업 및 캐시 종료", images::close)
                     .register("실행기 종료", () -> executors.awaitShutdown(5, TimeUnit.SECONDS))
+                    .register("공공데이터 HTTP 정리", () -> publicDataHttp.connectionPool().evictAll())
                     .register("검증기 종료", validatorFactory::close)
                     .register("DB 종료", emf::close)
                     .register("실행 잠금 해제", instanceLock::close);
@@ -354,6 +392,7 @@ public final class RsisApplication {
                                                 Supplier<ScreenLifecycle> settings,
                                                 Supplier<ScreenLifecycle> licenses, Supplier<ScreenLifecycle> login,
                                                 Supplier<ScreenLifecycle> signUp, Supplier<ScreenLifecycle> account,
+                                                Supplier<ScreenLifecycle> dataSync,
                                                 Predicate<ScreenRoute> access) {
         CardLayoutRouter.Builder builder = CardLayoutRouter.builder().access(access);
         for (NavSection section : NavSection.values()) {
@@ -366,6 +405,7 @@ public final class RsisApplication {
                 .screen(ScreenRoute.Settings.class, settings)
                 .screen(ScreenRoute.Login.class, login)
                 .screen(ScreenRoute.Account.class, account)
+                .screen(ScreenRoute.DataSync.class, dataSync)
                 .screen(ScreenRoute.SignUp.class, signUp)
                 .screen(ScreenRoute.AdminStoreDetail.class, () -> new PlaceholderScreen("관리자 매장 상세", theme))
                 .screen(ScreenRoute.Licenses.class, licenses)
