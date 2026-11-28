@@ -31,7 +31,7 @@ import org.example.rsis.application.security.RegistrationService;
 import org.example.rsis.domain.account.UserSession;
 import org.example.rsis.infrastructure.persistence.repository.JpaLoginAccountRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaBookmarkRepository;
-import org.example.rsis.infrastructure.persistence.repository.JpaReviewWriteRepository;
+import org.example.rsis.infrastructure.persistence.repository.JpaReviewRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaStoreDetailRepository;
 import org.example.rsis.ui.screens.detail.StoreDetailController;
 import org.example.rsis.ui.screens.detail.StoreDetailScreen;
@@ -48,6 +48,7 @@ import org.example.rsis.ui.navigation.NavigationRouter;
 import org.example.rsis.ui.navigation.ScreenLifecycle;
 import org.example.rsis.ui.screens.about.LicensesScreen;
 import org.example.rsis.ui.screens.auth.AccountScreen;
+import org.example.rsis.ui.screens.auth.AccountReviewController;
 import org.example.rsis.ui.screens.auth.LoginController;
 import org.example.rsis.ui.screens.auth.LoginScreen;
 import org.example.rsis.ui.screens.auth.SignUpController;
@@ -161,7 +162,7 @@ public final class RsisApplication {
         var validatorFactory = Validation.buildDefaultValidatorFactory();
         var registration = new RegistrationService(validatorFactory.getValidator(), tx, accounts,
                 new PasswordHasher(), Clock.systemUTC());
-        var reviewService = new ReviewService(validatorFactory.getValidator(), tx, new JpaReviewWriteRepository(tx),
+        var reviewService = new ReviewService(validatorFactory.getValidator(), tx, new JpaReviewRepository(tx),
                 Clock.systemUTC());
         Clock catalogClock = Clock.system(ZoneId.of("Asia/Seoul"));
         var detailService = new StoreDetailService(tx, new JpaStoreDetailRepository(tx));
@@ -238,7 +239,9 @@ public final class RsisApplication {
             });
             Supplier<ScreenLifecycle> signUp = () -> new SignUpScreen(theme, signUpState, signUpController,
                     returnToLogin, exitSignUp);
-            Supplier<ScreenLifecycle> account = () -> new AccountScreen(theme, session, openLogin);
+            var accountReviews = new AccountReviewController(new EdtStateStore<>(AccountReviewController.State.GUEST),
+                    reviewService, executors.dbRead(), executors.dbWrite(), detailController::ownReviewChanged);
+            Supplier<ScreenLifecycle> account = () -> new AccountScreen(theme, session, openLogin, accountReviews, reviewComposer);
             CardLayoutRouter router = buildRouter(theme, explore, recommend, detail, settings, licenses, login, signUp, account);
             routerRef.set(router);
             MainFrame frame = new MainFrame(theme, router, () -> {

@@ -5,21 +5,26 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-import org.example.rsis.application.port.persistence.ReviewWriteRepository;
+import org.example.rsis.application.port.persistence.ReviewRepository;
 import org.example.rsis.application.port.persistence.TransactionRunner;
 import org.example.rsis.domain.account.UserSession;
+import org.example.rsis.domain.common.PageRequest;
+import org.example.rsis.domain.common.PageResult;
+import org.example.rsis.domain.review.OwnReview;
 
 import java.time.Clock;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Supplier;
 
 public final class ReviewService {
     public static final int TITLE_LIMIT = 150;
     public static final int BODY_LIMIT = 3000;
 
     public enum Field { RATING, TITLE, BODY }
-    public enum Status { SAVED, INVALID, INACTIVE_AUTHOR, STORE_UNAVAILABLE }
+    public enum Status { SAVED, INVALID, INACTIVE_AUTHOR, STORE_UNAVAILABLE, REVIEW_UNAVAILABLE }
 
     public record Draft(
             @Min(value = 1, message = "별점을 골라 주세요.")
@@ -42,10 +47,10 @@ public final class ReviewService {
 
     private final Validator validator;
     private final TransactionRunner transactions;
-    private final ReviewWriteRepository reviews;
+    private final ReviewRepository reviews;
     private final Clock clock;
 
-    public ReviewService(Validator validator, TransactionRunner transactions, ReviewWriteRepository reviews, Clock clock) {
+    public ReviewService(Validator validator, TransactionRunner transactions, ReviewRepository reviews, Clock clock) {
         this.validator = validator;
         this.transactions = transactions;
         this.reviews = reviews;
@@ -53,6 +58,37 @@ public final class ReviewService {
     }
 
     public Result create(long storeId, UserSession author, Draft draft) {
+        return write(author, draft, () -> {
+            if (!reviews.isVisibleStore(storeId)) {
+                return Status.STORE_UNAVAILABLE;
+            }
+            reviews.insert(storeId, author.userId(), draft.title(), draft.body(), draft.rating(), clock.instant());
+            return Status.SAVED;
+        });
+    }
+
+    public PageResult<OwnReview> listOwn(UserSession author, PageRequest page) {
+        return transactions.readOnly(() -> {
+            if (author == null || !reviews.isActiveAuthor(author.userId())) {
+                return new PageResult<>(List.of(), new PageRequest(1, page.size()), 0);
+            }
+            var result = reviews.listOwn(author.userId(), page);
+            return page.page() > result.totalPages()
+                    ? reviews.listOwn(author.userId(), new PageRequest(result.totalPages(), page.size())) : result;
+        });
+    }
+
+    public Result updateOwn(long reviewId, UserSession author, Draft draft) {
+        return write(author, draft, () -> reviews.updateOwn(reviewId, author.userId(), draft.title(), draft.body(),
+                draft.rating(), clock.instant()) ? Status.SAVED : Status.REVIEW_UNAVAILABLE);
+    }
+
+    public Status deleteOwn(long reviewId, UserSession author) {
+        return writeAsAuthor(author, () -> reviews.deleteOwn(reviewId, author.userId(), clock.instant())
+                ? Status.SAVED : Status.REVIEW_UNAVAILABLE);
+    }
+
+    private Result write(UserSession author, Draft draft, Supplier<Status> action) {
         if (author == null) {
             return new Result(Status.INACTIVE_AUTHOR, Map.of());
         }
@@ -62,16 +98,13 @@ public final class ReviewService {
         if (!errors.isEmpty()) {
             return new Result(Status.INVALID, errors);
         }
-        Status status = transactions.writeTx(() -> {
-            if (!reviews.isActiveAuthor(author.userId())) {
-                return Status.INACTIVE_AUTHOR;
-            }
-            if (!reviews.isVisibleStore(storeId)) {
-                return Status.STORE_UNAVAILABLE;
-            }
-            reviews.insert(storeId, author.userId(), draft.title(), draft.body(), draft.rating(), clock.instant());
-            return Status.SAVED;
-        });
-        return new Result(status, Map.of());
+        return new Result(writeAsAuthor(author, action), Map.of());
+    }
+
+    private Status writeAsAuthor(UserSession author, Supplier<Status> action) {
+        if (author == null) {
+            return Status.INACTIVE_AUTHOR;
+        }
+        return transactions.writeTx(() -> reviews.isActiveAuthor(author.userId()) ? action.get() : Status.INACTIVE_AUTHOR);
     }
 }

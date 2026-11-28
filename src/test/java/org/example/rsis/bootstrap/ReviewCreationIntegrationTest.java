@@ -11,7 +11,7 @@ import org.example.rsis.infrastructure.persistence.JpaTransactionRunner;
 import org.example.rsis.infrastructure.persistence.PersistenceEntities;
 import org.example.rsis.infrastructure.persistence.entity.AppUserEntity;
 import org.example.rsis.infrastructure.persistence.entity.StoreEntity;
-import org.example.rsis.infrastructure.persistence.repository.JpaReviewWriteRepository;
+import org.example.rsis.infrastructure.persistence.repository.JpaReviewRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaStoreDetailRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -37,7 +37,7 @@ class ReviewCreationIntegrationTest {
         long originalOneStarCount;
         try (var emf = bootstrap.open(); var factory = Validation.buildDefaultValidatorFactory()) {
             var tx = new JpaTransactionRunner(emf);
-            var reviews = new ReviewService(factory.getValidator(), tx, new JpaReviewWriteRepository(tx), CLOCK);
+            var reviews = new ReviewService(factory.getValidator(), tx, new JpaReviewRepository(tx), CLOCK);
             var detail = new StoreDetailService(tx, new JpaStoreDetailRepository(tx));
             try (var em = emf.createEntityManager()) {
                 storeId = em.createQuery("select id from StoreEntity order by id", Long.class)

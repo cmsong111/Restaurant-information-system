@@ -56,6 +56,10 @@ public final class RatingPicker extends JPanel {
         return rating;
     }
 
+    public void select(int rating) {
+        options[rating - 1].setSelected(true);
+    }
+
     public void setInputEnabled(boolean enabled) {
         for (JRadioButton option : options) {
             option.setEnabled(enabled);

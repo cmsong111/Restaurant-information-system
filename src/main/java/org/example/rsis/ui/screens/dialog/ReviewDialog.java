@@ -43,6 +43,7 @@ import java.awt.event.KeyEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.function.Consumer;
+import java.util.Optional;
 
 public final class ReviewDialog extends JDialog {
     private static final String TITLE_HINT = "제목은 최대 " + ReviewService.TITLE_LIMIT + "자";
@@ -61,9 +62,9 @@ public final class ReviewDialog extends JDialog {
     private final RsisButton submit;
     private final RsisButton cancel;
 
-    public ReviewDialog(Window owner, AppTheme theme, String storeName, StateStore<ReviewComposer.State> state,
-                        Consumer<Draft> onSubmit) {
-        super(owner, "리뷰 작성", ModalityType.DOCUMENT_MODAL);
+    public ReviewDialog(Window owner, AppTheme theme, String storeName, Optional<Draft> existing,
+                        StateStore<ReviewComposer.State> state, Consumer<Draft> onSubmit) {
+        super(owner, existing.isPresent() ? "리뷰 수정" : "리뷰 작성", ModalityType.DOCUMENT_MODAL);
         this.theme = theme;
         this.state = state;
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
@@ -71,10 +72,15 @@ public final class ReviewDialog extends JDialog {
         addWindowListener(new WindowAdapter() {
             @Override public void windowClosing(WindowEvent event) { cancel(); }
         });
-        var heading = new JLabel("리뷰 작성 · " + storeName);
+        var heading = new JLabel(getTitle() + " · " + storeName);
         heading.setFont(theme.type().subheading().font());
         heading.setForeground(theme.palette().text().primary());
         stars = new RatingPicker(theme);
+        existing.ifPresent(draft -> {
+            stars.select(draft.rating());
+            title.setText(draft.title());
+            body.setText(draft.body());
+        });
         var ratingRow = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         ratingRow.setOpaque(false);
         ratingRow.add(stars);
@@ -96,7 +102,7 @@ public final class ReviewDialog extends JDialog {
             editor.setBorder(BorderFactory.createEmptyBorder());
         }
 
-        submit = new RsisButton("리뷰 등록", RsisButton.Tone.PRIMARY, theme);
+        submit = new RsisButton(existing.isPresent() ? "변경사항 저장" : "리뷰 등록", RsisButton.Tone.PRIMARY, theme);
         cancel = new RsisButton("취소", RsisButton.Tone.SECONDARY, theme);
         submit.addActionListener(event -> onSubmit.accept(new Draft(stars.rating(), title.getText(), body.getText())));
         cancel.addActionListener(event -> cancel());

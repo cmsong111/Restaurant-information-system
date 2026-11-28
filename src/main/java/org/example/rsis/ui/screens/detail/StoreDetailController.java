@@ -43,6 +43,7 @@ public final class StoreDetailController {
     private final RequestGate detailGate = RequestGate.forDatabase();
     private final RequestGate reviewGate = RequestGate.forDatabase();
     private long reviewRefreshStoreId;
+    private boolean active;
 
     public StoreDetailController(StateStore<StoreDetailState> store, Loader loader, ReviewLoader reviewLoader,
                                  ExecutorService dbRead, Consumer<Runnable> toEdt) {
@@ -55,6 +56,7 @@ public final class StoreDetailController {
 
     /** 화면에 들어올 때. 같은 음식점이어도 최신 값을 다시 읽되, 보고 있던 내용은 유지한다. */
     public void open(long storeId) {
+        active = true;
         reviewGate.cancelCurrent();
         boolean revealLatestReview = reviewRefreshStoreId == storeId;
         store.update(s -> {
@@ -86,6 +88,16 @@ public final class StoreDetailController {
         }
     }
 
+    /** 계정 화면에서 수정·삭제한 리뷰가 상세에 남아 있으면 다음 조회에서 교체한다. */
+    public void ownReviewChanged(long storeId) {
+        if (store.current().storeId() == storeId) {
+            reviewRefreshStoreId = storeId;
+            if (active) {
+                open(storeId);
+            }
+        }
+    }
+
     public void retryReviews() {
         var current = store.current();
         if (reviewRefreshStoreId == current.storeId()) {
@@ -104,6 +116,7 @@ public final class StoreDetailController {
 
     /** 화면을 떠날 때. 진행 중인 조회를 취소한다. */
     public void leave() {
+        active = false;
         detailGate.cancelCurrent();
         reviewGate.cancelCurrent();
         store.update(StoreDetailState::cancelled);

@@ -26,7 +26,7 @@ import java.util.Locale;
 /**
  * Figma {@code Widget/ReviewCard} (Permission=Viewer): 여백 16·18, 간격 10, 반경 10, {@code surface/panel} + {@code border/subtle}.
  * 머리말: 28px 아바타(첫 글자) · 작성자(Label) | 별 16px + 점수. 아래 줄에 날짜와 탈퇴 태그를 표시한다.
- * 작성자가 탈퇴했으면 "탈퇴한 사용자"와 "탈퇴 회원 · 리뷰 보존" 태그를 표시한다. 수정·삭제 버튼은 계정 기능(3단계)에서 붙인다.
+ * 작성자가 탈퇴했으면 "탈퇴한 사용자"와 "탈퇴 회원 · 리뷰 보존" 태그를 표시한다.
  */
 public final class ReviewCard extends JPanel {
 
@@ -37,10 +37,16 @@ public final class ReviewCard extends JPanel {
     private final AppTheme theme;
 
     public ReviewCard(Review review, AppTheme theme) {
+        this(review, theme, review.displayAuthor(), null);
+    }
+
+    public ReviewCard(Review review, AppTheme theme, String header, JComponent actions) {
         this.theme = theme;
+        boolean ownReview = actions != null;
         setOpaque(false);
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-        setBorder(BorderFactory.createEmptyBorder(AppMetrics.SPACE_LG, 18, AppMetrics.SPACE_LG, 18));
+        int verticalPadding = ownReview ? AppMetrics.SPACE_MD : AppMetrics.SPACE_LG;
+        setBorder(BorderFactory.createEmptyBorder(verticalPadding, 18, verticalPadding, 18));
         var p = theme.palette();
         var t = theme.type();
 
@@ -49,49 +55,67 @@ public final class ReviewCard extends JPanel {
         JPanel author = new JPanel(new BorderLayout(AppMetrics.SPACE_SM, 0));
         author.setOpaque(false);
         author.add(new Avatar(review.authorInitial(), review.authorWithdrawn()), BorderLayout.WEST);
-        JLabel name = new JLabel(review.displayAuthor());
+        JLabel name = plainLabel(header);
         name.setFont(t.label().font());
         name.setForeground(review.authorWithdrawn() ? p.text().secondary() : p.text().primary());
         top.add(author, BorderLayout.CENTER);
         author.add(name, BorderLayout.CENTER);
-        RatingStars stars = new RatingStars(RatingStars.Style.WITH_LABEL, 16, 2, theme);
+        JLabel date = new JLabel(DATE.format(review.createdAt()));
+        date.setFont(t.caption().font());
+        date.setForeground(p.text().muted());
+        if (ownReview) {
+            author.add(date, BorderLayout.EAST);
+        }
+        RatingStars stars = new RatingStars(ownReview ? RatingStars.Style.PLAIN : RatingStars.Style.WITH_LABEL,
+                16, 2, theme);
         stars.setRating(review.rating(), review.rating() + ".0");
         JPanel starWrap = new JPanel(new BorderLayout());
         starWrap.setOpaque(false);
         starWrap.add(stars, BorderLayout.CENTER);
+        if (ownReview) {
+            starWrap.add(actions, BorderLayout.EAST);
+        }
         top.add(starWrap, BorderLayout.EAST);
         add(aligned(top));
 
-        JPanel metadata = new JPanel();
-        metadata.setOpaque(false);
-        metadata.setLayout(new BoxLayout(metadata, BoxLayout.X_AXIS));
-        metadata.add(Box.createHorizontalStrut(AVATAR + AppMetrics.SPACE_SM));
-        JLabel date = new JLabel(DATE.format(review.createdAt()));
-        date.setFont(t.caption().font());
-        date.setForeground(p.text().muted());
-        metadata.add(date);
-        if (review.authorWithdrawn()) {
-            metadata.add(Box.createHorizontalStrut(AppMetrics.SPACE_SM));
-            metadata.add(new Tag("탈퇴 회원 · 리뷰 보존", Tag.Tone.NEUTRAL, theme));
+        if (!ownReview) {
+            JPanel metadata = new JPanel();
+            metadata.setOpaque(false);
+            metadata.setLayout(new BoxLayout(metadata, BoxLayout.X_AXIS));
+            metadata.add(Box.createHorizontalStrut(AVATAR + AppMetrics.SPACE_SM));
+            metadata.add(date);
+            if (review.authorWithdrawn()) {
+                metadata.add(Box.createHorizontalStrut(AppMetrics.SPACE_SM));
+                metadata.add(new Tag("탈퇴 회원 · 리뷰 보존", Tag.Tone.NEUTRAL, theme));
+            }
+            add(Box.createVerticalStrut(AppMetrics.SPACE_XS));
+            add(aligned(metadata));
         }
-        add(Box.createVerticalStrut(AppMetrics.SPACE_XS));
-        add(aligned(metadata));
 
         add(Box.createVerticalStrut(10));
-        JLabel title = new JLabel(review.title());
+        JLabel title = plainLabel(review.title());
         title.setFont(t.subheading().font());
         title.setForeground(p.text().primary());
         add(aligned(title));
 
         add(Box.createVerticalStrut(AppMetrics.NAV_GAP));
         WrappedLabel body = new WrappedLabel().followWidth();
+        body.putClientProperty("html.disable", Boolean.TRUE);
         body.setText(review.body());
         body.setFont(t.body().font());
         body.setLineHeight(t.body().lineHeight());
         body.setForeground(p.text().secondary());
         add(aligned(body));
 
-        getAccessibleContext().setAccessibleName(review.displayAuthor() + " 리뷰, 별점 " + review.rating() + "점: " + review.title());
+        String accessibleHeader = ownReview ? header : header + " 리뷰";
+        getAccessibleContext().setAccessibleName(accessibleHeader + ", 별점 " + review.rating() + "점: " + review.title());
+    }
+
+    private static JLabel plainLabel(String text) {
+        var label = new JLabel();
+        label.putClientProperty("html.disable", Boolean.TRUE);
+        label.setText(text);
+        return label;
     }
 
     private static JComponent aligned(JComponent c) {
