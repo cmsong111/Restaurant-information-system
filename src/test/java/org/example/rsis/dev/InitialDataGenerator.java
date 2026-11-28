@@ -75,9 +75,7 @@ public final class InitialDataGenerator {
         EntityManagerFactory emf = new DatabaseBootstrap(paths, PersistenceEntities.ALL).migrateOnlyUpTo("2").open();
         try {
             var tx = new JpaTransactionRunner(emf);
-            List<ImportedStoreRecord> picked = BusanFoodFixtures.loadAll();
-            new CatalogImportService(tx, new JpaStoreCatalogRepository(tx), Clock.fixed(NOW, ZoneOffset.UTC))
-                    .apply(PublicDataSource.BUSAN_FOOD, picked);
+            new SeedCatalogBuilder(tx, Clock.fixed(NOW, ZoneOffset.UTC)).build().forEach(System.out::println);
         } finally {
             emf.close();
         }

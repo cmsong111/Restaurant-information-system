@@ -78,4 +78,24 @@ public interface StoreCatalogRepository {
     void setSourceRecordLink(long sourceRecordId, Long storeId, MatchStatus status);
 
     Optional<StoreSnapshot> findStoreSnapshot(long storeId);
+
+    // ---- 같은 출처 여러 건 · 매장 병합 ----
+
+    /**
+     * 매장에 {@code LINKED}된 그 출처 레코드 중 대표(먼저 연결된 = ID가 가장 작은) 레코드 ID. 없으면 0.
+     * 같은 출처가 한 매장에 여럿 붙으면 대표만 대표값을 덮어쓰고 나머지는 빈 칸만 채운다.
+     */
+    long primarySourceRecordId(long storeId, PublicDataSource source);
+
+    /** 매장에 {@code LINKED}된 출처 레코드(ID 순). */
+    List<SourceRecordDetail> findLinkedRecords(long storeId);
+
+    /**
+     * 매장을 가리키는 모든 행을 다른 매장으로 옮긴다: 출처 레코드·메뉴·리뷰는 그대로 옮기고, 즐겨찾기·매장 관리자·관리자 수정값은
+     * 대상 매장에 같은 키가 이미 있으면 대상 쪽을 남긴다.
+     */
+    void moveStoreReferences(long fromStoreId, long toStoreId);
+
+    /** 매장을 숨긴다({@code deleted_at}). 숨긴 매장은 재동기화로 되살아나지 않는다. */
+    void hideStore(long storeId, Long hiddenBy, Instant now);
 }

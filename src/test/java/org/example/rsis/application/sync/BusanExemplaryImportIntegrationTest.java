@@ -28,7 +28,10 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** 모범음식점 실측 268건을 부산맛집 시드 539곳 위에 반영한다: 기존 매장 연결, 검토 대기, 신규 생성, 재동기화. */
+/**
+ * 모범음식점 실측 268건을 부산맛집 실측 539곳(병합 전 원본) 위에 반영한다: 기존 매장 연결, 검토 대기, 신규 생성, 재동기화.
+ * 시드(V3)에는 이미 모범음식점이 들어가 있으므로 V2까지만 적용한 빈 카탈로그에서 시작한다.
+ */
 class BusanExemplaryImportIntegrationTest {
 
     @TempDir
@@ -39,10 +42,16 @@ class BusanExemplaryImportIntegrationTest {
 
     @BeforeEach
     void setUp() {
-        emf = new DatabaseBootstrap(new AppPaths(tempDir.resolve("db"), tempDir.resolve("home")), PersistenceEntities.ALL).open();
+        emf = new DatabaseBootstrap(new AppPaths(tempDir.resolve("db"), tempDir.resolve("home")), PersistenceEntities.ALL)
+                .migrateOnlyUpTo("2").open();
         tx = new JpaTransactionRunner(emf);
         service = new CatalogImportService(tx, new JpaStoreCatalogRepository(tx),
                 Clock.fixed(Instant.parse("2026-11-28T12:00:00Z"), ZoneOffset.UTC));
+        try {
+            service.apply(PublicDataSource.BUSAN_FOOD, org.example.rsis.dev.BusanFoodFixtures.loadAll());
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     @AfterEach

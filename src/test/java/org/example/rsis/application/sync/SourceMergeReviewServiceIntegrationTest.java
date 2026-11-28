@@ -37,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** 모범음식점 실측 반영 후 남은 검토 대기 11건으로 연결·별도 유지·연결 해제·권한을 검증한다. */
+/** 부산맛집 원본(병합 전)에 모범음식점 실측을 반영해 생긴 검토 대기로 연결·별도 유지·연결 해제·권한을 검증한다. */
 class SourceMergeReviewServiceIntegrationTest {
 
     private static final Optional<UserSession> ADMIN = Optional.of(new UserSession(1, "관리자", UserSession.Role.SYSTEM_ADMIN));
@@ -49,14 +49,17 @@ class SourceMergeReviewServiceIntegrationTest {
     private EntityManagerFactory emf;
     private JpaTransactionRunner tx;
     private SourceMergeReviewService review;
+    private int pendingBefore;
 
     @BeforeEach
     void setUp() throws IOException {
-        emf = new DatabaseBootstrap(new AppPaths(tempDir.resolve("db"), tempDir.resolve("home")), PersistenceEntities.ALL).open();
+        emf = new DatabaseBootstrap(new AppPaths(tempDir.resolve("db"), tempDir.resolve("home")), PersistenceEntities.ALL).migrateOnlyUpTo("2").open();
         tx = new JpaTransactionRunner(emf);
         var clock = Clock.fixed(Instant.parse("2026-11-28T12:00:00Z"), ZoneOffset.UTC);
         var catalog = new JpaStoreCatalogRepository(tx);
-        new CatalogImportService(tx, catalog, clock).apply(PublicDataSource.BUSAN_EXEMPLARY, exemplary());
+        var importer = new CatalogImportService(tx, catalog, clock);
+        importer.apply(PublicDataSource.BUSAN_FOOD, org.example.rsis.dev.BusanFoodFixtures.loadAll());
+        pendingBefore = importer.apply(PublicDataSource.BUSAN_EXEMPLARY, exemplary()).pending();
         var accounts = new JpaLoginAccountRepository(tx);
         review = new SourceMergeReviewService(tx, new AccessGuard(accounts::findActiveRole), catalog,
                 (source, payload) -> (source == PublicDataSource.BUSAN_FOOD ? new BusanFoodResponseParser() : new BusanExemplaryResponseParser()).parseItem(payload),
@@ -72,7 +75,8 @@ class SourceMergeReviewServiceIntegrationTest {
     void listsPendingRecordsWithRecomputedCandidates() {
         var page = review.pending(ADMIN, PAGE);
 
-        assertEquals(11, page.totalCount());
+        assertEquals(pendingBefore, page.totalCount());
+        assertTrue(pendingBefore >= 5, "실측에서 검토 대기가 여러 건 생긴다");
         assertTrue(page.items().stream().allMatch(c -> c.storeId().isPresent() && c.store().isPresent()),
                 "실측 검토 대기는 모두 후보 매장이 있다");
         var first = page.items().get(0);
@@ -93,13 +97,13 @@ class SourceMergeReviewServiceIntegrationTest {
         assertEquals(SourceMergeReviewService.Outcome.LINKED, linked.outcome());
         assertEquals(2, linked.linkedSources());
         assertTrue(store(storeId).isExemplary() && store(storeId).isBusanFood());
-        assertEquals(10, review.pending(ADMIN, PAGE).totalCount());
+        assertEquals(pendingBefore - 1, review.pending(ADMIN, PAGE).totalCount());
         assertThrows(IllegalStateException.class, () -> review.link(ADMIN, candidate.recordId(), storeId), "이미 처리된 후보");
 
         review.unlink(ADMIN, candidate.recordId());
 
         assertFalse(store(storeId).isExemplary(), "연결 해제하면 배지도 내려간다");
-        assertEquals(11, review.pending(ADMIN, PAGE).totalCount());
+        assertEquals(pendingBefore, review.pending(ADMIN, PAGE).totalCount());
     }
 
     @Test

@@ -55,6 +55,7 @@ public final class StoreMatcher {
     private final Map<String, List<Entry>> byName = new HashMap<>();
     private final Map<String, List<Entry>> byPhone = new HashMap<>();
     private final Map<String, List<Entry>> byRoad = new HashMap<>();
+    private final Map<String, List<Entry>> byLooseRoad = new HashMap<>();
 
     public StoreMatcher(Collection<Candidate> candidates) {
         candidates.forEach(this::add);
@@ -63,12 +64,13 @@ public final class StoreMatcher {
     /** 이번 반영에서 새로 만든 음식점을 색인에 넣는다. */
     public void add(Candidate candidate) {
         var entry = new Entry(candidate.storeId(), StoreText.normalizeName(candidate.name()), phoneKey(candidate.phone()),
-                roadKey(candidate.roadAddress()), candidate.district(), candidate.coordinates(),
+                roadKey(candidate.roadAddress()), StoreText.looseRoadKey(candidate.roadAddress()), candidate.district(), candidate.coordinates(),
                 candidate.linkedSources().isEmpty() ? EnumSet.noneOf(PublicDataSource.class) : EnumSet.copyOf(candidate.linkedSources()));
         entries.put(entry.storeId, entry);
         index(byName, entry.name, entry);
         index(byPhone, entry.phone, entry);
         index(byRoad, entry.road, entry);
+        index(byLooseRoad, entry.looseRoad, entry);
     }
 
     /** 출처를 음식점에 연결했음을 기록한다. 같은 출처의 다음 레코드는 이 음식점과 합치지 않는다. */
@@ -83,17 +85,19 @@ public final class StoreMatcher {
         String name = StoreText.normalizeName(record.name());
         String phone = phoneKey(record.phone());
         String road = roadKey(record.roadAddress());
+        String looseRoad = StoreText.looseRoadKey(record.roadAddress());
         Set<Entry> pool = new java.util.LinkedHashSet<>();
         pool.addAll(byName.getOrDefault(name, List.of()));
         pool.addAll(byPhone.getOrDefault(phone, List.of()));
         pool.addAll(byRoad.getOrDefault(road, List.of()));
+        pool.addAll(byLooseRoad.getOrDefault(looseRoad, List.of()));
 
         List<Scored> scored = new ArrayList<>();
         for (Entry e : pool) {
             if (e.linked.contains(record.source())) {
                 continue;
             }
-            Scored s = score(e, name, phone, road, record);
+            Scored s = score(e, name, phone, road, looseRoad, record);
             if (s != null) {
                 scored.add(s);
             }
@@ -110,20 +114,23 @@ public final class StoreMatcher {
                 Optional.of(BigDecimal.valueOf(best.points).setScale(2)), basis);
     }
 
-    private static Scored score(Entry e, String name, String phone, String road, ImportedStoreRecord r) {
+    private static Scored score(Entry e, String name, String phone, String road, String looseRoad, ImportedStoreRecord r) {
         boolean nameEq = !name.isEmpty() && name.equals(e.name);
         boolean nameSimilar = nameEq || (name.length() >= 2 && e.name.length() >= 2
                 && (name.contains(e.name) || e.name.contains(name)));
         boolean phoneEq = !phone.isEmpty() && phone.equals(e.phone);
         boolean roadEq = !road.isEmpty() && road.equals(e.road);
+        boolean looseRoadEq = !looseRoad.isEmpty() && looseRoad.equals(e.looseRoad);
         boolean near = r.coordinates().isPresent() && e.coordinates.isPresent()
                 && distanceMeters(r.coordinates().get(), e.coordinates.get()) <= NEAR_METERS;
         boolean sameDistrict = r.district().isEmpty() || e.district.isEmpty() || r.district().equals(e.district);
 
         if (nameEq && (phoneEq || roadEq)) return new Scored(e.storeId, Kind.LINK, 95, phoneEq ? "상호·전화 일치" : "상호·도로명 주소 일치");
         if (nameEq && near) return new Scored(e.storeId, Kind.LINK, 90, "상호 일치 · 50m 이내");
+        if (nameEq && looseRoadEq) return new Scored(e.storeId, Kind.LINK, 90, "상호 일치 · 같은 길 같은 번지대");
         if (nameSimilar && phoneEq) return new Scored(e.storeId, Kind.LINK, 90, "상호 포함 · 전화 일치");
         if (nameSimilar && (roadEq || near)) return new Scored(e.storeId, Kind.REVIEW, 80, roadEq ? "상호 포함 · 도로명 주소 일치" : "상호 포함 · 50m 이내");
+        if (nameSimilar && looseRoadEq) return new Scored(e.storeId, Kind.REVIEW, 75, "상호 포함 · 같은 길 같은 번지대");
         if (phoneEq && roadEq) return new Scored(e.storeId, Kind.REVIEW, 75, "전화·도로명 주소 일치 · 상호 다름");
         if (nameEq && sameDistrict) return new Scored(e.storeId, Kind.REVIEW, 70, "상호만 일치");
         return null;
@@ -167,16 +174,18 @@ public final class StoreMatcher {
         final String name;
         final String phone;
         final String road;
+        final String looseRoad;
         final Optional<BusanDistrict> district;
         final Optional<GeoPoint> coordinates;
         final Set<PublicDataSource> linked;
 
-        Entry(long storeId, String name, String phone, String road, Optional<BusanDistrict> district,
+        Entry(long storeId, String name, String phone, String road, String looseRoad, Optional<BusanDistrict> district,
               Optional<GeoPoint> coordinates, Set<PublicDataSource> linked) {
             this.storeId = storeId;
             this.name = name;
             this.phone = phone;
             this.road = road;
+            this.looseRoad = looseRoad;
             this.district = district;
             this.coordinates = coordinates;
             this.linked = linked;

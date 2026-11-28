@@ -71,7 +71,7 @@ class PublicDataSyncServiceIntegrationTest {
                     .map(url -> url.queryParameter("pageNo")).toList());
             assertTrue(fixture.requested.stream().allMatch(url -> TEST_KEY.equals(url.queryParameter("serviceKey"))));
             assertEquals("json", fixture.requested.get(0).queryParameter("resultType"));
-            assertEquals(541, fixture.storeCount());
+            assertEquals(fixture.baseline + 2, fixture.storeCount());
 
             fixture.server.enqueue(response(1, 2, "901111"));
             fixture.server.enqueue(response(2, 2, "901112"));
@@ -82,7 +82,7 @@ class PublicDataSyncServiceIntegrationTest {
             assertTrue(history.lastSuccess().containsKey(SOURCE));
             assertTrue(history.runs().items().stream().allMatch(row ->
                     row.endpoint().equals("https://apis.data.go.kr/6260000/FoodService/getFoodKr")));
-            assertEquals(541, fixture.storeCount());
+            assertEquals(fixture.baseline + 2, fixture.storeCount());
         }
     }
 
@@ -96,7 +96,7 @@ class PublicDataSyncServiceIntegrationTest {
             var failed = fixture.service.history(HISTORY).runs().items().get(0);
             assertEquals(SyncRun.Status.FAILED, failed.status());
             assertEquals(SyncIssue.HTTP_429.message(), failed.error().orElseThrow());
-            assertEquals(539, fixture.storeCount());
+            assertEquals(fixture.baseline, fixture.storeCount());
             assertNotNull(fixture.server.takeRequest(2, TimeUnit.SECONDS));
             assertNotNull(fixture.server.takeRequest(2, TimeUnit.SECONDS));
 
@@ -111,13 +111,13 @@ class PublicDataSyncServiceIntegrationTest {
             fixture.service.cancel(SOURCE, ADMIN);
             assertEquals(PublicDataSyncService.Phase.CANCELLED, fixture.end().phase());
             assertEquals(SyncRun.Status.CANCELLED, fixture.service.history(HISTORY).runs().items().get(0).status());
-            assertEquals(539, fixture.storeCount());
+            assertEquals(fixture.baseline, fixture.storeCount());
 
             fixture.server.enqueue(response(1, 2, "901111"));
             fixture.server.enqueue(response(2, 2, "901111"));
             fixture.service.start(SOURCE, ADMIN);
             assertEquals(SyncIssue.INVALID_RESPONSE, fixture.end().issue().orElseThrow());
-            assertEquals(539, fixture.storeCount());
+            assertEquals(fixture.baseline, fixture.storeCount());
             assertTrue(fixture.service.history(HISTORY).lastSuccess().isEmpty());
         }
     }
@@ -186,7 +186,7 @@ class PublicDataSyncServiceIntegrationTest {
             assertEquals(PublicDataSyncService.Phase.SUCCESS, done.phase());
             assertEquals(4, done.received(), "걸러 낸 항목과 중복 항목도 받은 건수에 포함한다");
             assertEquals(new SyncRun.Counts(2, 0, 0, 0), done.counts());
-            assertEquals(541, fixture.storeCount());
+            assertEquals(fixture.baseline + 2, fixture.storeCount());
         }
     }
 
@@ -199,7 +199,7 @@ class PublicDataSyncServiceIntegrationTest {
             assertTrue(fixture.service.start(PublicDataSource.BUSAN_EXEMPLARY, ADMIN));
 
             assertEquals(SyncIssue.INVALID_RESPONSE, fixture.awaitFinal(PublicDataSource.BUSAN_EXEMPLARY).issue().orElseThrow());
-            assertEquals(539, fixture.storeCount());
+            assertEquals(fixture.baseline, fixture.storeCount());
         }
     }
 
@@ -277,6 +277,8 @@ class PublicDataSyncServiceIntegrationTest {
         private final java.util.concurrent.atomic.AtomicReference<String> token =
                 new java.util.concurrent.atomic.AtomicReference<>(TEST_KEY);
         private final PublicDataSyncService service;
+        /** 시드 매장 수. 동기화로 늘어난 매장만 비교한다. */
+        private final long baseline;
 
         private Fixture() throws Exception {
             this(http -> List.of(new DatagoProvider(SOURCE, QuerySpec.DATAGO, new PublicDataProvider.PagingPolicy(100, 10_000, false),
@@ -300,6 +302,7 @@ class PublicDataSyncServiceIntegrationTest {
                     source -> token.get(), new AccessGuard(accounts::findActiveRole), tx,
                     new CatalogImportService(tx, new JpaStoreCatalogRepository(tx), clock), new JpaSyncRunRepository(tx),
                     reads, writes, clock, progress::add);
+            baseline = storeCount();
         }
 
         private PublicDataSyncService.Progress end() throws InterruptedException {

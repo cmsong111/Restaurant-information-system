@@ -21,7 +21,14 @@ public enum PublicDataSource {
             "getTblFnrstrnStusInfo",
             "https://www.data.go.kr/data/15034029/openapi.do",
             "admin.data.api.busan-exemplary.token", "RSIS_DATAGO_BUSAN_EXEMPLARY_KEY",
-            Certification.EXEMPLARY, ImportPolicy.CREATE_OR_ENRICH);
+            Certification.EXEMPLARY, ImportPolicy.CREATE_OR_ENRICH),
+    BUSAN_KIDS_CARD(
+            "BUSAN_KIDS_CARD_LIST", "15102055", "아동급식카드 가맹점", "부산광역시",
+            "https://api.odcloud.kr/api/15102055/v1",
+            "uddi:24e48502-f670-43bb-a236-aff75635dc3b",
+            "https://www.data.go.kr/data/15102055/fileData.do",
+            "admin.data.api.busan-kids-card.token", "RSIS_DATAGO_BUSAN_KIDS_CARD_KEY",
+            Certification.KIDS_CARD, ImportPolicy.ENRICH_EXISTING_ONLY);
 
     private final String operationCode;
     private final String datasetId;

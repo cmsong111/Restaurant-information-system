@@ -13,7 +13,6 @@ import org.example.rsis.domain.sync.ImportedStorePage;
 import org.example.rsis.domain.sync.ImportedStoreRecord;
 import org.example.rsis.domain.sync.PublicDataSource;
 
-import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -37,17 +36,13 @@ import java.util.Optional;
  * 반복되는데, 이 키로 같은 가게가 같은 키가 되어 동기화 정책(중복 키 건너뜀)으로 한 번만 반영된다.
  *
  * <p>항목 매핑: {@code bsnsNm} → 상호, {@code addrRoad}/{@code addrJibun} → 도로명/지번 주소, {@code gugun} → 구·군,
- * {@code tel} → 전화, {@code menu} → 대표 메뉴, {@code lat}/{@code lng}(문자열) → 좌표(부산 범위 밖이면 버림),
- * {@code bsnsCond}(없으면 {@code bsnsSector}) → 업종, {@code dataDay} → 출처 기준일. {@code specDate}(지정일)·
+ * {@code tel} → 전화(국내 형식), {@code menu} → 대표 메뉴, {@code lat}/{@code lng}(문자열) → 좌표(부산 범위 밖이면 버림),
+ * {@code bsnsCond}(없으면 {@code bsnsSector}) → 업종, {@code dataDay} → 출처 기준일, {@code specDate}(지정일) → 소개 문구.
  * {@code ovrdDate}는 원본 payload에만 남긴다.
  */
 public final class BusanExemplaryResponseParser implements DatagoResponseParser {
 
     private static final ZoneId SEOUL = ZoneId.of("Asia/Seoul");
-    private static final BigDecimal MIN_LAT = new BigDecimal("34.8");
-    private static final BigDecimal MAX_LAT = new BigDecimal("35.5");
-    private static final BigDecimal MIN_LNG = new BigDecimal("128.7");
-    private static final BigDecimal MAX_LNG = new BigDecimal("129.4");
 
     @Override
     public PublicDataSource source() {
@@ -137,9 +132,9 @@ public final class BusanExemplaryResponseParser implements DatagoResponseParser 
                 road,
                 jibun,
                 district,
-                field(item, "tel"),
+                StoreText.formatPhone(field(item, "tel")),
                 null,
-                null,
+                description(field(item, "specDate")),
                 menu,
                 coordinates(item),
                 null,
@@ -175,13 +170,13 @@ public final class BusanExemplaryResponseParser implements DatagoResponseParser 
     }
 
     private static Optional<GeoPoint> coordinates(JsonNode item) {
-        BigDecimal lat = DatagoJson.decimal(item.path("lat"));
-        BigDecimal lng = DatagoJson.decimal(item.path("lng"));
-        if (lat == null || lng == null || lat.compareTo(MIN_LAT) < 0 || lat.compareTo(MAX_LAT) > 0
-                || lng.compareTo(MIN_LNG) < 0 || lng.compareTo(MAX_LNG) > 0) {
-            return Optional.empty();
-        }
-        return GeoPoint.ofNullable(lat, lng);
+        return GeoPoint.inBusan(DatagoJson.decimal(item.path("lat")), DatagoJson.decimal(item.path("lng")));
+    }
+
+    /** 출처가 준 사실(지정일)만으로 쓴 소개. 출처에 소개 문구가 없어 상세 화면이 비지 않게 한다. */
+    static String description(String specDate) {
+        return specDate == null ? "부산광역시 구·군 지정 모범음식점입니다."
+                : "부산광역시 구·군 지정 모범음식점입니다. (지정일 " + specDate + ")";
     }
 
     private static Optional<Instant> dataDay(String value) {

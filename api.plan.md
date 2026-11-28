@@ -10,15 +10,28 @@
 
 | `PublicDataSource` | 데이터셋 | 배지 | 반영 정책 | 상태 |
 | --- | --- | --- | --- | --- |
-| `BUSAN_FOOD` | [부산맛집정보 `15063472`](https://www.data.go.kr/data/15063472/openapi.do) | `is_busan_food` | `CREATE_OR_ENRICH` | ✅ 등록 · 시드 V3(539건) · 실측 파서 |
-| `BUSAN_EXEMPLARY` | [구·군 모범음식점 `15034029`](https://www.data.go.kr/data/15034029/openapi.do) | `is_exemplary` | `CREATE_OR_ENRICH` | ✅ 등록 · 실측 268건(키 241개) 파서 |
-| `BUSAN_GOOD_PRICE` | [착한가격업소 `15004512`](https://www.data.go.kr/data/15004512/openapi.do) | `is_good_price` | `CREATE_OR_ENRICH` | ⬜ 미실측 |
-| `BUSAN_GOOD_PRICE_MENU` | [착한가격업소 메뉴 `15145474`](https://www.data.go.kr/data/15145474/openapi.do) | (`MENU_ITEM` 보강) | 별도 흐름 | ⬜ 선택 |
-| `BUSAN_KIDS_CARD` | [아동급식카드 가맹점 `15102055`](https://www.data.go.kr/data/15102055/fileData.do) | `is_kids_card` | `ENRICH_EXISTING_ONLY` | ⬜ 미실측 |
+| `BUSAN_FOOD` | [부산맛집정보 `15063472`](https://www.data.go.kr/data/15063472/openapi.do) | `is_busan_food` | `CREATE_OR_ENRICH` | ✅ 등록 · 실측 539건(출처 내 중복 95건 병합 → 444곳) |
+| `BUSAN_EXEMPLARY` | [구·군 모범음식점 `15034029`](https://www.data.go.kr/data/15034029/openapi.do) | `is_exemplary` | `CREATE_OR_ENRICH` | ✅ 등록 · 실측 268건(키 241개) |
+| `BUSAN_KIDS_CARD` | [아동급식카드 가맹점 `15102055`](https://www.data.go.kr/data/15102055/fileData.do) | `is_kids_card` | `ENRICH_EXISTING_ONLY` | ✅ 등록 · 실측 34,685건(음식점·기존 매장 일치분만 412곳 배지) |
+| `BUSAN_GOOD_PRICE` | [착한가격업소 `15004512`](https://www.data.go.kr/data/15004512/openapi.do) | `is_good_price` | `CREATE_OR_ENRICH` | ⛔ 현재 키 미등록(게이트웨이 30) → 활용신청 필요 |
+| `BUSAN_GOOD_PRICE_MENU` | [착한가격업소 메뉴 `15145474`](https://www.data.go.kr/data/15145474/openapi.do) | (`MENU_ITEM` 보강) | 별도 흐름 | ⛔ 현재 키 미등록(게이트웨이 30) → 활용신청 필요 |
 | `MOIS_GENERAL_RESTAURANT` | [행정안전부 일반음식점 `15154916`](https://www.data.go.kr/data/15154916/openapi.do) | `business_status` | `ENRICH_EXISTING_ONLY` | ⬜ 2순위 |
 
-모범음식점 실측 반영 결과(부산맛집 시드 539곳 위, `BusanExemplaryImportIntegrationTest`):
-원본 268건 → 동구 반복 제거 후 키 241개 → **자동 연결 29 · 검토 대기 11 · 신규 201**, 재동기화 시 241건 모두 변경 없음.
+### 초기 데이터(V3) 구성 — 2026-11-28 실측 + 큐레이션
+
+`InitialDataGenerator`가 `SeedCatalogBuilder`로 운영과 같은 반영·병합 서비스를 써서 만든다. 큐레이션은 `src/test/resources/seed/store-curation.txt`.
+
+| 단계 | 결과 |
+| --- | --- |
+| 부산맛집 539건 반영 | 539곳 |
+| 출처 내 중복 병합(`MERGE` 80그룹) | 95건 병합 → 444곳. 예: "1969부원동칼국수 남포본점 ↔ 1969 부원동 칼국수", 합천국밥집 ×3. 남길 레코드가 그 출처의 대표 |
+| 모범음식점 241키 | 자동 연결 36 · 신규 201 · 검토 대기 4 → 큐레이션 연결 3, 별도 1 |
+| 아동급식카드 34,685건 | 비음식점·미일치 30,517 건너뜀 · 자동 연결 362 · 검토 대기 65 → 큐레이션 연결 50, 거절 15 |
+| 업종·대표메뉴 보완(`CATEGORY`·`MENU`) | 출처 소개 문구로 확인한 업종 8곳, 대표 메뉴 9곳 |
+| 최종 | **매장 646곳 · 출처 레코드 1,207건 · 검토 대기 0** · 배지 부산맛집 444 / 모범 241 / 아동급식 412 |
+
+데이터 정리 규칙: 전화번호 국내 형식(`82…` → `0…`, 하이픈), 영문 지도식 주소 꼬리(", Busan, 48099, 대한민국") 제거, 부산 범위 밖 좌표 버림.
+남은 빈 값: 영업시간 232곳(모범음식점 단독 매장 등 — 영업시간을 주는 출처 없음), 업종 ETC 14곳(태국·베트남·비건·뷔페 등 분류 없음), 대체 이미지 221곳.
 
 ---
 

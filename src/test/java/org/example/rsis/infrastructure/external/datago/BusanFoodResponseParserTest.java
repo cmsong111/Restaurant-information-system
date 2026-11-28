@@ -115,7 +115,7 @@ class BusanFoodResponseParserTest {
         assertEquals(539, all.size());
         assertEquals(539, new HashSet<>(all.stream().map(ImportedStoreRecord::externalKey).toList()).size());
         assertTrue(all.stream().allMatch(r -> r.district().isPresent()), "모든 항목의 구·군을 알아낼 수 있어야 한다");
-        assertTrue(all.stream().allMatch(r -> r.coordinates().isPresent()));
+        assertEquals(538, all.stream().filter(r -> r.coordinates().isPresent()).count(), "위·경도가 같은 값으로 들어온 1건(UC_SEQ 1630)은 버린다");
         assertFalse(all.stream().allMatch(r -> r.category() == FoodType.ETC), "업종 추정이 동작해야 한다");
     }
 

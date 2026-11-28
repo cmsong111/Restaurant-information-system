@@ -12,6 +12,7 @@ public enum ApiCredential {
     DATAGO_COMMON("공공데이터포털 공통 인증키", "ODCLOUD_API_KEY", "admin.data.api.datago.token", "DATA", null),
     BUSAN_FOOD(PublicDataSource.BUSAN_FOOD),
     BUSAN_EXEMPLARY(PublicDataSource.BUSAN_EXEMPLARY),
+    BUSAN_KIDS_CARD(PublicDataSource.BUSAN_KIDS_CARD),
     KAKAO_MAP("카카오 지도 JavaScript 키", "KAKAO_JS_KEY", "admin.data.api.kakao-map.js_key", "MAP", null);
 
     private final String label;

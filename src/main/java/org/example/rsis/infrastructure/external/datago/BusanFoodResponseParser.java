@@ -95,7 +95,7 @@ public final class BusanFoodResponseParser implements DatagoResponseParser {
         if (name == null) {
             throw new DatagoRemoteErrorException(Origin.MALFORMED, "MISSING_NAME", "상호가 없는 항목: UC_SEQ " + externalKey);
         }
-        String address = join(field(item, "ADDR1"), field(item, "ADDR2"));
+        String address = StoreText.cleanAddress(join(field(item, "ADDR1"), field(item, "ADDR2")));
         Optional<BusanDistrict> district = BusanDistrict.fromText(field(item, "GUGUN_NM"))
                 .or(() -> BusanDistrict.fromText(address));
         String menu = field(item, "RPRSNTV_MENU");
@@ -108,11 +108,11 @@ public final class BusanFoodResponseParser implements DatagoResponseParser {
                 address,
                 null,
                 district,
-                field(item, "CNTCT_TEL"),
+                StoreText.formatPhone(field(item, "CNTCT_TEL")),
                 field(item, "USAGE_DAY_WEEK_AND_TIME"),
                 field(item, "ITEMCNTNTS"),
                 menu,
-                GeoPoint.ofNullable(DatagoJson.decimal(item.path("LAT")), DatagoJson.decimal(item.path("LNG"))),
+                GeoPoint.inBusan(DatagoJson.decimal(item.path("LAT")), DatagoJson.decimal(item.path("LNG"))),
                 field(item, "MAIN_IMG_THUMB"),
                 FoodTypeClassifier.classify(name, menu),
                 Optional.empty(),

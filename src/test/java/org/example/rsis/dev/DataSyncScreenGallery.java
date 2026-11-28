@@ -78,10 +78,13 @@ public final class DataSyncScreenGallery {
         ExecutorService reads = Executors.newSingleThreadExecutor();
         ExecutorService writes = Executors.newSingleThreadExecutor();
         try (EntityManagerFactory emf = new DatabaseBootstrap(new AppPaths(tmp.resolve("db"), tmp.resolve("home")),
-                PersistenceEntities.ALL).open()) {
+                PersistenceEntities.ALL).migrateOnlyUpTo("2").open()) {
             var tx = new JpaTransactionRunner(emf);
             var catalog = new JpaStoreCatalogRepository(tx);
-            new CatalogImportService(tx, catalog, Clock.systemUTC()).apply(PublicDataSource.BUSAN_EXEMPLARY, exemplary());
+            // 시드에는 검토 대기가 없으므로 부산맛집 원본(병합 전)에 모범음식점을 반영해 검토 대기를 만든다.
+            var seedImporter = new CatalogImportService(tx, catalog, Clock.systemUTC());
+            seedImporter.apply(PublicDataSource.BUSAN_FOOD, BusanFoodFixtures.loadAll());
+            seedImporter.apply(PublicDataSource.BUSAN_EXEMPLARY, exemplary());
             var access = new AccessGuard(new JpaLoginAccountRepository(tx)::findActiveRole);
             var transport = new DatagoTransport(new OkHttpClient());
             List<PublicDataProvider> providers = List.of(

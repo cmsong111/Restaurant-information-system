@@ -15,6 +15,26 @@ public record GeoPoint(BigDecimal latitude, BigDecimal longitude) {
         }
     }
 
+    private static final BigDecimal BUSAN_MIN_LAT = new BigDecimal("34.8");
+    private static final BigDecimal BUSAN_MAX_LAT = new BigDecimal("35.5");
+    private static final BigDecimal BUSAN_MIN_LNG = new BigDecimal("128.7");
+    private static final BigDecimal BUSAN_MAX_LNG = new BigDecimal("129.4");
+
+    /** 부산광역시를 넉넉히 감싼 범위(위도 34.8~35.5, 경도 128.7~129.4) 안인가. */
+    public boolean inBusan() {
+        return latitude.compareTo(BUSAN_MIN_LAT) >= 0 && latitude.compareTo(BUSAN_MAX_LAT) <= 0
+                && longitude.compareTo(BUSAN_MIN_LNG) >= 0 && longitude.compareTo(BUSAN_MAX_LNG) <= 0;
+    }
+
+    /** 부산 범위 안의 좌표만. 위·경도가 뒤바뀌거나 같은 값이 두 번 들어온 출처 오류를 걸러 낸다. */
+    public static Optional<GeoPoint> inBusan(BigDecimal latitude, BigDecimal longitude) {
+        try {
+            return ofNullable(latitude, longitude).filter(GeoPoint::inBusan);
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
+    }
+
     /** 둘 중 하나라도 없거나 0이면(출처의 결측 표기) 빈 값. */
     public static Optional<GeoPoint> ofNullable(BigDecimal latitude, BigDecimal longitude) {
         if (latitude == null || longitude == null

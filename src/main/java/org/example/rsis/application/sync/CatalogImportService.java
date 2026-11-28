@@ -89,7 +89,9 @@ public final class CatalogImportService {
                     } else {
                         catalog.updateSourceRecord(known.id(), record, now);
                         if (known.matchStatus() == MatchStatus.LINKED && known.storeId() != null) {
-                            applyValues(known.storeId(), record, now);
+                            // 같은 출처가 한 매장에 여럿 붙어 있으면(병합한 중복) 대표 레코드만 덮어쓰고 나머지는 빈 칸만 채운다.
+                            boolean primary = catalog.primarySourceRecordId(known.storeId(), source) == known.id();
+                            applyValues(known.storeId(), record, now, !primary);
                         }
                         counter.updated++;
                     }
@@ -111,7 +113,7 @@ public final class CatalogImportService {
             case LINK -> {
                 long storeId = match.storeId().orElseThrow();
                 catalog.insertSourceRecord(record, storeId, MatchStatus.LINKED, match.confidence().orElse(null), now);
-                applyValues(storeId, record, now);
+                applyValues(storeId, record, now, false);
                 catalog.refreshCertifications(storeId);
                 matcher.link(storeId, source);
                 counter.linked++;
@@ -135,11 +137,16 @@ public final class CatalogImportService {
         }
     }
 
-    private void applyValues(long storeId, ImportedStoreRecord record, Instant now) {
+    private void applyValues(long storeId, ImportedStoreRecord record, Instant now, boolean blankOnly) {
         catalog.findStoreState(storeId)
                 .filter(state -> !state.deleted())
-                .ifPresent(state -> catalog.writeStoreFields(storeId, record,
-                        values.fieldsToWrite(record, state.blank(), state.overridden(), state.linkedSources()), now));
+                .ifPresent(state -> {
+                    var fields = values.fieldsToWrite(record, state.blank(), state.overridden(), state.linkedSources());
+                    if (blankOnly) {
+                        fields.retainAll(state.blank());
+                    }
+                    catalog.writeStoreFields(storeId, record, fields, now);
+                });
     }
 
     private static final class Counter {

@@ -211,6 +211,62 @@ public final class JpaStoreCatalogRepository implements StoreCatalogRepository {
                         s.getDeletedAt() != null, linkedSources(storeId)));
     }
 
+    @Override
+    public long primarySourceRecordId(long storeId, PublicDataSource source) {
+        Long id = em().createQuery("""
+                        select min(r.id) from StoreSourceRecordEntity r
+                        where r.storeId = :store and r.sourceCode = :source and r.matchStatus = 'LINKED'""", Long.class)
+                .setParameter("store", storeId).setParameter("source", source.sourceCode())
+                .getSingleResult();
+        return id == null ? 0 : id;
+    }
+
+    @Override
+    public List<SourceRecordDetail> findLinkedRecords(long storeId) {
+        return em().createQuery("""
+                        select r from StoreSourceRecordEntity r
+                        where r.storeId = :store and r.matchStatus = 'LINKED' order by r.id""", StoreSourceRecordEntity.class)
+                .setParameter("store", storeId)
+                .getResultList().stream()
+                .map(JpaStoreCatalogRepository::detail)
+                .flatMap(Optional::stream)
+                .toList();
+    }
+
+    @Override
+    public void moveStoreReferences(long fromStoreId, long toStoreId) {
+        var em = em();
+        em.flush();
+        // 도메인 간 물리 FK가 없는 논리 참조라 애플리케이션이 같은 트랜잭션에서 옮긴다.
+        for (String table : List.of("STORE_SOURCE_RECORD", "MENU_ITEM", "REVIEW")) {
+            em.createNativeQuery("UPDATE " + table + " SET store_id = :to WHERE store_id = :from")
+                    .setParameter("to", toStoreId).setParameter("from", fromStoreId).executeUpdate();
+        }
+        moveKeyed(em, "USER_BOOKMARK", "user_id", fromStoreId, toStoreId);
+        moveKeyed(em, "STORE_MANAGER", "user_id", fromStoreId, toStoreId);
+        moveKeyed(em, "STORE_OVERRIDE", "field_name", fromStoreId, toStoreId);
+        em.clear();
+    }
+
+    /** {@code (store_id, key)}가 기본키인 표: 대상에 같은 키가 있으면 옮길 쪽을 지우고 나머지를 옮긴다. */
+    private static void moveKeyed(EntityManager em, String table, String key, long from, long to) {
+        em.createNativeQuery("DELETE FROM " + table + " f WHERE f.store_id = :from AND EXISTS "
+                        + "(SELECT 1 FROM " + table + " t WHERE t.store_id = :to AND t." + key + " = f." + key + ")")
+                .setParameter("from", from).setParameter("to", to).executeUpdate();
+        em.createNativeQuery("UPDATE " + table + " SET store_id = :to WHERE store_id = :from")
+                .setParameter("to", to).setParameter("from", from).executeUpdate();
+    }
+
+    @Override
+    public void hideStore(long storeId, Long hiddenBy, Instant now) {
+        StoreEntity store = em().find(StoreEntity.class, storeId);
+        if (store != null && store.getDeletedAt() == null) {
+            store.setDeletedAt(now);
+            store.setDeletedBy(hiddenBy);
+            store.setUpdatedAt(now);
+        }
+    }
+
     private static Optional<SourceRecordDetail> detail(StoreSourceRecordEntity r) {
         return SourceLink.sourceOf(r.getSourceCode()).map(source -> new SourceRecordDetail(r.getId(), r.getStoreId(), source,
                 r.getExternalKey(), MatchStatus.valueOf(r.getMatchStatus()), Optional.ofNullable(r.getMatchConfidence()),

@@ -56,13 +56,16 @@ class MergeReviewControllerTest {
     private EdtStateStore<Optional<UserSession>> session;
     private MergeReviewController controller;
     private final AtomicInteger catalogChanges = new AtomicInteger();
+    private int pendingBefore;
 
     @BeforeEach
     void setUp() throws Exception {
-        emf = new DatabaseBootstrap(new AppPaths(tempDir.resolve("db"), tempDir.resolve("home")), PersistenceEntities.ALL).open();
+        emf = new DatabaseBootstrap(new AppPaths(tempDir.resolve("db"), tempDir.resolve("home")), PersistenceEntities.ALL).migrateOnlyUpTo("2").open();
         var tx = new JpaTransactionRunner(emf);
         var catalog = new JpaStoreCatalogRepository(tx);
-        new CatalogImportService(tx, catalog, Clock.systemUTC()).apply(PublicDataSource.BUSAN_EXEMPLARY, exemplary());
+        var importer = new CatalogImportService(tx, catalog, Clock.systemUTC());
+        importer.apply(PublicDataSource.BUSAN_FOOD, org.example.rsis.dev.BusanFoodFixtures.loadAll());
+        pendingBefore = importer.apply(PublicDataSource.BUSAN_EXEMPLARY, exemplary()).pending();
         var review = new SourceMergeReviewService(tx, new AccessGuard(new JpaLoginAccountRepository(tx)::findActiveRole), catalog,
                 (source, payload) -> (source == PublicDataSource.BUSAN_FOOD ? new BusanFoodResponseParser()
                         : new BusanExemplaryResponseParser()).parseItem(payload),
@@ -89,7 +92,7 @@ class MergeReviewControllerTest {
     @Test
     void linkAndUnlinkUpdateTheCardInPlace() throws Exception {
         var first = onEdt(() -> store.current().items().get(0));
-        assertEquals(11, onEdt(() -> store.current().total()));
+        assertEquals(pendingBefore, onEdt(() -> store.current().total()));
         assertEquals(MergeReviewController.PAGE_SIZE, onEdt(() -> store.current().items().size()));
 
         SwingUtilities.invokeAndWait(() -> controller.link(first.candidate().recordId()));
@@ -97,7 +100,7 @@ class MergeReviewControllerTest {
 
         assertEquals(first.candidate().storeId(), linked.items().get(0).storeId());
         assertEquals(2, linked.items().get(0).linkedSources());
-        assertEquals(10, linked.total());
+        assertEquals(pendingBefore - 1, linked.total());
         assertTrue(linked.message().isEmpty());
         assertEquals(1, catalogChanges.get(), "연결하면 탐색·추천 목록에 알린다");
 
@@ -114,7 +117,7 @@ class MergeReviewControllerTest {
         var done = await(s -> s.items().get(1).status() == MergeReviewController.Status.SEPARATED);
 
         assertTrue(done.items().get(1).storeId().isPresent());
-        assertEquals(10, done.total());
+        assertEquals(pendingBefore - 1, done.total());
     }
 
     @Test

@@ -40,6 +40,7 @@ import org.example.rsis.domain.account.UserSession;
 import org.example.rsis.domain.sync.PublicDataSource;
 import org.example.rsis.infrastructure.external.datago.BusanExemplaryResponseParser;
 import org.example.rsis.infrastructure.external.datago.BusanFoodResponseParser;
+import org.example.rsis.infrastructure.external.datago.BusanKidsCardResponseParser;
 import org.example.rsis.infrastructure.external.datago.DatagoProvider;
 import org.example.rsis.infrastructure.external.datago.DatagoTransport;
 import org.example.rsis.infrastructure.external.datago.QuerySpec;
@@ -366,7 +367,9 @@ public final class RsisApplication {
                 new DatagoProvider(PublicDataSource.BUSAN_FOOD, QuerySpec.DATAGO,
                         new PublicDataProvider.PagingPolicy(100, 10_000, false), new BusanFoodResponseParser(), transport),
                 new DatagoProvider(PublicDataSource.BUSAN_EXEMPLARY, QuerySpec.DATAGO,
-                        new PublicDataProvider.PagingPolicy(100, 10_000, true), new BusanExemplaryResponseParser(), transport));
+                        new PublicDataProvider.PagingPolicy(100, 10_000, true), new BusanExemplaryResponseParser(), transport),
+                new DatagoProvider(PublicDataSource.BUSAN_KIDS_CARD, QuerySpec.ODCLOUD,
+                        new PublicDataProvider.PagingPolicy(1000, 50_000, true), new BusanKidsCardResponseParser(), transport));
     }
 
     private static String readLocalSetting(JpaTransactionRunner tx, String key) {
