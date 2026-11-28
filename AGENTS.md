@@ -122,8 +122,9 @@ java -jar ".\build\libs\restaurant-information-system-2.0.0-SNAPSHOT-all.jar"
 - **스키마 & 초기화**:
   - 스키마와 기본값의 원본은 Flyway SQL 마이그레이션(`src/main/resources/db/migration/V{번호}__{설명}.sql`)이다. [docs/rsis-tobe.erd.json](./docs/rsis-tobe.erd.json)(경량화 10테이블)은 설계 문서이며, 스키마를 바꿀 때 ERD·마이그레이션·Entity를 함께 갱신한다.
   - 부팅 시 Flyway `migrate` 후 Hibernate는 `hibernate.hbm2ddl.auto=validate`로만 연다(`create`/`update` 금지). 마이그레이션 실패, 검증 실패, 잠김/쓰기 불가 시 오류와 DB 경로를 명확히 표시한다.
-  - **커밋된 마이그레이션 파일은 수정하지 않는다.** 변경은 새 버전 파일로 추가하고, 기본값 마이그레이션은 사용자가 바꾼 값을 덮어쓰지 않도록 새 키만 `INSERT`한다. 앱 코드에서 Flyway `clean`/`repair`를 호출하지 않는다.
-  - 마이그레이션에는 `SYS_PROPS` 시스템 기본값 등 최소 데이터만 두고 음식점·계정 샘플은 넣지 않는다. 정적 공공 API 스펙(기본 URL·상대 경로·HTTP 메서드·파서·토큰 키)은 DB가 아닌 코드(`PublicDataSource` enum + Retrofit2 인터페이스)에서 단일 관리한다.
+  - **마이그레이션 구성**: `V1__create_schema.sql`(스키마) / `V2__seed_required.sql`(`SYS_PROPS` 시스템 기본값 + 기본 `admin` 계정) / `V3__seed_stores.sql`(부산맛집 실측 매장·출처 레코드) / `V4__seed_menus.sql`(메뉴) / `V5__seed_reviews.sql`(샘플 계정 user1~50·리뷰). V3~V5는 `InitialDataGenerator`(`.\gradlew.bat generateInitialData`)가 생성하므로 손으로 고치지 않는다. 시드 파일은 직접 넣은 ID 다음 값으로 해당 테이블 IDENTITY를 `RESTART`한다.
+  - **커밋된 마이그레이션 파일은 수정하지 않는다.** (2026-11-28 V1~V5 재구성은 로컬 DB 초기화를 전제로 한 1회 예외다.) 변경은 새 버전 파일로 추가하고, 기본값 마이그레이션은 사용자가 바꾼 값을 덮어쓰지 않도록 새 키만 `INSERT`한다. 앱 코드에서 Flyway `clean`/`repair`를 호출하지 않는다.
+  - 초기 구축용 실측 공공데이터(매장·메뉴)와 샘플 계정·리뷰는 시드 마이그레이션에 넣는다. 시드 매장은 `STORE_SOURCE_RECORD`(출처 키·해시)를 함께 넣어 이후 실제 동기화가 중복 없이 이어서 갱신하게 한다. 정적 공공 API 스펙(기본 URL·상대 경로·HTTP 메서드·파서·토큰 키)은 DB가 아닌 코드(`PublicDataSource` enum + Retrofit2 인터페이스)에서 단일 관리한다.
 - **데이터 소유권 및 FK 경계**:
   - `STORE`(검색용 대표값)와 `STORE_SOURCE_RECORD`(출처별 원천값)를 분리하고, 재동기화가 `STORE_OVERRIDE`(관리자 수정)나 사용자 리뷰·메뉴를 덮어쓰지 않게 한다.
   - **도메인 내부 FK만 허용, 도메인 간 물리 FK 금지**: 같은 도메인 내부 종속 관계 3개(`STORE→STORE_OVERRIDE`, `APP_USER→STORE_MANAGER`, `APP_USER→USER_BOOKMARK`)만 물리 FK를 두고, 도메인 간 참조(`REVIEW.author_id`, `MENU_ITEM/REVIEW/STORE_MANAGER/USER_BOOKMARK/STORE_SOURCE_RECORD.store_id`, `SYS_PROPS` 전체)는 논리 ID/Key로 느슨하게 연결한다. 회원 탈퇴 시 `REVIEW`를 삭제하지 않으며, 미존재 작성자는 `"탈퇴한 사용자"`로 표시한다.

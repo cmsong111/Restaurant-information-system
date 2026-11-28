@@ -90,7 +90,7 @@
 | 단계 | 내용 | 상태 |
 | --- | --- | :---: |
 | 1. 실행 기반 | UTF-8 Gradle 빌드, 단일 `JFrame` + `CardLayout`, 작업 실행기, 중복 실행 방지, Flyway `V1`·`V2` + Hibernate `validate`, 우아한 종료 | ✅ |
-| 2. 탐색 · 상세 · 추천 | 자체 테마·공통 컴포넌트, H2 검색, 상세(메뉴·리뷰·출처), 뒤로 가기 상태 복원, 사진 캐시, 오늘의 추천, 카카오 지도, 초기 데이터 `V3` | ✅ |
+| 2. 탐색 · 상세 · 추천 | 자체 테마·공통 컴포넌트, H2 검색, 상세(메뉴·리뷰·출처), 뒤로 가기 상태 복원, 사진 캐시, 오늘의 추천, 카카오 지도, 초기 데이터 `V3~V5` | ✅ |
 | 3. 공공데이터 동기화 | 부산맛집정보 수집 화면·이력, 최초 관리자 생성·로그인, 권한 확인 | 🔜 |
 | 4. 계정 · 메뉴 · 리뷰 · 관리 | 로그인·회원가입·내 리뷰, 리뷰 작성, 관리자 매장/회원 관리, 설정(`SYS_PROPS`·테마 저장) | ⏳ |
 | 5. 복수 출처 · 배포 | 모범음식점 출처 추가, 출처 병합 검토, 재시도, 배포 검증 | ⏳ |
@@ -270,7 +270,7 @@ flowchart LR
 flowchart LR
     subgraph START["시작"]
         direction TB
-        S1["단일 인스턴스 잠금<br/>app.lock"] --> S2["Flyway migrate<br/>V1 스키마 · V2 설정 · V3 초기 데이터"]
+        S1["단일 인스턴스 잠금<br/>app.lock"] --> S2["Flyway migrate<br/>V1 스키마 · V2 설정·admin · V3 매장 · V4 메뉴 · V5 리뷰"]
         S2 --> S3["Hibernate validate<br/>EntityManagerFactory"]
         S3 --> S4["Pretendard · Lucide 로드<br/>OS 테마 판정"]
         S4 --> S5["EDT: 테마 적용<br/>MainFrame 표시"]
@@ -380,7 +380,7 @@ src/main/java/org/example/rsis/
     └── screens/             # explore · detail · recommend · settings · about
 
 src/main/resources/
-├── db/migration/            # V1 스키마 · V2 SYS_PROPS 기본값 · V3 초기 데이터
+├── db/migration/            # V1 스키마 · V2 SYS_PROPS·admin · V3 매장 · V4 메뉴 · V5 계정·리뷰
 ├── fonts/pretendard/        # Pretendard 4웨이트 + 라이선스
 ├── icons/lucide/            # 필요한 Lucide SVG만 + 라이선스
 ├── map/kakao-map.html       # 루프백 서버가 제공하는 지도 페이지

@@ -499,9 +499,9 @@
         "id": "03hbawanipn83bdoqhcdpifo9",
         "tableId": "03hbawanipn83bdoqgv34u3k3",
         "name": "business_status",
-        "comment": "OPEN | CLOSED | UNKNOWN (공적 인허가 출처 우선)",
+        "comment": "OPEN | CLOSED | UNKNOWN (기본 UNKNOWN, 영업상태를 주는 공적 인허가 출처만 갱신)",
         "dataType": "varchar(20)",
-        "default": "'OPEN'",
+        "default": "'UNKNOWN'",
         "options": 8
       },
       "03hbawanipn83bdoqhdjhzj8p": {
