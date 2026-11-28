@@ -12,7 +12,13 @@ import org.example.rsis.domain.sync.PublicDataSource;
 import org.example.rsis.domain.sync.SyncIssue;
 import org.example.rsis.domain.sync.SyncRun;
 import org.example.rsis.infrastructure.external.datago.BusanFoodResponseParser;
-import org.example.rsis.infrastructure.external.datago.RetrofitDatagoClient;
+import org.example.rsis.application.port.external.PublicDataProvider;
+import org.example.rsis.domain.sync.ImportedStorePage;
+import org.example.rsis.domain.sync.ImportedStoreRecord;
+import org.example.rsis.domain.sync.SyncRecords;
+import org.example.rsis.infrastructure.external.datago.DatagoProvider;
+import org.example.rsis.infrastructure.external.datago.DatagoTransport;
+import org.example.rsis.infrastructure.external.datago.QuerySpec;
 import org.example.rsis.infrastructure.persistence.JpaTransactionRunner;
 import org.example.rsis.infrastructure.persistence.PersistenceEntities;
 import org.example.rsis.infrastructure.persistence.repository.JpaLoginAccountRepository;
@@ -46,17 +52,17 @@ class PublicDataSyncServiceIntegrationTest {
     void paginatesWithOneEncodingAndKeepsIdempotentHistory() throws Exception {
         try (var fixture = new Fixture()) {
             var user = Optional.of(new UserSession(2, "회원", UserSession.Role.USER));
-            assertFalse(fixture.service.start(Optional.empty()));
-            assertFalse(fixture.service.start(user));
+            assertFalse(fixture.service.start(SOURCE, Optional.empty()));
+            assertFalse(fixture.service.start(SOURCE, user));
             var forged = Optional.of(new UserSession(2, "회원", UserSession.Role.SYSTEM_ADMIN));
-            assertTrue(fixture.service.start(forged));
+            assertTrue(fixture.service.start(SOURCE, forged));
             assertEquals(SyncIssue.PERMISSION, fixture.end().issue().orElseThrow());
             assertEquals(0, fixture.server.getRequestCount());
             assertTrue(fixture.service.history(HISTORY).runs().isEmpty());
 
             fixture.server.enqueue(response(1, 2, "901111"));
             fixture.server.enqueue(response(2, 2, "901112"));
-            assertTrue(fixture.service.start(ADMIN));
+            assertTrue(fixture.service.start(SOURCE, ADMIN));
             var complete = fixture.end();
             assertEquals(PublicDataSyncService.Phase.SUCCESS, complete.phase());
             assertEquals(new SyncRun.Counts(2, 0, 0, 0), complete.counts());
@@ -69,11 +75,11 @@ class PublicDataSyncServiceIntegrationTest {
 
             fixture.server.enqueue(response(1, 2, "901111"));
             fixture.server.enqueue(response(2, 2, "901112"));
-            fixture.service.start(ADMIN);
+            fixture.service.start(SOURCE, ADMIN);
             assertEquals(new SyncRun.Counts(0, 0, 2, 0), fixture.end().counts());
             var history = fixture.service.history(HISTORY);
             assertEquals(2, history.runs().totalCount());
-            assertTrue(history.lastSuccess().isPresent());
+            assertTrue(history.lastSuccess().containsKey(SOURCE));
             assertTrue(history.runs().items().stream().allMatch(row ->
                     row.endpoint().equals("https://apis.data.go.kr/6260000/FoodService/getFoodKr")));
             assertEquals(541, fixture.storeCount());
@@ -85,7 +91,7 @@ class PublicDataSyncServiceIntegrationTest {
         try (var fixture = new Fixture()) {
             fixture.server.enqueue(response(1, 2, "901111"));
             fixture.server.enqueue(new MockResponse.Builder().code(429).body("secret echo " + TEST_KEY).build());
-            assertTrue(fixture.service.start(ADMIN));
+            assertTrue(fixture.service.start(SOURCE, ADMIN));
             assertEquals(SyncIssue.HTTP_429, fixture.end().issue().orElseThrow());
             var failed = fixture.service.history(HISTORY).runs().items().get(0);
             assertEquals(SyncRun.Status.FAILED, failed.status());
@@ -97,19 +103,19 @@ class PublicDataSyncServiceIntegrationTest {
             fixture.server.enqueue(response(1, 2, "901111"));
             fixture.server.enqueue(new MockResponse.Builder().headersDelay(5, TimeUnit.SECONDS)
                     .body("{\"example\":\"delayed\"}").build());
-            assertTrue(fixture.service.start(ADMIN));
+            assertTrue(fixture.service.start(SOURCE, ADMIN));
             assertNotNull(fixture.server.takeRequest(2, TimeUnit.SECONDS));
             assertNotNull(fixture.server.takeRequest(2, TimeUnit.SECONDS));
-            assertFalse(fixture.service.start(ADMIN), "중복 실행이 차단되어야 한다");
+            assertFalse(fixture.service.start(SOURCE, ADMIN), "중복 실행이 차단되어야 한다");
             assertEquals(SyncRun.Status.RUNNING, fixture.service.history(HISTORY).runs().items().get(0).status());
-            fixture.service.cancel(ADMIN);
+            fixture.service.cancel(SOURCE, ADMIN);
             assertEquals(PublicDataSyncService.Phase.CANCELLED, fixture.end().phase());
             assertEquals(SyncRun.Status.CANCELLED, fixture.service.history(HISTORY).runs().items().get(0).status());
             assertEquals(539, fixture.storeCount());
 
             fixture.server.enqueue(response(1, 2, "901111"));
             fixture.server.enqueue(response(2, 2, "901111"));
-            fixture.service.start(ADMIN);
+            fixture.service.start(SOURCE, ADMIN);
             assertEquals(SyncIssue.INVALID_RESPONSE, fixture.end().issue().orElseThrow());
             assertEquals(539, fixture.storeCount());
             assertTrue(fixture.service.history(HISTORY).lastSuccess().isEmpty());
@@ -129,10 +135,122 @@ class PublicDataSyncServiceIntegrationTest {
             assertTrue(interrupted.finishedAt().isPresent());
 
             fixture.token.set(null);
-            assertTrue(fixture.service.start(ADMIN));
+            assertTrue(fixture.service.start(SOURCE, ADMIN));
             assertEquals(SyncIssue.MISSING_KEY, fixture.end().issue().orElseThrow());
             assertEquals(SyncRun.Status.FAILED, fixture.service.history(HISTORY).runs().items().get(0).status());
             assertEquals(0, fixture.server.getRequestCount());
+        }
+    }
+
+    @Test
+    void sourcesRunIndependentlyButEachSourceRunsOnlyOnceAtATime() throws Exception {
+        var release = new java.util.concurrent.CountDownLatch(1);
+        var food = new FakeProvider(SOURCE, new PublicDataProvider.PagingPolicy(100, 10_000, false), release,
+                page(1, 1, 1, 0, store(SOURCE, "F1", "느린 부산맛집", "051-700-0001")));
+        var exemplary = new FakeProvider(PublicDataSource.BUSAN_EXEMPLARY, new PublicDataProvider.PagingPolicy(100, 10_000, false),
+                null, page(1, 2, 2, 0, store(PublicDataSource.BUSAN_EXEMPLARY, "E1", "모범 식당 하나", "051-700-0002"),
+                        store(PublicDataSource.BUSAN_EXEMPLARY, "E2", "모범 식당 둘", "051-700-0003")));
+        try (var fixture = new Fixture(http -> List.of(food, exemplary))) {
+            assertEquals(List.of(SOURCE, PublicDataSource.BUSAN_EXEMPLARY), fixture.service.sources());
+            assertTrue(fixture.service.start(SOURCE, ADMIN));
+            assertTrue(food.started.await(5, TimeUnit.SECONDS));
+            assertFalse(fixture.service.start(SOURCE, ADMIN), "같은 출처는 동시에 1건만");
+            assertTrue(fixture.service.start(PublicDataSource.BUSAN_EXEMPLARY, ADMIN), "다른 출처는 따로 실행된다");
+
+            var exemplaryDone = fixture.awaitFinal(PublicDataSource.BUSAN_EXEMPLARY);
+            assertEquals(PublicDataSyncService.Phase.SUCCESS, exemplaryDone.phase());
+            assertEquals(new SyncRun.Counts(2, 0, 0, 0), exemplaryDone.counts());
+            assertTrue(fixture.latest(SOURCE).running(), "느린 출처는 아직 진행 중");
+
+            release.countDown();
+            fixture.service.awaitIdle(8);
+            assertEquals(PublicDataSyncService.Phase.SUCCESS, fixture.latest(SOURCE).phase());
+            var history = fixture.service.history(HISTORY);
+            assertEquals(2, history.runs().totalCount());
+            assertEquals(java.util.Set.of(SOURCE, PublicDataSource.BUSAN_EXEMPLARY), history.lastSuccess().keySet());
+            assertTrue(history.runs().items().stream().anyMatch(run -> run.sourceLabel().equals("구·군 모범음식점")));
+            assertFalse(fixture.service.start(PublicDataSource.BUSAN_EXEMPLARY, Optional.empty()));
+        }
+    }
+
+    @Test
+    void filteredItemsCountTowardPagesAndDuplicateKeysAreSkippedWhenAllowed() throws Exception {
+        var exemplary = new FakeProvider(PublicDataSource.BUSAN_EXEMPLARY, new PublicDataProvider.PagingPolicy(2, 100, true), null,
+                page(1, 2, 4, 1, store(PublicDataSource.BUSAN_EXEMPLARY, "E1", "걸러진 뒤 남은 식당", "051-700-0011")),
+                page(2, 2, 4, 0, store(PublicDataSource.BUSAN_EXEMPLARY, "E1", "걸러진 뒤 남은 식당", "051-700-0011"),
+                        store(PublicDataSource.BUSAN_EXEMPLARY, "E2", "두 번째 페이지 식당", "051-700-0012")));
+        try (var fixture = new Fixture(http -> List.of(exemplary))) {
+            assertTrue(fixture.service.start(PublicDataSource.BUSAN_EXEMPLARY, ADMIN));
+            var done = fixture.awaitFinal(PublicDataSource.BUSAN_EXEMPLARY);
+
+            assertEquals(PublicDataSyncService.Phase.SUCCESS, done.phase());
+            assertEquals(4, done.received(), "걸러 낸 항목과 중복 항목도 받은 건수에 포함한다");
+            assertEquals(new SyncRun.Counts(2, 0, 0, 0), done.counts());
+            assertEquals(541, fixture.storeCount());
+        }
+    }
+
+    @Test
+    void duplicateKeysFailWhenPolicyDoesNotAllowThem() throws Exception {
+        var exemplary = new FakeProvider(PublicDataSource.BUSAN_EXEMPLARY, new PublicDataProvider.PagingPolicy(2, 100, false), null,
+                page(1, 2, 2, 0, store(PublicDataSource.BUSAN_EXEMPLARY, "E1", "중복 식당", "051-700-0021"),
+                        store(PublicDataSource.BUSAN_EXEMPLARY, "E1", "중복 식당", "051-700-0021")));
+        try (var fixture = new Fixture(http -> List.of(exemplary))) {
+            assertTrue(fixture.service.start(PublicDataSource.BUSAN_EXEMPLARY, ADMIN));
+
+            assertEquals(SyncIssue.INVALID_RESPONSE, fixture.awaitFinal(PublicDataSource.BUSAN_EXEMPLARY).issue().orElseThrow());
+            assertEquals(539, fixture.storeCount());
+        }
+    }
+
+    private static ImportedStoreRecord store(PublicDataSource source, String key, String name, String phone) {
+        return SyncRecords.with(SyncRecords.record(source, key, name), phone, "부산광역시 테스트구 시험로 " + key.hashCode() % 900,
+                Optional.empty());
+    }
+
+    private static ImportedStorePage page(int number, int rows, int total, int skipped, ImportedStoreRecord... records) {
+        return new ImportedStorePage(number, rows, total, List.of(records), skipped);
+    }
+
+    /** HTTP 없이 고정 페이지를 돌려주는 출처. {@code gate}가 있으면 첫 요청에서 풀릴 때까지 기다린다. */
+    private static final class FakeProvider implements PublicDataProvider {
+        private final PublicDataSource source;
+        private final PagingPolicy paging;
+        private final java.util.concurrent.CountDownLatch gate;
+        private final List<ImportedStorePage> pages;
+        private final java.util.concurrent.CountDownLatch started = new java.util.concurrent.CountDownLatch(1);
+
+        FakeProvider(PublicDataSource source, PagingPolicy paging, java.util.concurrent.CountDownLatch gate,
+                     ImportedStorePage... pages) {
+            this.source = source;
+            this.paging = paging;
+            this.gate = gate;
+            this.pages = List.of(pages);
+        }
+
+        @Override public PublicDataSource source() { return source; }
+        @Override public PagingPolicy paging() { return paging; }
+        @Override public String endpoint() { return "https://apis.data.go.kr/test/" + source.name(); }
+
+        @Override
+        public PageCall page(String token, int page, int size) {
+            return new PageCall() {
+                @Override
+                public ImportedStorePage execute() {
+                    started.countDown();
+                    try {
+                        if (gate != null && !gate.await(5, TimeUnit.SECONDS)) {
+                            throw new FetchFailure(SyncIssue.TIMEOUT);
+                        }
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                        throw new FetchFailure(SyncIssue.CANCELLED);
+                    }
+                    return pages.get(page - 1);
+                }
+
+                @Override public void cancel() { }
+            };
         }
     }
 
@@ -148,7 +266,7 @@ class PublicDataSyncServiceIntegrationTest {
         private final jakarta.persistence.EntityManagerFactory emf = new DatabaseBootstrap(
                 new AppPaths(temp.resolve("db"), temp.resolve("home")), PersistenceEntities.ALL).open();
         private final JpaTransactionRunner tx = new JpaTransactionRunner(emf);
-        private final java.util.concurrent.ExecutorService reads = Executors.newSingleThreadExecutor();
+        private final java.util.concurrent.ExecutorService reads = Executors.newFixedThreadPool(2);
         private final java.util.concurrent.ExecutorService writes = Executors.newSingleThreadExecutor();
         private final List<PublicDataSyncService.Progress> progress = new CopyOnWriteArrayList<>();
         private final List<okhttp3.HttpUrl> requested = new CopyOnWriteArrayList<>();
@@ -157,6 +275,11 @@ class PublicDataSyncServiceIntegrationTest {
         private final PublicDataSyncService service;
 
         private Fixture() throws Exception {
+            this(http -> List.of(new DatagoProvider(SOURCE, QuerySpec.DATAGO, new PublicDataProvider.PagingPolicy(100, 10_000, false),
+                    new BusanFoodResponseParser(), new DatagoTransport(http))));
+        }
+
+        private Fixture(java.util.function.Function<OkHttpClient, List<PublicDataProvider>> providers) throws Exception {
             server.start();
             var gateway = server.url("/");
             var http = new OkHttpClient.Builder().callTimeout(Duration.ofSeconds(7)).addInterceptor(chain -> {
@@ -169,7 +292,7 @@ class PublicDataSyncServiceIntegrationTest {
             }).build();
             var accounts = new JpaLoginAccountRepository(tx);
             var clock = Clock.systemUTC();
-            service = new PublicDataSyncService(SOURCE, new RetrofitDatagoClient(http, new BusanFoodResponseParser()),
+            service = new PublicDataSyncService(providers.apply(http),
                     source -> token.get(), new AccessGuard(accounts::findActiveRole), tx,
                     new CatalogImportService(tx, new JpaStoreCatalogRepository(tx), clock), new JpaSyncRunRepository(tx),
                     reads, writes, clock, progress::add);
@@ -180,6 +303,28 @@ class PublicDataSyncServiceIntegrationTest {
             var latest = progress.get(progress.size() - 1);
             assertFalse(latest.running(), "작업이 시간 안에 종료되어야 한다");
             return latest;
+        }
+
+        private PublicDataSyncService.Progress latest(PublicDataSource source) {
+            for (int i = progress.size() - 1; i >= 0; i--) {
+                if (progress.get(i).source() == source) {
+                    return progress.get(i);
+                }
+            }
+            return PublicDataSyncService.Progress.idle(source);
+        }
+
+        /** 해당 출처가 끝날 때까지(최대 8초) 기다린다. */
+        private PublicDataSyncService.Progress awaitFinal(PublicDataSource source) throws InterruptedException {
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(8);
+            while (System.nanoTime() < deadline) {
+                var latest = latest(source);
+                if (latest.phase() != PublicDataSyncService.Phase.IDLE && !latest.running()) {
+                    return latest;
+                }
+                Thread.sleep(20);
+            }
+            throw new AssertionError(source + " 동기화가 시간 안에 끝나지 않았습니다");
         }
 
         private long storeCount() {

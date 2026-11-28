@@ -35,79 +35,46 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Rectangle;
+import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
+/** 데이터 동기화 화면: 등록된 출처마다 카드 1개, 아래에 모든 출처의 실행 이력. */
 public final class DataSyncScreen implements ScreenLifecycle, ThemeAware {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm:ss")
             .withZone(ZoneId.of("Asia/Seoul"));
-    private static final PublicDataSource SOURCE = PublicDataSource.BUSAN_FOOD;
 
     private final ScrollColumn root = new ScrollColumn();
     private final JScrollPane scroll = new JScrollPane(root, JScrollPane.VERTICAL_SCROLLBAR_AS_NEEDED,
             JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
     private final JLabel title = new JLabel("데이터 동기화");
-    private final JLabel sourceName = new JLabel(SOURCE.displayName() + " (" + SOURCE.datasetId() + ")");
-    private final JLabel lastSuccess = new JLabel("마지막 성공 · 이력 확인 중");
-    private final JLabel progressText = new JLabel();
-    private final WrappedLabel notice = new WrappedLabel().followWidth();
     private final JLabel historyTitle = new JLabel("동기화 이력");
-    private final JProgressBar progressBar = new JProgressBar();
-    private final RsisButton run;
-    private final RsisButton cancel;
-    private final RsisButton settings;
     private final Pagination pagination;
     private final JPanel historyRows = column();
-    private final CardPanel source;
     private final CardPanel history;
     private final StatePanel historyState;
+    private final List<SourceCard> cards = new ArrayList<>();
     private final CompositeSubscription subscriptions = new CompositeSubscription();
     private final StateStore<Optional<UserSession>> session;
-    private final StateStore<Progress> progress;
-    private final PublicDataSyncService sync;
+    private final StateStore<SyncBoard> board;
     private final SyncHistoryController historyController;
     private AppTheme theme;
-    private Progress previous;
     private SyncHistoryController.State currentHistory = SyncHistoryController.State.INITIAL;
 
-    public DataSyncScreen(AppTheme theme, StateStore<Optional<UserSession>> session, StateStore<Progress> progress,
+    public DataSyncScreen(AppTheme theme, StateStore<Optional<UserSession>> session, StateStore<SyncBoard> board,
                           PublicDataSyncService sync, SyncHistoryController historyController, Runnable openSettings) {
+        this.theme = theme;
         this.session = session;
-        this.progress = progress;
-        this.sync = sync;
+        this.board = board;
         this.historyController = historyController;
-        run = new RsisButton("지금 동기화", RsisButton.Tone.PRIMARY, theme);
-        cancel = new RsisButton("동기화 취소", RsisButton.Tone.SECONDARY, theme);
-        settings = new RsisButton("API 키 설정", RsisButton.Tone.GHOST, theme);
-        run.addActionListener(e -> sync.start(session.current()));
-        cancel.addActionListener(e -> sync.cancel(session.current()));
-        settings.addActionListener(e -> openSettings.run());
         pagination = new Pagination(theme);
         pagination.onPageSelected(historyController::page);
         historyState = new StatePanel(theme);
-        source = new CardPanel(new BorderLayout(0, AppMetrics.SPACE_MD), theme);
         history = new CardPanel(new BorderLayout(0, AppMetrics.SPACE_MD), theme);
-
-        var sourceHeader = new JPanel(new BorderLayout());
-        sourceHeader.setOpaque(false);
-        var identity = column();
-        add(identity, sourceName, AppMetrics.SPACE_XS);
-        add(identity, lastSuccess, 0);
-        sourceHeader.add(identity, BorderLayout.CENTER);
-        var actions = row();
-        actions.add(settings);
-        actions.add(cancel);
-        actions.add(run);
-        sourceHeader.add(actions, BorderLayout.EAST);
-        source.add(sourceHeader, BorderLayout.NORTH);
-        progressBar.setPreferredSize(new Dimension(0, AppMetrics.SPACE_SM));
-        progressBar.getAccessibleContext().setAccessibleName("동기화 진행률");
-        var sourceBody = column();
-        add(sourceBody, progressText, AppMetrics.SPACE_SM);
-        add(sourceBody, progressBar, AppMetrics.SPACE_SM);
-        add(sourceBody, notice, 0);
-        source.add(sourceBody, BorderLayout.CENTER);
 
         var historyHeader = new JPanel(new BorderLayout(AppMetrics.SPACE_MD, 0));
         historyHeader.setOpaque(false);
@@ -124,7 +91,11 @@ public final class DataSyncScreen implements ScreenLifecycle, ThemeAware {
                 AppMetrics.SPACE_2XL, AppMetrics.SPACE_2XL));
         root.add(title, BorderLayout.NORTH);
         var sections = column();
-        add(sections, source, AppMetrics.SPACE_LG);
+        for (PublicDataSource source : sync.sources()) {
+            var card = new SourceCard(source, theme, sync, openSettings);
+            cards.add(card);
+            add(sections, card.card, AppMetrics.SPACE_LG);
+        }
         add(sections, history, 0);
         root.add(sections, BorderLayout.CENTER);
         scroll.setBorder(BorderFactory.createEmptyBorder());
@@ -137,61 +108,32 @@ public final class DataSyncScreen implements ScreenLifecycle, ThemeAware {
     @Override public void onEnter(ScreenRoute route) {
         historyController.refresh();
         subscriptions.add(historyController.subscribe(this::renderHistory));
-        subscriptions.add(session.subscribe(value -> value, value -> renderProgress(progress.current())));
-        subscriptions.add(progress.subscribe(value -> value, value -> {
-            if (previous != null && (previous.runId() != value.runId()
-                    || (previous.running() && !value.running()))) {
-                historyController.page(1);
-            }
-            previous = value;
-            renderProgress(value);
-        }));
+        subscriptions.add(session.subscribe(value -> value, value -> cards.forEach(c -> c.render(board.current().of(c.source)))));
+        for (SourceCard card : cards) {
+            subscriptions.add(board.subscribe(value -> value.of(card.source), value -> {
+                Progress previous = card.previous;
+                if (previous != null && (previous.runId() != value.runId() || (previous.running() && !value.running()))) {
+                    historyController.page(1);
+                }
+                card.previous = value;
+                card.render(value);
+            }));
+        }
     }
 
     @Override public void onLeave() {
         subscriptions.close();
         historyController.leave();
-        progressBar.setIndeterminate(false);
-        previous = null;
-    }
-
-    private void renderProgress(Progress value) {
-        boolean admin = AccessGuard.canManageSystem(session.current());
-        run.setVisible(admin && !value.running());
-        cancel.setVisible(admin && value.running());
-        cancel.setEnabled(value.phase() != Phase.APPLYING);
-        settings.setVisible(admin && value.issue().filter(issue -> switch (issue) {
-            case MISSING_KEY, ENCODED_KEY, EXPIRED_KEY, ACCESS_DENIED, UNREGISTERED_KEY -> true;
-            default -> false;
-        }).isPresent());
-        int percent = value.totalPages() == 0 ? 0 : value.pages() * 100 / value.totalPages();
-        String collected = "%d%% · %,d / %,d건 · %d / %d페이지".formatted(percent, value.received(), value.total(),
-                value.pages(), value.totalPages());
-        progressText.setText(switch (value.phase()) {
-            case IDLE -> admin ? "동기화 대기 중" : "동기화 실행은 시스템 관리자만 할 수 있습니다.";
-            case PREPARING -> "동기화 준비 중";
-            case FETCHING -> value.totalPages() == 0 ? "첫 페이지를 요청하는 중" : collected + " 수집";
-            case APPLYING -> "로컬 DB에 반영하는 중 · " + collected;
-            case SUCCESS -> "동기화 완료 · " + counts(value.counts());
-            case FAILED -> "동기화 실패";
-            case CANCELLED -> "동기화 취소";
-        });
-        progressBar.setVisible(value.running());
-        progressBar.setIndeterminate(value.running() && (value.totalPages() == 0 || value.phase() == Phase.APPLYING));
-        progressBar.setValue(percent);
-        notice.setText(value.issue().map(issue -> issue.message()).orElse(""));
-        notice.setVisible(value.issue().isPresent());
-        notice.setForeground(value.phase() == Phase.FAILED ? theme.palette().status().errorText()
-                : theme.palette().text().secondary());
-        root.revalidate();
-        root.repaint();
+        cards.forEach(SourceCard::leave);
     }
 
     private void renderHistory(SyncHistoryController.State state) {
         currentHistory = state;
         var result = state.history();
-        lastSuccess.setText("마지막 성공 · " + result.flatMap(PublicDataSyncService.History::lastSuccess)
-                .map(TIME::format).orElse(state.loading() && result.isEmpty() ? "확인 중" : "기록 없음"));
+        Map<PublicDataSource, Instant> last = result.map(PublicDataSyncService.History::lastSuccess).orElse(Map.of());
+        String fallback = state.loading() && result.isEmpty() ? "확인 중" : "기록 없음";
+        cards.forEach(card -> card.lastSuccess.setText("마지막 성공 · "
+                + Optional.ofNullable(last.get(card.source)).map(TIME::format).orElse(fallback)));
         historyRows.removeAll();
         result.ifPresent(summary -> {
             var page = summary.runs();
@@ -223,6 +165,7 @@ public final class DataSyncScreen implements ScreenLifecycle, ThemeAware {
                 AppMetrics.SPACE_SM, AppMetrics.SPACE_MD));
         var meta = row();
         meta.add(label("#" + item.id(), true));
+        meta.add(label(item.sourceLabel(), false));
         meta.add(switch (item.status()) {
             case RUNNING -> new Badge("진행 중", Badge.Tone.INFO, theme);
             case SUCCESS -> new Badge("완료", Badge.Tone.SUCCESS, theme);
@@ -259,28 +202,119 @@ public final class DataSyncScreen implements ScreenLifecycle, ThemeAware {
         root.setBackground(palette.surface().canvas());
         scroll.getViewport().setBackground(palette.surface().canvas());
         title.setFont(theme.type().title().font());
-        for (JLabel heading : new JLabel[]{sourceName, historyTitle}) {
-            heading.setFont(theme.type().heading().font());
-            heading.setForeground(palette.text().primary());
-        }
         title.setForeground(palette.text().primary());
-        for (JLabel caption : new JLabel[]{progressText, lastSuccess, notice}) {
-            caption.setFont(theme.type().caption().font());
-            caption.setForeground(palette.text().secondary());
-        }
-        notice.setLineHeight(theme.type().caption().lineHeight());
-        progressBar.setForeground(palette.action().primary());
-        progressBar.setBackground(palette.surface().disabled());
-        progressBar.setBorderPainted(false);
-        source.applyTheme(theme);
+        historyTitle.setFont(theme.type().heading().font());
+        historyTitle.setForeground(palette.text().primary());
         history.applyTheme(theme);
         historyState.applyTheme(theme);
         pagination.applyTheme(theme);
-        for (RsisButton button : new RsisButton[]{run, cancel, settings}) {
-            button.applyTheme(theme);
-        }
+        cards.forEach(card -> card.applyTheme(theme));
         renderHistory(currentHistory);
-        renderProgress(progress.current());
+    }
+
+    /** 출처 하나의 상태·실행 카드(Figma {@code Widget/DataSourceCard} + {@code Widget/SyncProgressCard}). */
+    private final class SourceCard {
+        private final PublicDataSource source;
+        private final CardPanel card;
+        private final JLabel sourceName;
+        private final JLabel lastSuccess = new JLabel("마지막 성공 · 이력 확인 중");
+        private final JLabel progressText = new JLabel();
+        private final WrappedLabel notice = new WrappedLabel().followWidth();
+        private final JProgressBar progressBar = new JProgressBar();
+        private final RsisButton run;
+        private final RsisButton cancel;
+        private final RsisButton settings;
+        private Progress previous;
+
+        SourceCard(PublicDataSource source, AppTheme theme, PublicDataSyncService sync, Runnable openSettings) {
+            this.source = source;
+            sourceName = new JLabel(source.displayName() + " (" + source.datasetId() + ")");
+            card = new CardPanel(new BorderLayout(0, AppMetrics.SPACE_MD), theme);
+            run = new RsisButton("지금 동기화", RsisButton.Tone.PRIMARY, theme);
+            cancel = new RsisButton("동기화 취소", RsisButton.Tone.SECONDARY, theme);
+            settings = new RsisButton("API 키 설정", RsisButton.Tone.GHOST, theme);
+            run.getAccessibleContext().setAccessibleName(source.displayName() + " 지금 동기화");
+            cancel.getAccessibleContext().setAccessibleName(source.displayName() + " 동기화 취소");
+            run.addActionListener(e -> sync.start(source, session.current()));
+            cancel.addActionListener(e -> sync.cancel(source, session.current()));
+            settings.addActionListener(e -> openSettings.run());
+
+            var header = new JPanel(new BorderLayout());
+            header.setOpaque(false);
+            var identity = column();
+            add(identity, sourceName, AppMetrics.SPACE_XS);
+            add(identity, lastSuccess, 0);
+            header.add(identity, BorderLayout.CENTER);
+            var actions = row();
+            actions.add(settings);
+            actions.add(cancel);
+            actions.add(run);
+            header.add(actions, BorderLayout.EAST);
+            card.add(header, BorderLayout.NORTH);
+            progressBar.setPreferredSize(new Dimension(0, AppMetrics.SPACE_SM));
+            progressBar.getAccessibleContext().setAccessibleName(source.displayName() + " 동기화 진행률");
+            var body = column();
+            add(body, progressText, AppMetrics.SPACE_SM);
+            add(body, progressBar, AppMetrics.SPACE_SM);
+            add(body, notice, 0);
+            card.add(body, BorderLayout.CENTER);
+        }
+
+        void render(Progress value) {
+            boolean admin = AccessGuard.canManageSystem(session.current());
+            run.setVisible(admin && !value.running());
+            cancel.setVisible(admin && value.running());
+            cancel.setEnabled(value.phase() != Phase.APPLYING);
+            settings.setVisible(admin && value.issue().filter(issue -> switch (issue) {
+                case MISSING_KEY, ENCODED_KEY, EXPIRED_KEY, ACCESS_DENIED, UNREGISTERED_KEY -> true;
+                default -> false;
+            }).isPresent());
+            int percent = value.totalPages() == 0 ? 0 : value.pages() * 100 / value.totalPages();
+            String collected = "%d%% · %,d / %,d건 · %d / %d페이지".formatted(percent, value.received(), value.total(),
+                    value.pages(), value.totalPages());
+            progressText.setText(switch (value.phase()) {
+                case IDLE -> admin ? "동기화 대기 중" : "동기화 실행은 시스템 관리자만 할 수 있습니다.";
+                case PREPARING -> "동기화 준비 중";
+                case FETCHING -> value.totalPages() == 0 ? "첫 페이지를 요청하는 중" : collected + " 수집";
+                case APPLYING -> "로컬 DB에 반영하는 중 · " + collected;
+                case SUCCESS -> "동기화 완료 · " + counts(value.counts());
+                case FAILED -> "동기화 실패";
+                case CANCELLED -> "동기화 취소";
+            });
+            progressBar.setVisible(value.running());
+            progressBar.setIndeterminate(value.running() && (value.totalPages() == 0 || value.phase() == Phase.APPLYING));
+            progressBar.setValue(percent);
+            notice.setText(value.issue().map(issue -> issue.message()).orElse(""));
+            notice.setVisible(value.issue().isPresent());
+            notice.setForeground(value.phase() == Phase.FAILED ? theme.palette().status().errorText()
+                    : theme.palette().text().secondary());
+            root.revalidate();
+            root.repaint();
+        }
+
+        void leave() {
+            progressBar.setIndeterminate(false);
+            previous = null;
+        }
+
+        void applyTheme(AppTheme theme) {
+            var palette = theme.palette();
+            sourceName.setFont(theme.type().heading().font());
+            sourceName.setForeground(palette.text().primary());
+            for (JLabel caption : new JLabel[]{progressText, lastSuccess, notice}) {
+                caption.setFont(theme.type().caption().font());
+                caption.setForeground(palette.text().secondary());
+            }
+            notice.setLineHeight(theme.type().caption().lineHeight());
+            progressBar.setForeground(palette.action().primary());
+            progressBar.setBackground(palette.surface().disabled());
+            progressBar.setBorderPainted(false);
+            card.applyTheme(theme);
+            for (RsisButton button : new RsisButton[]{run, cancel, settings}) {
+                button.applyTheme(theme);
+            }
+            render(board.current().of(source));
+        }
     }
 
     private static JPanel row() {

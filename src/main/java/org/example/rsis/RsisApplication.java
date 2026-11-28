@@ -36,7 +36,10 @@ import org.example.rsis.application.security.RegistrationService;
 import org.example.rsis.domain.account.UserSession;
 import org.example.rsis.domain.sync.PublicDataSource;
 import org.example.rsis.infrastructure.external.datago.BusanFoodResponseParser;
-import org.example.rsis.infrastructure.external.datago.RetrofitDatagoClient;
+import org.example.rsis.infrastructure.external.datago.DatagoProvider;
+import org.example.rsis.infrastructure.external.datago.DatagoTransport;
+import org.example.rsis.infrastructure.external.datago.QuerySpec;
+import org.example.rsis.application.port.external.PublicDataProvider;
 import org.example.rsis.infrastructure.persistence.repository.JpaLoginAccountRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaApiCredentialRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaBookmarkRepository;
@@ -73,6 +76,7 @@ import org.example.rsis.ui.screens.recommend.RecommendState;
 import org.example.rsis.ui.screens.settings.SettingsScreen;
 import org.example.rsis.ui.screens.settings.AdminApiSettingsController;
 import org.example.rsis.ui.screens.sync.DataSyncScreen;
+import org.example.rsis.ui.screens.sync.SyncBoard;
 import org.example.rsis.ui.screens.sync.SyncHistoryController;
 import org.example.rsis.ui.state.EdtStateStore;
 import org.example.rsis.ui.navigation.MainFrame;
@@ -95,6 +99,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -188,15 +193,16 @@ public final class RsisApplication {
         var mapSettings = KakaoMapSettings.load(System::getenv, key -> readLocalSetting(tx, key));
         var mapServer = new LoopbackMapHttpServer(mapSettings.jsKey());
         var images = buildImageService(paths, tx);
-        var syncProgress = new EdtStateStore<>(PublicDataSyncService.Progress.IDLE);
         var publicDataHttp = new OkHttpClient.Builder().callTimeout(Duration.ofSeconds(25))
                 .connectTimeout(Duration.ofSeconds(5)).readTimeout(Duration.ofSeconds(15)).build();
+        List<PublicDataProvider> providers = publicDataProviders(new DatagoTransport(publicDataHttp));
+        var syncProgress = new EdtStateStore<>(SyncBoard.initial(providers.stream().map(PublicDataProvider::source).toList()));
         var credentials = new ApiCredentialResolver(System::getenv, key -> readLocalSetting(tx, key));
-        var sync = new PublicDataSyncService(PublicDataSource.BUSAN_FOOD,
-                new RetrofitDatagoClient(publicDataHttp, new BusanFoodResponseParser()),
-                source -> credentials.resolve(source).value().orElse(null), adminAccess, tx, new CatalogImportService(tx, new JpaStoreCatalogRepository(tx), Clock.systemUTC()),
+        var sync = new PublicDataSyncService(providers,
+                source -> credentials.resolve(source).value().orElse(null), adminAccess, tx,
+                new CatalogImportService(tx, new JpaStoreCatalogRepository(tx), Clock.systemUTC()),
                 new JpaSyncRunRepository(tx), executors.http(), executors.dbWrite(), Clock.systemUTC(),
-                update -> SwingUtilities.invokeLater(() -> syncProgress.update(previous -> update)));
+                update -> SwingUtilities.invokeLater(() -> syncProgress.update(board -> board.with(update))));
         try {
             sync.recoverInterruptedRuns();
         } catch (RuntimeException e) {
@@ -224,13 +230,13 @@ public final class RsisApplication {
             var recommendStore = new EdtStateStore<>(RecommendState.initial(LocalDate.now(catalogClock)));
             var recommendController = new RecommendController(recommendStore, recommendService::recommend,
                     executors.dbRead(), SwingUtilities::invokeLater, catalogClock);
-            var catalogSubscription = syncProgress.subscribe(value -> value, update -> {
+            var catalogSubscription = syncProgress.subscribe(SyncBoard::last, last -> last.ifPresent(update -> {
                 if (update.phase() == PublicDataSyncService.Phase.SUCCESS
                         && (update.counts().inserted() > 0 || update.counts().updated() > 0)) {
                     exploreController.catalogChanged();
                     recommendController.catalogChanged();
                 }
-            });
+            }));
             Supplier<ScreenLifecycle> recommend = () -> new RecommendScreen(theme, recommendStore, recommendController,
                     mapPanel, bookmarks, route -> routerRef.get().navigate(route));
             var detailStore = new EdtStateStore<>(StoreDetailState.INITIAL);
@@ -336,6 +342,16 @@ public final class RsisApplication {
             frame.setVisible(true);
             log.info("메인 창 표시");
         });
+    }
+
+    /**
+     * 공공데이터 출처 등록. 새 출처는 파서와 함께 여기에만 추가하고, 동기화 서비스·화면은 바꾸지 않는다.
+     * BUSAN_EXEMPLARY는 실측 응답으로 파서를 확정한 뒤 등록한다.
+     */
+    static List<PublicDataProvider> publicDataProviders(DatagoTransport transport) {
+        return List.of(
+                new DatagoProvider(PublicDataSource.BUSAN_FOOD, QuerySpec.DATAGO,
+                        new PublicDataProvider.PagingPolicy(100, 10_000, false), new BusanFoodResponseParser(), transport));
     }
 
     private static String readLocalSetting(JpaTransactionRunner tx, String key) {

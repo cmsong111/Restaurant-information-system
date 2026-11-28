@@ -3,6 +3,7 @@ package org.example.rsis.infrastructure.persistence.repository;
 import org.example.rsis.application.port.persistence.SyncRunRepository;
 import org.example.rsis.domain.common.PageRequest;
 import org.example.rsis.domain.common.PageResult;
+import org.example.rsis.domain.store.SourceLink;
 import org.example.rsis.domain.sync.PublicDataSource;
 import org.example.rsis.domain.sync.SyncIssue;
 import org.example.rsis.domain.sync.SyncRun;
@@ -41,13 +42,12 @@ public final class JpaSyncRunRepository implements SyncRunRepository {
                 .setParameter("running", SyncRun.Status.RUNNING).executeUpdate();
     }
 
-    @Override public PageResult<SyncRun> history(PublicDataSource source, PageRequest page) {
+    @Override public PageResult<SyncRun> history(PageRequest page) {
         var em = tx.currentEntityManager();
-        long total = em.createQuery("select count(r) from SyncRunEntity r where r.sourceCode = :source", Long.class)
-                .setParameter("source", source.sourceCode()).getSingleResult();
+        long total = em.createQuery("select count(r) from SyncRunEntity r", Long.class).getSingleResult();
         var rows = em.createQuery("""
-                from SyncRunEntity r where r.sourceCode = :source order by r.startedAt desc, r.id desc
-                """, SyncRunEntity.class).setParameter("source", source.sourceCode())
+                from SyncRunEntity r order by r.startedAt desc, r.id desc
+                """, SyncRunEntity.class)
                 .setFirstResult(page.offset()).setMaxResults(page.size()).getResultList();
         return new PageResult<>(rows.stream().map(JpaSyncRunRepository::toRun).toList(), page, total);
     }
@@ -62,7 +62,7 @@ public final class JpaSyncRunRepository implements SyncRunRepository {
     private static SyncRun toRun(SyncRunEntity r) {
         String url = r.getRequestUrl();
         int end = url == null ? -1 : url.indexOf('?');
-        return new SyncRun(r.getId(), r.getOperationCode(), url == null ? "" : end < 0 ? url : url.substring(0, end),
+        return new SyncRun(r.getId(), r.getSourceCode(), SourceLink.sourceOf(r.getSourceCode()), r.getOperationCode(), url == null ? "" : end < 0 ? url : url.substring(0, end),
                 r.getStatus(), r.getStartedAt(), Optional.ofNullable(r.getFinishedAt()),
                 new SyncRun.Counts(r.getInsertedCount(), r.getUpdatedCount(), r.getUnchangedCount(), r.getFailedCount()),
                 Optional.ofNullable(r.getErrorCode()).map(JpaSyncRunRepository::errorSummary));
