@@ -30,6 +30,7 @@ import org.example.rsis.application.review.ReviewService;
 import org.example.rsis.application.security.AuthService;
 import org.example.rsis.application.security.AccessGuard;
 import org.example.rsis.application.security.AdminApiSettingsService;
+import org.example.rsis.application.security.ApiCredentialResolver;
 import org.example.rsis.application.security.PasswordHasher;
 import org.example.rsis.application.security.RegistrationService;
 import org.example.rsis.domain.account.UserSession;
@@ -190,11 +191,10 @@ public final class RsisApplication {
         var syncProgress = new EdtStateStore<>(PublicDataSyncService.Progress.IDLE);
         var publicDataHttp = new OkHttpClient.Builder().callTimeout(Duration.ofSeconds(25))
                 .connectTimeout(Duration.ofSeconds(5)).readTimeout(Duration.ofSeconds(15)).build();
+        var credentials = new ApiCredentialResolver(System::getenv, key -> readLocalSetting(tx, key));
         var sync = new PublicDataSyncService(PublicDataSource.BUSAN_FOOD,
-                new RetrofitDatagoClient(publicDataHttp, new BusanFoodResponseParser()), source -> {
-                    String env = System.getenv(source.envVarName());
-                    return env != null && !env.isBlank() ? env : readLocalSetting(tx, source.tokenPropKey());
-                }, adminAccess, tx, new CatalogImportService(tx, new JpaStoreCatalogRepository(tx), Clock.systemUTC()),
+                new RetrofitDatagoClient(publicDataHttp, new BusanFoodResponseParser()),
+                source -> credentials.resolve(source).value().orElse(null), adminAccess, tx, new CatalogImportService(tx, new JpaStoreCatalogRepository(tx), Clock.systemUTC()),
                 new JpaSyncRunRepository(tx), executors.http(), executors.dbWrite(), Clock.systemUTC(),
                 update -> SwingUtilities.invokeLater(() -> syncProgress.update(previous -> update)));
         try {

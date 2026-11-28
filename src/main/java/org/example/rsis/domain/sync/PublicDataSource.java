@@ -13,14 +13,14 @@ public enum PublicDataSource {
             "https://apis.data.go.kr/6260000/FoodService",
             "getFoodKr",
             "https://www.data.go.kr/data/15063472/openapi.do",
-            "admin.data.api.busan-food.token", "ODCLOUD_API_KEY",
+            "admin.data.api.busan-food.token", "RSIS_DATAGO_BUSAN_FOOD_KEY",
             Certification.BUSAN_FOOD, ImportPolicy.CREATE_OR_ENRICH),
     BUSAN_EXEMPLARY(
             "BUSAN_EXEMPLARY_LIST", "15034029", "구·군 모범음식점", "부산광역시",
             "https://apis.data.go.kr/6260000/BusanTblFnrstrnStusService",
             "getTblFnrstrnStusInfo",
             "https://www.data.go.kr/data/15034029/openapi.do",
-            "admin.data.api.busan-exemplary.token", "ODCLOUD_API_KEY",
+            "admin.data.api.busan-exemplary.token", "RSIS_DATAGO_BUSAN_EXEMPLARY_KEY",
             Certification.EXEMPLARY, ImportPolicy.CREATE_OR_ENRICH);
 
     private final String operationCode;
@@ -60,6 +60,7 @@ public enum PublicDataSource {
     public String operationPath() { return operationPath; }
     public String catalogUrl() { return catalogUrl; }
     public String tokenPropKey() { return tokenPropKey; }
+    /** 이 출처 전용 인증키 환경변수. 없으면 공통 키({@code ODCLOUD_API_KEY})로 넘어간다. */
     public String envVarName() { return envVarName; }
     /** 이 출처에 LINKED로 연결된 음식점에 켜지는 인증 배지. */
     public Certification certification() { return certification; }

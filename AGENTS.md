@@ -141,7 +141,8 @@ java -jar ".\build\libs\restaurant-information-system-2.0.0-SNAPSHOT-all.jar"
 - 계정 권한은 **3단계(`USER` 일반 사용자 / `STORE_ADMIN` 복수 매장 소유 관리자 / `SYSTEM_ADMIN` 전체 권한·API 토큰 관리자)**로 구분하며, 전체 TO-BE 스키마는 [docs/rsis-tobe.erd.json](./docs/rsis-tobe.erd.json)을 기준으로 한다. 최초 실행(`APP_USER`가 비어 있음) 시 기본 `SYSTEM_ADMIN` 계정(`admin` / `admin`)을 자동 생성하고 자동 로그인하며(비밀번호 변경 권장 배너 표시), 이후 가입은 `USER`로 생성된다.
 - API 토큰과 앱·사용자 설정은 **환경변수(`System.getenv`) 우선 → 로컬 H2 `SYS_PROPS` 테이블 폴백**으로 관리한다.
   - 사용자 설정(`scope_type=USER`, `owner_user_id` 논리 ID, 물리 FK 없음): `user.{id}.sysprops.appearance.theme` (`LIGHT`/`DARK`/`SYSTEM`) 등.
-  - 관리자 API 토큰(`scope_type=ADMIN`, `required_role=SYSTEM_ADMIN`, `is_secret=true`): `admin.data.api.busan-food.token`, `admin.data.api.busan-exemplary.token`, `admin.data.api.kakao-map.js_key` (코드의 `PublicDataSource` enum이 키로 조회).
+  - 관리자 API 토큰(`scope_type=ADMIN`, `required_role=SYSTEM_ADMIN`, `is_secret=true`): 공공데이터 공통 `admin.data.api.datago.token`, 출처별(선택) `admin.data.api.busan-food.token`·`admin.data.api.busan-exemplary.token`, `admin.data.api.kakao-map.js_key` (코드의 `ApiCredential`·`PublicDataSource` enum이 키로 조회).
+  - 공공데이터 인증키는 `ApiCredentialResolver`가 **출처별 환경변수(`RSIS_DATAGO_<SOURCE>_KEY`) → 출처별 `SYS_PROPS` → 공통 환경변수 `ODCLOUD_API_KEY` → 공통 `SYS_PROPS`** 순서로 찾는다. 관리 화면에는 값 대신 적용 단계만 표시한다.
   - 시스템 전역(`scope_type=SYSTEM`): `system.appearance.default_theme`, `system.kakao.loopback_port`, `system.cache.image.max_mb`.
   - `is_secret = true` 항목은 `SYSTEM_ADMIN` 외 접근 금지, UI 마스킹, Git 저장소·로그·예외 메시지 출력 절대 금지.
 - **URL/로그 마스킹**: HTTP 로그, 예외 메시지, DB(`SYNC_RUN.error_message` 등)에 인증키나 쿼리스트링이 포함되지 않도록 반드시 제거한다.

@@ -13,7 +13,12 @@ import java.util.function.Function;
 
 /** 관리자 키는 새 값으로 교체하며, 화면에는 유효한 설정 출처와 로컬 저장 여부만 전달한다. */
 public final class AdminApiSettingsService {
-    public record KeyStatus(boolean fromEnvironment, boolean savedLocally) { }
+    /** @param applied 출처별 키일 때 실제로 쓰이는 키 단계(출처별·공통, 환경변수·저장값) */
+    public record KeyStatus(boolean fromEnvironment, boolean savedLocally, Optional<ApiCredentialResolver.Origin> applied) {
+        public KeyStatus(boolean fromEnvironment, boolean savedLocally) {
+            this(fromEnvironment, savedLocally, Optional.empty());
+        }
+    }
 
     private final TransactionRunner transactions;
     private final AccessGuard access;
@@ -33,11 +38,16 @@ public final class AdminApiSettingsService {
     public Map<ApiCredential, KeyStatus> status(Optional<UserSession> session) {
         return transactions.readOnly(() -> {
             access.requireSystemAdmin(session);
-            var states = new EnumMap<ApiCredential, KeyStatus>(ApiCredential.class);
+            var raw = new EnumMap<ApiCredential, KeyStatus>(ApiCredential.class);
             for (ApiCredential key : ApiCredential.values()) {
                 String external = environment.apply(key.environment());
-                states.put(key, new KeyStatus(external != null && !external.isBlank(), repository.hasValue(key)));
+                raw.put(key, new KeyStatus(external != null && !external.isBlank(), repository.hasValue(key)));
             }
+            KeyStatus common = raw.get(ApiCredential.DATAGO_COMMON);
+            var states = new EnumMap<ApiCredential, KeyStatus>(ApiCredential.class);
+            raw.forEach((key, s) -> states.put(key, key.source().isEmpty() ? s : new KeyStatus(s.fromEnvironment(), s.savedLocally(),
+                    Optional.of(ApiCredentialResolver.originOf(s.fromEnvironment(), s.savedLocally(),
+                            common.fromEnvironment(), common.savedLocally())))));
             return Map.copyOf(states);
         });
     }

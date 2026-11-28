@@ -127,7 +127,11 @@ final class AdminApiSettingsPanel extends CardPanel {
             }
             boolean saved = key != null && key.savedLocally();
             String label = saved ? "로컬 저장됨 · ••••••••" : "로컬 키 미설정";
-            status.setText(key == null ? "설정 확인 전" : key.fromEnvironment() ? "환경변수 사용 중 · " + label : label);
+            String text = key == null ? "설정 확인 전" : key.fromEnvironment() ? "환경변수 사용 중 · " + label : label;
+            if (key != null && key.applied().isPresent()) {
+                text += " · 적용: " + key.applied().get().label();
+            }
+            status.setText(text);
             input.setEnabled(visible && !busy);
             save.setEnabled(visible && !busy);
             clear.setEnabled(visible && !busy && saved);
