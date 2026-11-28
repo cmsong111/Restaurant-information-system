@@ -10,6 +10,7 @@ import org.example.rsis.domain.account.UserSession;
 import org.example.rsis.domain.common.PageRequest;
 import org.example.rsis.domain.common.PageResult;
 import org.example.rsis.domain.store.Certification;
+import org.example.rsis.domain.store.ManualStore;
 import org.example.rsis.domain.store.OverrideField;
 import org.example.rsis.domain.store.StoreText;
 import org.example.rsis.domain.sync.ImportedStoreRecord;
@@ -109,6 +110,13 @@ public final class AdminStoreService {
             for (var edit : edits.entrySet()) {
                 FieldState current = before.field(edit.getKey()).orElseThrow();
                 String value = StoreText.blankToNull(edit.getValue());
+                if ("MANUAL".equals(before.originType())) {
+                    if (!Objects.equals(value, current.value()) && !sameText(value, current.value())) {
+                        stores.updateManualField(storeId, edit.getKey(), value, now);
+                        changed++;
+                    }
+                    continue;
+                }
                 String source = current.source().orElse(null);
                 // 한 줄 입력칸은 줄바꿈을 공백으로 바꾸므로 공백 차이는 같은 값으로 본다.
                 boolean followSource = value == null || sameText(value, source);
@@ -131,6 +139,9 @@ public final class AdminStoreService {
         return tx.writeTx(() -> {
             requireEditor(session, storeId);
             StoreForm before = form(storeId).orElseThrow(() -> new IllegalStateException("매장이 없습니다."));
+            if ("MANUAL".equals(before.originType())) {
+                throw new IllegalStateException("직접 등록한 매장에는 복원할 공공데이터가 없습니다.");
+            }
             stores.clearOverride(storeId, field, before.field(field).flatMap(FieldState::source).orElse(null), clock.instant());
             return form(storeId).orElseThrow();
         });
@@ -158,7 +169,14 @@ public final class AdminStoreService {
         return a != null && b != null && a.replaceAll("\\s+", " ").strip().equals(b.replaceAll("\\s+", " ").strip());
     }
 
-    private void requireEditor(Optional<UserSession> session, long storeId) {
+    public long register(Optional<UserSession> session, ManualStore store) {
+        return tx.writeTx(() -> {
+            access.requireStoreAdmin(session);
+            return stores.register(store, session.orElseThrow().userId(), clock.instant());
+        });
+    }
+
+    void requireEditor(Optional<UserSession> session, long storeId) {
         var role = access.requireStoreAdmin(session);
         if (role == UserSession.Role.STORE_ADMIN && !stores.manages(session.orElseThrow().userId(), storeId)) {
             throw new SecurityException("이 매장의 관리자가 아닙니다.");

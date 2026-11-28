@@ -4,13 +4,16 @@ import jakarta.persistence.EntityManager;
 import org.example.rsis.application.port.persistence.AdminStoreRepository;
 import org.example.rsis.domain.common.PageRequest;
 import org.example.rsis.domain.common.PageResult;
+import org.example.rsis.domain.menu.MenuDraft;
 import org.example.rsis.domain.store.BusanDistrict;
 import org.example.rsis.domain.store.FoodType;
+import org.example.rsis.domain.store.ManualStore;
 import org.example.rsis.domain.store.OverrideField;
 import org.example.rsis.domain.store.SourceLink;
 import org.example.rsis.domain.store.StoreText;
 import org.example.rsis.domain.sync.PublicDataSource;
 import org.example.rsis.infrastructure.persistence.JpaTransactionRunner;
+import org.example.rsis.infrastructure.persistence.entity.MenuItemEntity;
 import org.example.rsis.infrastructure.persistence.entity.StoreEntity;
 import org.example.rsis.infrastructure.persistence.entity.StoreOverrideEntity;
 
@@ -106,6 +109,79 @@ public final class JpaAdminStoreRepository implements AdminStoreRepository {
     }
 
     @Override
+    public long register(ManualStore draft, long ownerId, Instant now) {
+        var store = new StoreEntity(draft.name(), StoreText.truncate(StoreText.normalizeName(draft.name()), 150), now);
+        store.setOriginType("MANUAL");
+        store.setDistrictCode(draft.district().code());
+        store.setCategoryCode(draft.category().name());
+        store.setRoadAddress(draft.address());
+        store.setPhone(draft.phone());
+        store.setBusinessHours(draft.hours());
+        store.setRepresentativeMenu(draft.representativeMenu());
+        draft.coordinates().ifPresent(point -> {
+            store.setLatitude(point.latitude());
+            store.setLongitude(point.longitude());
+        });
+        em().persist(store);
+        em().createNativeQuery("""
+                INSERT INTO STORE_MANAGER (store_id, user_id, manager_role, assigned_by, assigned_at)
+                VALUES (:store, :owner, 'OWNER', :owner, :now)
+                """).setParameter("store", store.getId()).setParameter("owner", ownerId)
+                .setParameter("now", now).executeUpdate();
+        return store.getId();
+    }
+
+    @Override
+    public boolean isVisible(long storeId) {
+        var store = em().find(StoreEntity.class, storeId);
+        return store != null && store.getDeletedAt() == null;
+    }
+
+    @Override
+    public void addMenu(long storeId, MenuDraft draft, Instant now) {
+        var menu = new MenuItemEntity(storeId, now);
+        int last = em().createQuery("select coalesce(max(m.displayOrder), 0) from MenuItemEntity m where m.storeId = :store",
+                Integer.class).setParameter("store", storeId).getSingleResult();
+        menu.setDisplayOrder(last == Integer.MAX_VALUE ? last : last + 1);
+        writeMenu(menu, draft, now);
+        em().persist(menu);
+    }
+
+    @Override
+    public boolean updateMenu(long storeId, long menuId, MenuDraft draft, Instant now) {
+        var menu = em().find(MenuItemEntity.class, menuId);
+        if (menu == null || menu.getStoreId() != storeId) {
+            return false;
+        }
+        writeMenu(menu, draft, now);
+        return true;
+    }
+
+    private static void writeMenu(MenuItemEntity menu, MenuDraft draft, Instant now) {
+        menu.setName(draft.name());
+        menu.setPriceKrw(draft.priceKrw());
+        menu.setDescription(draft.description());
+        menu.setImageUrl(draft.imageUrl());
+        menu.setSignature(draft.signature());
+        menu.setUpdatedAt(now);
+    }
+
+    @Override
+    public boolean deleteMenu(long storeId, long menuId) {
+        return em().createQuery("delete from MenuItemEntity m where m.id = :id and m.storeId = :store")
+                .setParameter("id", menuId).setParameter("store", storeId).executeUpdate() > 0;
+    }
+
+    @Override
+    public boolean deleteReview(long storeId, long reviewId, long moderatorId, Instant now) {
+        return em().createQuery("""
+                update ReviewEntity r set r.deletedAt = :now, r.deletedBy = :moderator, r.updatedAt = :now
+                where r.id = :id and r.storeId = :store and r.deletedAt is null
+                """).setParameter("now", now).setParameter("moderator", moderatorId)
+                .setParameter("id", reviewId).setParameter("store", storeId).executeUpdate() > 0;
+    }
+
+    @Override
     public void putOverride(long storeId, OverrideField field, String value, long updatedBy, Instant now) {
         StoreEntity store = requireStore(storeId);
         var key = new StoreOverrideEntity.Key(storeId, field.column());
@@ -134,6 +210,13 @@ public final class JpaAdminStoreRepository implements AdminStoreRepository {
         if (field != OverrideField.IMAGE_URL || sourceValue != null) {
             write(store, field, sourceValue); // 출처 사진이 없으면 지금 이미지(대체 이미지 포함)를 지우지 않는다
         }
+        store.setUpdatedAt(now);
+    }
+
+    @Override
+    public void updateManualField(long storeId, OverrideField field, String value, Instant now) {
+        StoreEntity store = requireStore(storeId);
+        write(store, field, value);
         store.setUpdatedAt(now);
     }
 

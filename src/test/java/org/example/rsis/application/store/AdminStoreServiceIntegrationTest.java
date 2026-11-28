@@ -8,6 +8,10 @@ import org.example.rsis.bootstrap.DatabaseBootstrap;
 import org.example.rsis.dev.PublicDataFixtures;
 import org.example.rsis.domain.account.UserSession;
 import org.example.rsis.domain.common.PageRequest;
+import org.example.rsis.domain.menu.MenuDraft;
+import org.example.rsis.domain.store.BusanDistrict;
+import org.example.rsis.domain.store.FoodType;
+import org.example.rsis.domain.store.ManualStore;
 import org.example.rsis.domain.store.OverrideField;
 import org.example.rsis.domain.sync.DefaultSourcePriority;
 import org.example.rsis.domain.sync.PublicDataSource;
@@ -19,6 +23,7 @@ import org.example.rsis.infrastructure.persistence.PersistenceEntities;
 import org.example.rsis.infrastructure.persistence.repository.JpaAdminStoreRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaLoginAccountRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaStoreCatalogRepository;
+import org.example.rsis.infrastructure.persistence.repository.JpaStoreDetailRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -45,6 +50,8 @@ class AdminStoreServiceIntegrationTest {
     private EntityManagerFactory emf;
     private JpaTransactionRunner tx;
     private AdminStoreService service;
+    private AdminStoreDetailService detail;
+    private JpaStoreCatalogRepository catalog;
     private long mulkkong;
     private Optional<UserSession> owner;
 
@@ -52,13 +59,15 @@ class AdminStoreServiceIntegrationTest {
     void setUp() {
         emf = new DatabaseBootstrap(new AppPaths(tempDir.resolve("db"), tempDir.resolve("home")), PersistenceEntities.ALL).open();
         tx = new JpaTransactionRunner(emf);
-        var catalog = new JpaStoreCatalogRepository(tx);
+        catalog = new JpaStoreCatalogRepository(tx);
+        var repository = new JpaAdminStoreRepository(tx);
         service = new AdminStoreService(tx, new AccessGuard(new JpaLoginAccountRepository(tx)::findActiveRole),
-                new JpaAdminStoreRepository(tx), catalog, (source, payload) -> switch (source) {
+                repository, catalog, (source, payload) -> switch (source) {
                     case BUSAN_FOOD -> new BusanFoodResponseParser().parseItem(payload);
                     case BUSAN_EXEMPLARY -> new BusanExemplaryResponseParser().parseItem(payload);
                     case BUSAN_KIDS_CARD -> new BusanKidsCardResponseParser().parseItem(payload);
                 }, new DefaultSourcePriority(), Clock.systemUTC());
+        detail = new AdminStoreDetailService(tx, service, repository, new JpaStoreDetailRepository(tx), Clock.systemUTC());
         mulkkong = tx.readOnly(() -> catalog.findSourceRecord(PublicDataSource.BUSAN_FOOD, "109").orElseThrow().storeId());
         // user2를 매장 관리자로 바꾸고 물꽁식당 하나만 맡긴다.
         sql("UPDATE APP_USER SET role = 'STORE_ADMIN' WHERE id = 2");
@@ -130,6 +139,61 @@ class AdminStoreServiceIntegrationTest {
         service.restore(SYSTEM, mulkkong);
         assertEquals(646, service.list(SYSTEM, "", false, PAGE).totalCount());
         assertEquals(0, service.list(SYSTEM, "", true, PAGE).totalCount());
+    }
+
+    @Test
+    void manualRegistrationAssignsOwnershipAndKeepsStoreOutsidePublicMatching() {
+        var draft = new ManualStore("직접 등록 식당", BusanDistrict.SUYEONG, FoodType.KOREAN, "부산 수영구 주소",
+                "051-000-0000", "", "", Optional.empty());
+        long id = service.register(owner, draft);
+        assertEquals("MANUAL", service.list(owner, draft.name(), false, PAGE).items().get(0).originType());
+        assertTrue(tx.readOnly(() -> catalog.findStoreState(id).orElseThrow().manual()));
+        assertFalse(tx.readOnly(() -> catalog.loadMatchCandidates().stream().anyMatch(candidate -> candidate.storeId() == id)));
+        assertTrue(detail.load(owner, id, PAGE).store().sources().isEmpty());
+        assertEquals(1, service.save(owner, id, Map.of(OverrideField.PHONE, "")).changed());
+        assertTrue(detail.load(owner, id, PAGE).store().phone().isEmpty());
+        var user = Optional.of(new UserSession(3, "회원", UserSession.Role.USER));
+        assertThrows(SecurityException.class, () -> service.register(user, draft));
+    }
+
+    @Test
+    void menuWritesAndReviewModerationAreScopedToTheVisibleOwnedStore() {
+        long id = service.register(owner, new ManualStore("관리 테스트 매장", BusanDistrict.SUYEONG, FoodType.KOREAN,
+                "부산 수영구 주소", null, null, null, Optional.empty()));
+        var draft = new MenuDraft("비빔밥", 9000, "설명", null, true);
+        detail.saveMenu(owner, id, null, draft);
+        long menuId = detail.load(owner, id, PAGE).menus().get(0).id();
+        assertThrows(IllegalStateException.class, () -> detail.saveMenu(owner, mulkkong, menuId, draft));
+        assertThrows(IllegalStateException.class, () -> detail.deleteMenu(owner, mulkkong, menuId));
+        detail.saveMenu(SYSTEM, id, menuId, new MenuDraft("돌솥비빔밥", 10000, null, null, false));
+        var savedMenu = detail.load(owner, id, PAGE).menus().get(0);
+        assertEquals("돌솥비빔밥", savedMenu.name());
+        assertEquals(10000, savedMenu.priceKrw());
+        detail.deleteMenu(owner, id, menuId);
+        assertTrue(detail.load(owner, id, PAGE).menus().isEmpty());
+
+        sql("""
+                INSERT INTO REVIEW (store_id, author_id, title, body, rating, created_at, updated_at)
+                VALUES (%d, 3, '리뷰 제목', '리뷰 본문', 5, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+                """.formatted(id));
+        var review = detail.load(owner, id, PAGE).reviews().items().get(0);
+        assertThrows(IllegalStateException.class, () -> detail.deleteReview(owner, mulkkong, review.id()));
+        detail.deleteReview(owner, id, review.id());
+        var moderated = detail.load(owner, id, new PageRequest(2, 1));
+        assertTrue(moderated.reviews().isEmpty());
+        assertEquals(1, moderated.reviews().request().page());
+        assertEquals(0, moderated.rating().count());
+        assertEquals(2L, tx.readOnly(() -> ((Number) tx.currentEntityManager()
+                .createNativeQuery("SELECT deleted_by FROM REVIEW WHERE id = :id AND deleted_at IS NOT NULL")
+                .setParameter("id", review.id()).getSingleResult()).longValue()));
+
+        long other = service.list(SYSTEM, "", false, PAGE).items().stream()
+                .filter(row -> row.id() != mulkkong && row.id() != id).findFirst().orElseThrow().id();
+        assertThrows(SecurityException.class, () -> detail.load(owner, other, PAGE));
+        assertThrows(SecurityException.class, () -> detail.saveMenu(owner, other, null, draft));
+        service.hide(SYSTEM, id);
+        assertThrows(IllegalStateException.class, () -> detail.load(SYSTEM, id, PAGE));
+        assertThrows(IllegalStateException.class, () -> detail.saveMenu(SYSTEM, id, null, draft));
     }
 
     private String phoneOf(long storeId) {

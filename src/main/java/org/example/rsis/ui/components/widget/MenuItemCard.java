@@ -32,6 +32,10 @@ public final class MenuItemCard extends JPanel {
     private final AppTheme theme;
 
     public MenuItemCard(MenuItem item, AppTheme theme) {
+        this(item, theme, null);
+    }
+
+    public MenuItemCard(MenuItem item, AppTheme theme, JComponent actions) {
         super(new BorderLayout(14, 0));
         this.theme = theme;
         setOpaque(false);
@@ -47,11 +51,14 @@ public final class MenuItemCard extends JPanel {
         JPanel titleRow = new JPanel();
         titleRow.setOpaque(false);
         titleRow.setLayout(new BoxLayout(titleRow, BoxLayout.X_AXIS));
-        JLabel name = new JLabel(item.name());
+        JLabel name = new JLabel();
+        name.putClientProperty("html.disable", Boolean.TRUE);
+        name.setText(item.name());
+        name.setToolTipText("메뉴 이름 · " + item.name());
         name.setFont(t.subheading().font());
         name.setForeground(p.text().primary());
         titleRow.add(name);
-        if (item.signature()) {
+        if (item.signature() && actions == null) {
             titleRow.add(Box.createHorizontalStrut(AppMetrics.SPACE_SM));
             titleRow.add(new Tag("대표 메뉴", Tag.Tone.ACCENT, theme));
         }
@@ -59,11 +66,18 @@ public final class MenuItemCard extends JPanel {
         add(info, BorderLayout.CENTER);
         titleRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         info.add(titleRow);
+        if (item.signature() && actions != null) {
+            var tag = new Tag("대표 메뉴", Tag.Tone.ACCENT, theme);
+            tag.setAlignmentX(Component.LEFT_ALIGNMENT);
+            info.add(tag);
+        }
         item.description().ifPresent(d -> {
-            JLabel desc = new JLabel(d);
+            JLabel desc = new JLabel();
+            desc.putClientProperty("html.disable", Boolean.TRUE);
+            desc.setText(d);
             desc.setFont(t.caption().font());
             desc.setForeground(p.text().muted());
-            desc.setToolTipText(d);
+            desc.setToolTipText("메뉴 설명 · " + d);
             desc.setAlignmentX(Component.LEFT_ALIGNMENT);
             info.add(Box.createVerticalStrut(3));
             info.add(desc);
@@ -73,7 +87,16 @@ public final class MenuItemCard extends JPanel {
         JLabel price = new JLabel(item.priceLabel());
         price.setFont(t.subheading().font());
         price.setForeground(p.text().accent());
-        add(price, BorderLayout.EAST);
+        if (actions == null) {
+            add(price, BorderLayout.EAST);
+        } else {
+            var controls = new JPanel(new BorderLayout());
+            controls.setOpaque(false);
+            price.setHorizontalAlignment(JLabel.RIGHT);
+            controls.add(price, BorderLayout.NORTH);
+            controls.add(actions, BorderLayout.CENTER);
+            add(controls, BorderLayout.EAST);
+        }
         getAccessibleContext().setAccessibleName(item.name() + ", " + item.priceLabel() + (item.signature() ? ", 대표 메뉴" : ""));
     }
 

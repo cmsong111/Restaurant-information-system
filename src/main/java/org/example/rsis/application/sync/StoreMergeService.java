@@ -59,7 +59,10 @@ public final class StoreMergeService {
             if (keep.deleted()) {
                 throw new IllegalStateException("숨긴 매장으로는 병합할 수 없습니다.");
             }
-            catalog.findStoreState(removeStoreId).orElseThrow(() -> new IllegalStateException("합칠 매장이 없습니다."));
+            var remove = catalog.findStoreState(removeStoreId).orElseThrow(() -> new IllegalStateException("합칠 매장이 없습니다."));
+            if (keep.manual() || remove.manual() || remove.deleted()) {
+                throw new IllegalStateException("공개 중인 공공데이터 매장끼리만 병합할 수 있습니다.");
+            }
             List<SourceRecordDetail> moved = catalog.findLinkedRecords(removeStoreId);
             Instant now = clock.instant();
 

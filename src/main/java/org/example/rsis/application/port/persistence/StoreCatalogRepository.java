@@ -32,11 +32,11 @@ public interface StoreCatalogRepository {
      * @param linkedSources {@code LINKED}로 연결된 출처
      */
     record StoreState(boolean deleted, Set<StoreField> blank, Set<OverrideField> overridden,
-                      Set<PublicDataSource> linkedSources) { }
+                      Set<PublicDataSource> linkedSources, boolean manual) { }
 
     Optional<SourceRecordState> findSourceRecord(PublicDataSource source, String externalKey);
 
-    /** 매칭 후보: 삭제(숨김)한 음식점을 포함한 모든 음식점과 연결된 출처. */
+    /** 공공데이터 매칭 후보와 연결 출처. 숨긴 공공데이터 매장도 포함한다. */
     List<StoreMatcher.Candidate> loadMatchCandidates();
 
     /** 출처 값으로 새 음식점을 만들고 ID를 돌려준다. 이미지가 없으면 고정 seed 대체 이미지를 넣는다. 인증 배지는 켜지 않는다. */

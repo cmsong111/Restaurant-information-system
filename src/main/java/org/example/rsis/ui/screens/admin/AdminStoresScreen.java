@@ -29,6 +29,7 @@ import org.example.rsis.ui.theme.ThemeAware;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.AbstractAction;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JOptionPane;
@@ -36,6 +37,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.KeyStroke;
 import javax.swing.Scrollable;
 import javax.swing.SwingUtilities;
 import javax.swing.text.JTextComponent;
@@ -49,6 +51,10 @@ import java.awt.GridLayout;
 import java.awt.Rectangle;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.ActionEvent;
+import java.awt.event.FocusAdapter;
+import java.awt.event.FocusEvent;
+import java.awt.event.KeyEvent;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.EnumMap;
@@ -101,6 +107,7 @@ public final class AdminStoresScreen implements ScreenLifecycle, ThemeAware {
     private final RsisButton restoreStore;
     private final RsisButton merge;
     private final RsisButton openDetail;
+    private final RsisButton register;
     private final RsisButton save;
     private final JPanel formBody = new JPanel(new BorderLayout(0, AppMetrics.SPACE_MD));
 
@@ -119,7 +126,13 @@ public final class AdminStoresScreen implements ScreenLifecycle, ThemeAware {
         this.navigate = navigate;
 
         var header = column();
-        add(header, title, AppMetrics.SPACE_XS);
+        register = new RsisButton("+ 신규 매장 등록", RsisButton.Tone.PRIMARY, theme);
+        register.addActionListener(event -> AdminEditorDialog.register(SwingUtilities.getWindowAncestor(root), this.theme, controller::register));
+        var heading = new JPanel(new BorderLayout(AppMetrics.SPACE_MD, 0));
+        heading.setOpaque(false);
+        heading.add(title, BorderLayout.CENTER);
+        heading.add(register, BorderLayout.EAST);
+        add(header, heading, AppMetrics.SPACE_XS);
         add(header, subtitle, 0);
 
         // 목록 카드
@@ -159,7 +172,7 @@ public final class AdminStoresScreen implements ScreenLifecycle, ThemeAware {
         hide.addActionListener(event -> confirmHide());
         restoreStore.addActionListener(event -> controller.restore());
         merge.addActionListener(event -> openMerge());
-        openDetail.addActionListener(event -> current.form().ifPresent(f -> navigate.accept(new ScreenRoute.StoreDetail(f.id(), false))));
+        openDetail.addActionListener(event -> current.form().ifPresent(f -> navigate.accept(new ScreenRoute.AdminStoreDetail(f.id()))));
         save.addActionListener(event -> controller.save(edits()));
         formState = new StatePanel(theme);
         var formHeader = new JPanel(new BorderLayout(AppMetrics.SPACE_MD, 0));
@@ -215,8 +228,8 @@ public final class AdminStoresScreen implements ScreenLifecycle, ThemeAware {
     @Override public JComponent component() { return scroll; }
 
     @Override public void onEnter(ScreenRoute route) {
-        subscriptions.add(controller.subscribe(this::render));
         controller.enter();
+        subscriptions.add(controller.subscribe(this::render));
     }
 
     @Override public void onLeave() {
@@ -230,17 +243,28 @@ public final class AdminStoresScreen implements ScreenLifecycle, ThemeAware {
 
     private void render(AdminStoresController.State state) {
         boolean formChanged = !state.form().equals(current.form());
+        boolean itemsChanged = !state.page().items().equals(current.page().items());
+        if (!state.query().equals(current.query())) {
+            search.field().setText(state.query());
+        }
         current = state;
         boolean system = system();
+        register.setEnabled(!state.saving());
         tabs.setVisible(system);
+        tabs.setEnabled(!state.saving());
         if (tabs.selectedIndex() != (state.hidden() ? 1 : 0)) {
             tabs.setSelectedIndex(state.hidden() ? 1 : 0);
         }
         listTitle.setText((state.hidden() ? "숨긴 매장 (%,d곳)" : "관리 중인 매장 (%,d곳)").formatted(state.page().totalCount()));
         scopeLabel.setText(system ? "SYSTEM_ADMIN · 전체 매장" : "매장 관리자 · 맡은 매장");
-        rows.removeAll();
-        for (Row row : state.page().items()) {
-            add(rows, new StoreRow(row, state.selected().filter(id -> id == row.id()).isPresent()), AppMetrics.SPACE_SM);
+        if (itemsChanged) {
+            rebuildRows();
+        } else {
+            for (Component item : rows.getComponents()) {
+                if (item instanceof StoreRow row) {
+                    row.updateSelection(state.selected());
+                }
+            }
         }
         boolean empty = state.page().items().isEmpty();
         listState.setVisible(state.listFailed() || empty);
@@ -259,6 +283,13 @@ public final class AdminStoresScreen implements ScreenLifecycle, ThemeAware {
         renderForm(state, formChanged);
         root.revalidate();
         root.repaint();
+    }
+
+    private void rebuildRows() {
+        rows.removeAll();
+        for (Row row : current.page().items()) {
+            add(rows, new StoreRow(row), AppMetrics.SPACE_SM);
+        }
     }
 
     private void renderForm(AdminStoresController.State state, boolean formChanged) {
@@ -282,6 +313,7 @@ public final class AdminStoresScreen implements ScreenLifecycle, ThemeAware {
         }
         StoreForm f = form.get();
         boolean hidden = f.hiddenAt().isPresent();
+        boolean manual = "MANUAL".equals(f.originType());
         formTitle.setText("매장 정보 편집 · " + f.name());
         badges.removeAll();
         for (Certification c : f.certifications()) {
@@ -294,19 +326,20 @@ public final class AdminStoresScreen implements ScreenLifecycle, ThemeAware {
                 "MANUAL".equals(f.originType()) ? "직접 등록" : "공공데이터")).replace(" ·  · ", " · "));
         if (formChanged) {
             for (OverrideField field : ORDER) {
-                f.field(field).ifPresent(editors.get(field)::load);
+                f.field(field).ifPresent(value -> editors.get(field).load(value, manual));
             }
         } else {
             for (OverrideField field : ORDER) {
-                f.field(field).ifPresent(editors.get(field)::refreshMeta);
+                f.field(field).ifPresent(value -> editors.get(field).refreshMeta(value, manual));
             }
         }
-        boolean busy = state.saving();
+        boolean busy = state.saving() || state.formLoading();
         editors.values().forEach(e -> e.setEnabled(!busy && !hidden));
         save.setEnabled(!busy && !hidden);
-        merge.setVisible(system && !hidden);
+        merge.setVisible(system && !hidden && !manual);
         merge.setEnabled(!busy);
         openDetail.setVisible(!hidden);
+        openDetail.setEnabled(!busy && !state.formLoading());
         hide.setVisible(system && !hidden);
         hide.setEnabled(!busy);
         restoreStore.setVisible(system && hidden);
@@ -371,9 +404,10 @@ public final class AdminStoresScreen implements ScreenLifecycle, ThemeAware {
         formState.applyTheme(theme);
         pagination.applyTheme(theme);
         editors.values().forEach(e -> e.applyTheme(theme));
-        for (RsisButton button : new RsisButton[]{hide, restoreStore, merge, openDetail, save}) {
+        for (RsisButton button : new RsisButton[]{hide, restoreStore, merge, openDetail, save, register}) {
             button.applyTheme(theme);
         }
+        rebuildRows();
         current = new AdminStoresController.State(current.query(), current.hidden(), current.page(), current.listLoading(),
                 current.listFailed(), current.selected(), Optional.empty(), current.formLoading(), current.saving(),
                 current.message(), current.error());
@@ -381,19 +415,23 @@ public final class AdminStoresScreen implements ScreenLifecycle, ThemeAware {
 
     /** 목록 한 줄(Figma {@code Widget/AdminStoreRow}). 누르면 오른쪽 편집 카드에 연다. */
     private final class StoreRow extends JPanel {
-        private final boolean selected;
+        private final long id;
+        private boolean selected;
 
-        StoreRow(Row row, boolean selected) {
+        StoreRow(Row row) {
             super(new BorderLayout(AppMetrics.SPACE_MD, AppMetrics.SPACE_XS));
-            this.selected = selected;
+            id = row.id();
+            updateSelection(current.selected());
             setOpaque(false);
+            setFocusable(true);
             setBorder(BorderFactory.createEmptyBorder(AppMetrics.SPACE_MD, AppMetrics.SPACE_MD, AppMetrics.SPACE_MD, AppMetrics.SPACE_MD));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             var p = theme.palette();
             var head = new JPanel(new FlowLayout(FlowLayout.LEFT, AppMetrics.SPACE_XS, 0));
             head.setOpaque(false);
-            var name = new JLabel(row.name());
+            var name = new JLabel();
             name.putClientProperty("html.disable", Boolean.TRUE);
+            name.setText(row.name());
             name.setFont(theme.type().label().font());
             name.setForeground(p.text().primary());
             head.add(name);
@@ -420,20 +458,39 @@ public final class AdminStoresScreen implements ScreenLifecycle, ThemeAware {
             AdminStoresScreen.add(text, src, 0);
             add(text, BorderLayout.CENTER);
             getAccessibleContext().setAccessibleName(row.name() + " 편집");
-            addMouseListener(new MouseAdapter() {
-                @Override public void mouseClicked(MouseEvent e) {
-                    controller.select(row.id());
+            getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_ENTER, 0), "select");
+            getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0), "select");
+            getActionMap().put("select", new AbstractAction() {
+                @Override public void actionPerformed(ActionEvent event) {
+                    controller.select(id);
                 }
             });
+            addMouseListener(new MouseAdapter() {
+                @Override public void mouseClicked(MouseEvent e) {
+                    requestFocusInWindow();
+                    controller.select(id);
+                }
+            });
+            addFocusListener(new FocusAdapter() {
+                @Override public void focusGained(FocusEvent event) { repaint(); }
+                @Override public void focusLost(FocusEvent event) { repaint(); }
+            });
+        }
+
+        void updateSelection(Optional<Long> selectedId) {
+            selected = selectedId.filter(value -> value == id).isPresent();
+            repaint();
         }
 
         @Override protected void paintComponent(Graphics g) {
             var g2 = Painting.smooth(g);
             try {
                 var p = theme.palette();
+                boolean focused = Painting.hasKeyboardFocus(this);
                 Painting.control(g2, 0, 0, getWidth(), getHeight(), AppMetrics.RADIUS_MD,
                         selected ? p.surface().selected() : p.surface().panel(),
-                        selected ? p.border().selected() : p.border().subtle(), selected ? 1.5f : 1f, null);
+                        focused ? p.border().focus() : selected ? p.border().selected() : p.border().subtle(),
+                        focused ? 2f : selected ? 1.5f : 1f, focused ? theme.focusRing() : null);
             } finally {
                 g2.dispose();
             }
@@ -486,16 +543,17 @@ public final class AdminStoresScreen implements ScreenLifecycle, ThemeAware {
             add(source, BorderLayout.SOUTH);
         }
 
-        void load(FieldState value) {
+        void load(FieldState value, boolean manual) {
             input.setText(nullToEmpty(value.value()));
             input.setCaretPosition(0);
-            refreshMeta(value);
+            refreshMeta(value, manual);
         }
 
-        void refreshMeta(FieldState value) {
-            state.setText(value.overridden() ? "관리자 수정값 우선 적용" : "공공 출처");
+        void refreshMeta(FieldState value, boolean manual) {
+            state.setText(manual ? "직접 등록" : value.overridden() ? "관리자 수정값 우선 적용" : "공공 출처");
             state.setTone(value.overridden() ? Badge.Tone.INFO : Badge.Tone.SUCCESS);
-            restore.setVisible(value.overridden());
+            restore.setVisible(!manual && value.overridden());
+            source.setVisible(!manual);
             source.setText(value.source().map(s -> "공공데이터 원본(" + value.sourceLabel().orElse("") + "): " + shorten(s)
                     + (value.overridden() ? " · 다음 동기화 때 덮어쓰지 않음" : "")).orElse("연결된 출처에 이 항목이 없습니다."));
             source.setToolTipText(value.source().orElse(null));

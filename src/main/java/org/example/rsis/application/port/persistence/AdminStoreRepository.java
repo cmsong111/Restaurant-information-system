@@ -2,6 +2,8 @@ package org.example.rsis.application.port.persistence;
 
 import org.example.rsis.domain.common.PageRequest;
 import org.example.rsis.domain.common.PageResult;
+import org.example.rsis.domain.menu.MenuDraft;
+import org.example.rsis.domain.store.ManualStore;
 import org.example.rsis.domain.store.OverrideField;
 import org.example.rsis.domain.sync.PublicDataSource;
 
@@ -40,11 +42,25 @@ public interface AdminStoreRepository {
 
     boolean manages(long userId, long storeId);
 
+    long register(ManualStore store, long ownerId, Instant now);
+
+    boolean isVisible(long storeId);
+
+    void addMenu(long storeId, MenuDraft draft, Instant now);
+
+    boolean updateMenu(long storeId, long menuId, MenuDraft draft, Instant now);
+
+    boolean deleteMenu(long storeId, long menuId);
+
+    boolean deleteReview(long storeId, long reviewId, long moderatorId, Instant now);
+
     /** 관리자 수정값을 저장하고 대표값({@code STORE} 컬럼)도 같은 값으로 바꾼다. */
     void putOverride(long storeId, OverrideField field, String value, long updatedBy, Instant now);
 
     /** 관리자 수정 표시를 지우고 대표값을 주어진 출처 값으로 되돌린다(null이면 비운다). */
     void clearOverride(long storeId, OverrideField field, String sourceValue, Instant now);
+
+    void updateManualField(long storeId, OverrideField field, String value, Instant now);
 
     void restore(long storeId, Instant now);
 }

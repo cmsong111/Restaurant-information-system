@@ -9,6 +9,7 @@ import org.example.rsis.domain.common.PageRequest;
 import org.example.rsis.domain.common.PageResult;
 import org.example.rsis.domain.common.Subscription;
 import org.example.rsis.domain.store.OverrideField;
+import org.example.rsis.domain.store.ManualStore;
 import org.example.rsis.ui.state.RequestGate;
 import org.example.rsis.ui.state.StateStore;
 
@@ -53,6 +54,8 @@ public final class AdminStoresController {
     private final RequestGate listGate = RequestGate.forDatabase();
     private final RequestGate formGate = RequestGate.forDatabase();
     private int pageNumber = 1;
+    private Optional<UserSession> previousSession = Optional.empty();
+    private boolean active;
 
     public AdminStoresController(StateStore<State> state, AdminStoreService service, StoreMergeService merger,
                                  Supplier<Optional<UserSession>> session, ExecutorService reads, ExecutorService writes,
@@ -72,11 +75,19 @@ public final class AdminStoresController {
     }
 
     public void enter() {
+        active = true;
+        var user = session.get();
+        if (!user.equals(previousSession)) {
+            previousSession = user;
+            pageNumber = 1;
+            state.update(ignored -> State.INITIAL);
+        }
         refresh();
         state.current().selected().ifPresent(this::select);
     }
 
     public void leave() {
+        active = false;
         listGate.cancelCurrent();
         formGate.cancelCurrent();
     }
@@ -89,6 +100,10 @@ public final class AdminStoresController {
     }
 
     public void showHidden(boolean hidden) {
+        if (s().saving()) {
+            return;
+        }
+        formGate.cancelCurrent();
         pageNumber = 1;
         state.update(s -> new State(s.query(), hidden, s.page(), s.listLoading(), s.listFailed(), Optional.empty(),
                 Optional.empty(), false, false, "", false));
@@ -101,6 +116,9 @@ public final class AdminStoresController {
     }
 
     public void refresh() {
+        if (!active) {
+            return;
+        }
         var user = session.get();
         var current = state.current();
         long token = listGate.nextToken();
@@ -124,6 +142,9 @@ public final class AdminStoresController {
     }
 
     public void select(long storeId) {
+        if (!active || s().saving()) {
+            return;
+        }
         var user = session.get();
         long token = formGate.nextToken();
         state.update(s -> s.form(Optional.of(storeId), s.form().filter(f -> f.id() == storeId), true, false, "", false));
@@ -159,6 +180,29 @@ public final class AdminStoresController {
                 }
             });
         });
+    }
+
+    public void register(ManualStore draft, Consumer<String> complete) {
+        var user = session.get();
+        String error = "매장을 등록하지 못했습니다. 권한과 저장 상태를 확인해 주세요.";
+        if (s().saving()) {
+            complete.accept(error);
+            return;
+        }
+        submit(writes, null, () -> {
+            long id = service.register(user, draft);
+            toEdt.accept(() -> {
+                catalogChanged.run();
+                if (active && user.equals(session.get())) {
+                    pageNumber = 1;
+                    state.update(s -> new State(draft.name(), false, s.page(), false, false,
+                            Optional.of(id), Optional.empty(), false, false, "", false));
+                    select(id);
+                    refresh();
+                }
+                complete.accept(null);
+            });
+        }, () -> complete.accept(error));
     }
 
     public void restoreField(OverrideField field) {
@@ -210,7 +254,8 @@ public final class AdminStoresController {
     public void searchCandidates(String query, Consumer<List<Row>> onResult) {
         var user = session.get();
         submit(reads, null, () -> {
-            var rows = service.list(user, query, false, new PageRequest(1, 20)).items();
+            var rows = service.list(user, query, false, new PageRequest(1, 20)).items().stream()
+                    .filter(row -> !"MANUAL".equals(row.originType())).toList();
             toEdt.accept(() -> onResult.accept(rows));
         }, () -> onResult.accept(List.of()));
     }

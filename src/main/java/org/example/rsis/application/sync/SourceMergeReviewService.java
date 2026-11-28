@@ -92,6 +92,9 @@ public final class SourceMergeReviewService {
             SourceRecordDetail record = pendingRecord(recordId);
             var state = catalog.findStoreState(storeId)
                     .orElseThrow(() -> new IllegalStateException("후보 매장이 없습니다."));
+            if (state.manual()) {
+                throw new IllegalStateException("직접 등록한 매장에는 공공데이터 출처를 연결할 수 없습니다.");
+            }
             if (state.linkedSources().contains(record.source())) {
                 throw new IllegalStateException("이미 같은 출처가 연결된 매장입니다.");
             }

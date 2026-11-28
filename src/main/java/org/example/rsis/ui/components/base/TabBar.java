@@ -131,7 +131,7 @@ public final class TabBar extends JComponent implements ThemeAware {
 
     /** 사용자가 고른 것처럼 선택하고 알린다. */
     public void choose(int index) {
-        if (index != selected && index >= 0 && index < labels.size()) {
+        if (isEnabled() && index != selected && index >= 0 && index < labels.size()) {
             setSelectedIndex(index);
             onSelect.accept(index);
         }

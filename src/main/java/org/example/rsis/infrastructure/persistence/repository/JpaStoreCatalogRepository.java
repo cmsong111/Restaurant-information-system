@@ -65,7 +65,7 @@ public final class JpaStoreCatalogRepository implements StoreCatalogRepository {
         List<StoreMatcher.Candidate> candidates = new ArrayList<>();
         em().createQuery("""
                         select s.id, s.name, s.phone, s.roadAddress, s.districtCode, s.latitude, s.longitude
-                        from StoreEntity s order by s.id""", Object[].class)
+                        from StoreEntity s where s.originType <> 'MANUAL' order by s.id""", Object[].class)
                 .getResultList()
                 .forEach(row -> {
                     long id = (Long) row[0];
@@ -112,7 +112,8 @@ public final class JpaStoreCatalogRepository implements StoreCatalogRepository {
         if (isBlank(s.getDescription())) blank.add(StoreField.DESCRIPTION);
         if (isBlank(s.getRepresentativeMenu())) blank.add(StoreField.REPRESENTATIVE_MENU);
         if (isBlank(s.getImageUrl()) || StoreImages.isPlaceholder(s.getImageUrl())) blank.add(StoreField.IMAGE_URL);
-        return Optional.of(new StoreState(s.getDeletedAt() != null, blank, overriddenFields(storeId), linkedSources(storeId)));
+        return Optional.of(new StoreState(s.getDeletedAt() != null, blank, overriddenFields(storeId), linkedSources(storeId),
+                "MANUAL".equals(s.getOriginType())));
     }
 
     @Override

@@ -24,14 +24,20 @@ import java.awt.event.KeyEvent;
  */
 public final class RsisButton extends JButton implements ThemeAware {
 
-    public enum Tone { PRIMARY, SECONDARY, DANGER, GHOST }
+    public enum Tone { PRIMARY, SECONDARY, DANGER, DANGER_SOFT, GHOST }
 
     private final Tone tone;
+    private final boolean compact;
     private AppTheme theme;
 
     public RsisButton(String label, Tone tone, AppTheme theme) {
+        this(label, tone, theme, false);
+    }
+
+    public RsisButton(String label, Tone tone, AppTheme theme, boolean compact) {
         super(label);
         this.tone = tone;
+        this.compact = compact;
         setContentAreaFilled(false);
         setBorderPainted(false);
         setFocusPainted(false);
@@ -59,7 +65,7 @@ public final class RsisButton extends JButton implements ThemeAware {
     @Override
     public void applyTheme(AppTheme theme) {
         this.theme = theme;
-        setFont(theme.type().label().font());
+        setFont(compact ? theme.type().caption().font() : theme.type().label().font());
         revalidate();
         repaint();
     }
@@ -68,8 +74,13 @@ public final class RsisButton extends JButton implements ThemeAware {
     public Dimension getPreferredSize() {
         FontMetrics fm = getFontMetrics(getFont());
         int ring = AppMetrics.FOCUS_RING;
-        int width = fm.stringWidth(getText()) + 2 * AppMetrics.SPACE_LG;
-        return new Dimension(width + 2 * ring, AppMetrics.CONTROL + 2 * ring);
+        int width = fm.stringWidth(getText()) + 2 * horizontalPadding();
+        int height = compact ? AppMetrics.CONTROL_SMALL : AppMetrics.CONTROL;
+        return new Dimension(width + 2 * ring, height + 2 * ring);
+    }
+
+    private int horizontalPadding() {
+        return compact ? AppMetrics.SPACE_SM : AppMetrics.SPACE_LG;
     }
 
     @Override
@@ -93,6 +104,8 @@ public final class RsisButton extends JButton implements ThemeAware {
                     focus ? p.border().focus() : p.border().control(), focus ? 2f : 1f, p.text().primary(), ring);
             case DANGER -> new Style(hover ? p.action().dangerHover() : p.action().danger(),
                     focus ? p.border().error() : null, focus ? 2f : 0f, p.text().inverse(), ring);
+            case DANGER_SOFT -> new Style(hover ? p.action().danger() : p.status().errorBg(),
+                    p.border().error(), focus ? 2f : 1f, hover ? p.text().inverse() : p.status().errorText(), ring);
             case GHOST -> new Style(hover ? p.surface().selected() : null,
                     focus ? p.border().focus() : null, focus ? 2f : 0f, p.text().accent(), ring);
         };
@@ -113,7 +126,7 @@ public final class RsisButton extends JButton implements ThemeAware {
             g2.setColor(s.text());
             FontMetrics fm = g2.getFontMetrics();
             FontMetrics layout = getFontMetrics(getFont());
-            String text = Painting.ellipsize(getText(), layout, (int) w - 2 * AppMetrics.SPACE_LG);
+            String text = Painting.ellipsize(getText(), layout, (int) w - 2 * horizontalPadding());
             float tx = ring + (w - fm.stringWidth(text)) / 2f;
             float ty = ring + (h - fm.getHeight()) / 2f + fm.getAscent();
             g2.drawString(text, tx, ty);

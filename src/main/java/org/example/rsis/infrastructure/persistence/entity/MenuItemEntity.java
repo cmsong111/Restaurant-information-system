@@ -53,4 +53,10 @@ public class MenuItemEntity {
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
+
+    public MenuItemEntity(long storeId, Instant now) {
+        this.storeId = storeId;
+        this.createdAt = now;
+        this.updatedAt = now;
+    }
 }

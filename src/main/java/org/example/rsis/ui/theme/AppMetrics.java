@@ -15,6 +15,7 @@ public final class AppMetrics {
     public static final int SPACE_XL = 24;
     public static final int SPACE_2XL = 32;
     public static final int SPACE_3XL = 48;
+    public static final int ADMIN_EDITOR_WIDTH = 440;
 
     public static final int RADIUS_SM = 6;
     public static final int RADIUS_MD = 10;

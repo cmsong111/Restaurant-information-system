@@ -17,6 +17,7 @@ import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
+import java.awt.FlowLayout;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.time.ZoneId;
@@ -41,21 +42,34 @@ public final class ReviewCard extends JPanel {
     }
 
     public ReviewCard(Review review, AppTheme theme, String header, JComponent actions) {
+        this(review, theme, header, actions, false);
+    }
+
+    public static ReviewCard forModerator(Review review, AppTheme theme, JComponent delete) {
+        return new ReviewCard(review, theme, review.displayAuthor(), delete, true);
+    }
+
+    private ReviewCard(Review review, AppTheme theme, String header, JComponent actions, boolean moderator) {
         this.theme = theme;
-        boolean ownReview = actions != null;
+        boolean hasActions = actions != null;
         setOpaque(false);
         setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
-        int verticalPadding = ownReview ? AppMetrics.SPACE_MD : AppMetrics.SPACE_LG;
+        int verticalPadding = hasActions ? AppMetrics.SPACE_MD : AppMetrics.SPACE_LG;
         setBorder(BorderFactory.createEmptyBorder(verticalPadding, 18, verticalPadding, 18));
         var p = theme.palette();
         var t = theme.type();
 
-        JPanel top = new JPanel(new BorderLayout(AppMetrics.SPACE_SM, 0));
+        JPanel top = new JPanel(new BorderLayout(AppMetrics.SPACE_SM, 0)) {
+            @Override public Dimension getMaximumSize() {
+                return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+            }
+        };
         top.setOpaque(false);
         JPanel author = new JPanel(new BorderLayout(AppMetrics.SPACE_SM, 0));
         author.setOpaque(false);
         author.add(new Avatar(review.authorInitial(), review.authorWithdrawn()), BorderLayout.WEST);
         JLabel name = plainLabel(header);
+        name.setToolTipText("리뷰 작성자 · " + header);
         name.setFont(t.label().font());
         name.setForeground(review.authorWithdrawn() ? p.text().secondary() : p.text().primary());
         top.add(author, BorderLayout.CENTER);
@@ -63,22 +77,25 @@ public final class ReviewCard extends JPanel {
         JLabel date = new JLabel(DATE.format(review.createdAt()));
         date.setFont(t.caption().font());
         date.setForeground(p.text().muted());
-        if (ownReview) {
+        if (hasActions && !moderator) {
             author.add(date, BorderLayout.EAST);
         }
-        RatingStars stars = new RatingStars(ownReview ? RatingStars.Style.PLAIN : RatingStars.Style.WITH_LABEL,
+        RatingStars stars = new RatingStars(hasActions ? RatingStars.Style.PLAIN : RatingStars.Style.WITH_LABEL,
                 16, 2, theme);
         stars.setRating(review.rating(), review.rating() + ".0");
         JPanel starWrap = new JPanel(new BorderLayout());
         starWrap.setOpaque(false);
         starWrap.add(stars, BorderLayout.CENTER);
-        if (ownReview) {
-            starWrap.add(actions, BorderLayout.EAST);
+        if (hasActions) {
+            var controls = new JPanel(new FlowLayout(FlowLayout.TRAILING, 0, 0));
+            controls.setOpaque(false);
+            controls.add(actions);
+            starWrap.add(controls, BorderLayout.EAST);
         }
         top.add(starWrap, BorderLayout.EAST);
         add(aligned(top));
 
-        if (!ownReview) {
+        if (!hasActions || moderator) {
             JPanel metadata = new JPanel();
             metadata.setOpaque(false);
             metadata.setLayout(new BoxLayout(metadata, BoxLayout.X_AXIS));
@@ -107,7 +124,7 @@ public final class ReviewCard extends JPanel {
         body.setForeground(p.text().secondary());
         add(aligned(body));
 
-        String accessibleHeader = ownReview ? header : header + " 리뷰";
+        String accessibleHeader = hasActions && !moderator ? header : header + " 리뷰";
         getAccessibleContext().setAccessibleName(accessibleHeader + ", 별점 " + review.rating() + "점: " + review.title());
     }
 

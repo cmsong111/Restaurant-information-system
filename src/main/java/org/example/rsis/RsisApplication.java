@@ -29,6 +29,7 @@ import org.example.rsis.application.sync.PublicDataSyncService;
 import org.example.rsis.application.sync.SourceMergeReviewService;
 import org.example.rsis.application.sync.StoreMergeService;
 import org.example.rsis.application.store.AdminStoreService;
+import org.example.rsis.application.store.AdminStoreDetailService;
 import org.example.rsis.application.port.external.SourcePayloadDecoder;
 import org.example.rsis.domain.sync.DefaultSourcePriority;
 import org.example.rsis.application.review.ReviewService;
@@ -93,6 +94,8 @@ import org.example.rsis.ui.components.widget.DefaultAdminBanner;
 import org.example.rsis.ui.screens.auth.AccountController;
 import org.example.rsis.ui.screens.admin.AdminStoresController;
 import org.example.rsis.ui.screens.admin.AdminStoresScreen;
+import org.example.rsis.ui.screens.admin.AdminStoreDetailController;
+import org.example.rsis.ui.screens.admin.AdminStoreDetailScreen;
 import org.example.rsis.ui.state.EdtStateStore;
 import org.example.rsis.ui.navigation.MainFrame;
 import org.example.rsis.ui.navigation.NavSection;
@@ -238,7 +241,8 @@ public final class RsisApplication {
                 SourcePayloadDecoder.of(providers), new DefaultSourcePriority(), Clock.systemUTC());
         var storeMerge = new StoreMergeService(tx, adminAccess, new JpaStoreCatalogRepository(tx),
                 SourcePayloadDecoder.of(providers), new DefaultSourcePriority(), Clock.systemUTC());
-        var adminStores = new AdminStoreService(tx, adminAccess, new JpaAdminStoreRepository(tx), new JpaStoreCatalogRepository(tx),
+        var adminStoreRepository = new JpaAdminStoreRepository(tx);
+        var adminStores = new AdminStoreService(tx, adminAccess, adminStoreRepository, new JpaStoreCatalogRepository(tx),
                 SourcePayloadDecoder.of(providers), new DefaultSourcePriority(), Clock.systemUTC());
 
         SwingUtilities.invokeLater(() -> {
@@ -344,8 +348,21 @@ public final class RsisApplication {
                     });
             Supplier<ScreenLifecycle> adminStoresScreen = () -> new AdminStoresScreen(theme, adminStoresController, session,
                     route -> routerRef.get().navigate(route));
+            var adminStoreDetail = new AdminStoreDetailService(tx, adminStores, adminStoreRepository,
+                    new JpaStoreDetailRepository(tx), Clock.systemUTC());
+            var adminDetailController = new AdminStoreDetailController(new EdtStateStore<>(AdminStoreDetailController.State.INITIAL),
+                    adminStoreDetail, session::current, executors.dbRead(), executors.dbWrite(), SwingUtilities::invokeLater,
+                    () -> {
+                        exploreController.catalogChanged();
+                        recommendController.catalogChanged();
+                    });
+            Supplier<ScreenLifecycle> adminDetailScreen = () -> new AdminStoreDetailScreen(theme, adminDetailController, () -> {
+                if (!routerRef.get().back()) {
+                    routerRef.get().navigateRoot(new ScreenRoute.AdminStores(null));
+                }
+            });
             CardLayoutRouter router = buildRouter(theme, explore, recommend, detail, settings, licenses, login, signUp,
-                    account, dataSync, adminStoresScreen, route -> NavSection.allows(route, session.current()));
+                    account, dataSync, adminStoresScreen, adminDetailScreen, route -> NavSection.allows(route, session.current()));
             routerRef.set(router);
             MainFrame frame = new MainFrame(theme, router, () -> {
                 // 종료 단계는 rsis-shutdown 스레드에서 실행한다. EDT에서 대기하지 않는다.
@@ -472,6 +489,7 @@ public final class RsisApplication {
                                                 Supplier<ScreenLifecycle> signUp, Supplier<ScreenLifecycle> account,
                                                 Supplier<ScreenLifecycle> dataSync,
                                                 Supplier<ScreenLifecycle> adminStores,
+                                                Supplier<ScreenLifecycle> adminDetail,
                                                 Predicate<ScreenRoute> access) {
         CardLayoutRouter.Builder builder = CardLayoutRouter.builder().access(access);
         for (NavSection section : NavSection.values()) {
@@ -487,7 +505,7 @@ public final class RsisApplication {
                 .screen(ScreenRoute.DataSync.class, dataSync)
                 .screen(ScreenRoute.AdminStores.class, adminStores)
                 .screen(ScreenRoute.SignUp.class, signUp)
-                .screen(ScreenRoute.AdminStoreDetail.class, () -> new PlaceholderScreen("관리자 매장 상세", theme))
+                .screen(ScreenRoute.AdminStoreDetail.class, adminDetail)
                 .screen(ScreenRoute.Licenses.class, licenses)
                 .build();
     }
