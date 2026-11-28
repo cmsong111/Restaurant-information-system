@@ -4,6 +4,7 @@ import com.github.weisj.jsvg.SVGDocument;
 import com.github.weisj.jsvg.parser.LoaderContext;
 import com.github.weisj.jsvg.parser.SVGLoader;
 import com.github.weisj.jsvg.view.ViewBox;
+import io.github.sgruendel.lucide.jte.LucideIcons;
 
 import javax.swing.Icon;
 import java.awt.Color;
@@ -12,73 +13,59 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.io.ByteArrayInputStream;
-import java.io.IOException;
-import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.EnumMap;
 import java.util.Map;
-import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
 
 /**
- * JAR에 포함된 Lucide SVG({@code /icons/lucide})를 테마 색·크기로 그리는 {@link Icon}.
+ * {@code lucide-jte}가 생성한 Lucide SVG를 테마 색·크기로 그리는 {@link Icon}.
  *
- * <p>SVG 원문은 {@link #load()}에서 한 번 읽어 메모리에 둔다(시작 스레드). 이후 {@link #icon}은 메모리 원문의
- * {@code currentColor}를 지정 색으로, 선 두께를 Figma 아이콘과 같은 1.65(24px 기준)로 바꿔 파싱한 문서를 캐시해 쓴다.
+ * <p>{@link #icon}은 {@link LucideIcons} 팩토리에서 지정 색의 SVG 원문을 생성하고, 선 두께를
+ * Figma 아이콘과 같은 1.65(24px 기준)로 맞춘 뒤 {@code jsvg}로 파싱한 문서를 캐시해 쓴다.
  * 아이콘만 있는 버튼에는 호출자가 접근 가능한 이름을 지정한다.
  */
 public final class AppIcons {
 
     public enum Glyph {
-        SEARCH("search"),
-        CHEVRON_DOWN("chevron-down"),
-        CHEVRON_RIGHT("chevron-right"),
-        STORE("store"),
-        REFRESH("refresh-cw"),
-        ALERT("circle-exclamation-point"),
-        MAP_PIN("map-pin"),
-        ARROW_LEFT("arrow-left"),
-        ARROW_RIGHT("arrow-right"),
-        CLOSE("x"),
-        UTENSILS("utensils"),
-        COPY("copy"),
-        EXTERNAL_LINK("external-link"),
-        EYE("eye", "/icons/auth/");
+        SEARCH(LucideIcons::lucideSearch),
+        CHEVRON_DOWN(LucideIcons::lucideChevronDown),
+        CHEVRON_RIGHT(LucideIcons::lucideChevronRight),
+        STORE(LucideIcons::lucideStore),
+        REFRESH(LucideIcons::lucideRefreshCw),
+        ALERT(LucideIcons::lucideCircleAlert),
+        MAP_PIN(LucideIcons::lucideMapPin),
+        ARROW_LEFT(LucideIcons::lucideArrowLeft),
+        ARROW_RIGHT(LucideIcons::lucideArrowRight),
+        CLOSE(LucideIcons::lucideX),
+        UTENSILS(LucideIcons::lucideUtensils),
+        COPY(LucideIcons::lucideCopy),
+        EXTERNAL_LINK(LucideIcons::lucideExternalLink),
+        EYE(LucideIcons::lucideEye);
 
-        private final String file;
-        private final String directory;
+        private final Supplier<io.github.sgruendel.lucide.jte.Icon> factory;
 
-        Glyph(String file) {
-            this(file, "/icons/lucide/");
-        }
-
-        Glyph(String file, String directory) {
-            this.file = file;
-            this.directory = directory;
+        Glyph(Supplier<io.github.sgruendel.lucide.jte.Icon> factory) {
+            this.factory = factory;
         }
     }
 
     /** Figma 아이콘 선 두께(22px에 1.5125, 20px에 1.375, 16px에 1.1)를 24px viewBox로 환산한 값. */
     static final String STROKE_WIDTH = "1.65";
 
-    private static volatile Map<Glyph, String> sources;
     private static final Map<String, SVGDocument> DOCUMENTS = new ConcurrentHashMap<>();
 
     private AppIcons() {
     }
 
-    /** 모든 아이콘 원문을 읽는다. 첫 화면을 만들기 전에 EDT 밖에서 한 번 호출한다. */
+    /**
+     * 아이콘 모듈을 초기화한다.
+     *
+     * <p>{@code lucide-jte} 전환 이후에는 파일 리소스를 미리 읽지 않아도 되지만, 기존 부트스트랩·테스트
+     * 호출 호환을 위해 메서드를 유지한다.
+     */
     public static void load() {
-        Map<Glyph, String> loaded = new EnumMap<>(Glyph.class);
-        for (Glyph glyph : Glyph.values()) {
-            try (InputStream in = AppIcons.class.getResourceAsStream(glyph.directory + glyph.file + ".svg")) {
-                Objects.requireNonNull(in, () -> "아이콘 리소스가 없습니다: " + glyph.file);
-                loaded.put(glyph, new String(in.readAllBytes(), StandardCharsets.UTF_8));
-            } catch (IOException e) {
-                throw new IllegalStateException("아이콘을 읽을 수 없습니다: " + glyph.file, e);
-            }
-        }
-        sources = loaded;
+        // lucide-jte는 클래스패스 템플릿으로 SVG를 생성하므로 별도 파일 사전 로드가 필요 없다.
     }
 
     /** {@code size}×{@code size} 논리 픽셀, {@code color} 선 색의 아이콘. */
@@ -92,16 +79,11 @@ public final class AppIcons {
     }
 
     private static SVGDocument parse(Glyph glyph, String hex) {
-        Map<Glyph, String> loaded = sources;
-        if (loaded == null) {
-            throw new IllegalStateException("AppIcons.load()를 먼저 호출해야 합니다");
-        }
-        String svg = loaded.get(glyph)
-                .replace("currentColor", hex)
+        String svg = glyph.factory.get()
+                .size(24)
+                .color(hex)
+                .render()
                 .replace("stroke-width=\"2\"", "stroke-width=\"" + STROKE_WIDTH + "\"");
-        if (glyph == Glyph.EYE) {
-            svg = svg.replace("#505E55", hex);
-        }
         SVGDocument doc = new SVGLoader().load(
                 new ByteArrayInputStream(svg.getBytes(StandardCharsets.UTF_8)), null, LoaderContext.createDefault());
         if (doc == null) {

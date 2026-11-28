@@ -55,11 +55,13 @@ dependencies {
     implementation libs.okhttp.client
 
     implementation libs.hibernate.core
+    implementation libs.hibernate.validator
     // H2 파일 형식은 버전 간 호환되지 않을 수 있으므로 버전을 고정한다. 오류 코드 분류에 org.h2.api.ErrorCode를 사용한다.
     implementation libs.h2
     implementation libs.flyway.core
-    // Lucide SVG 아이콘을 테마 색으로 그린다.
+    // Lucide SVG 아이콘을 생성(lucide-jte)하고 테마 색으로 그린다(jsvg).
     implementation libs.jsvg
+    implementation libs.lucide.jte
     // 플랫폼별 JavaFX JAR에는 클래스와 네이티브 라이브러리가 함께 들어 있다.
     [libs.javafx.base, libs.javafx.graphics, libs.javafx.controls, libs.javafx.media, libs.javafx.swing, libs.javafx.web].each { module ->
         implementation(variantOf(module) { classifier(javafxPlatform) }) { transitive = false }
