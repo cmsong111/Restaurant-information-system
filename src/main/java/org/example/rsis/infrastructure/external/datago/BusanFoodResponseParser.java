@@ -69,6 +69,11 @@ public final class BusanFoodResponseParser implements DatagoResponseParser {
                 records);
     }
 
+    @Override
+    public ImportedStoreRecord parseItem(String normalizedPayload) {
+        return toRecord(DatagoJson.readItem(normalizedPayload));
+    }
+
     private static int requiredInt(JsonNode root, String field) {
         var value = DatagoJson.decimal(root.path(field));
         try {

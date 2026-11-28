@@ -130,5 +130,9 @@ class DatagoProviderTest {
         @Override public ImportedStorePage parse(String body) {
             return new ImportedStorePage(1, 0, 0, List.of());
         }
+
+        @Override public org.example.rsis.domain.sync.ImportedStoreRecord parseItem(String payload) {
+            throw new UnsupportedOperationException();
+        }
     }
 }

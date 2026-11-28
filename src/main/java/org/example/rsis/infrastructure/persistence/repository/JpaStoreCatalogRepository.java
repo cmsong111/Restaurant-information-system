@@ -3,6 +3,8 @@ package org.example.rsis.infrastructure.persistence.repository;
 import jakarta.persistence.EntityManager;
 import org.example.rsis.application.port.persistence.StoreCatalogRepository;
 import org.example.rsis.domain.common.GeoPoint;
+import org.example.rsis.domain.common.PageRequest;
+import org.example.rsis.domain.common.PageResult;
 import org.example.rsis.domain.store.BusanDistrict;
 import org.example.rsis.domain.store.Certification;
 import org.example.rsis.domain.store.OverrideField;
@@ -21,6 +23,7 @@ import org.example.rsis.infrastructure.persistence.entity.StoreSourceRecordEntit
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.List;
@@ -162,6 +165,56 @@ public final class JpaStoreCatalogRepository implements StoreCatalogRepository {
         if (entity != null) {
             entity.setLastSeenAt(now);
         }
+    }
+
+    @Override
+    public PageResult<SourceRecordDetail> findPendingReviews(PageRequest page) {
+        List<String> known = Arrays.stream(PublicDataSource.values()).map(PublicDataSource::sourceCode).toList();
+        long total = em().createQuery("""
+                        select count(r) from StoreSourceRecordEntity r
+                        where r.matchStatus = 'PENDING_REVIEW' and r.sourceCode in :known""", Long.class)
+                .setParameter("known", known).getSingleResult();
+        List<SourceRecordDetail> rows = em().createQuery("""
+                        select r from StoreSourceRecordEntity r
+                        where r.matchStatus = 'PENDING_REVIEW' and r.sourceCode in :known
+                        order by r.id""", StoreSourceRecordEntity.class)
+                .setParameter("known", known)
+                .setFirstResult(page.offset()).setMaxResults(page.size())
+                .getResultList().stream()
+                .map(JpaStoreCatalogRepository::detail)
+                .flatMap(Optional::stream)
+                .toList();
+        return new PageResult<>(rows, page, total);
+    }
+
+    @Override
+    public Optional<SourceRecordDetail> findSourceRecordById(long sourceRecordId) {
+        return Optional.ofNullable(em().find(StoreSourceRecordEntity.class, sourceRecordId))
+                .flatMap(JpaStoreCatalogRepository::detail);
+    }
+
+    @Override
+    public void setSourceRecordLink(long sourceRecordId, Long storeId, MatchStatus status) {
+        StoreSourceRecordEntity entity = em().find(StoreSourceRecordEntity.class, sourceRecordId);
+        if (entity == null) {
+            throw new IllegalStateException("출처 레코드가 없습니다: " + sourceRecordId);
+        }
+        entity.setStoreId(storeId);
+        entity.setMatchStatus(status.name());
+        em().flush(); // 같은 트랜잭션의 연결 출처 조회(배지 재계산)에 바로 반영되게 한다.
+    }
+
+    @Override
+    public Optional<StoreSnapshot> findStoreSnapshot(long storeId) {
+        return Optional.ofNullable(em().find(StoreEntity.class, storeId))
+                .map(s -> new StoreSnapshot(s.getId(), s.getName(), s.getRoadAddress(), s.getJibunAddress(), s.getPhone(),
+                        s.getDeletedAt() != null, linkedSources(storeId)));
+    }
+
+    private static Optional<SourceRecordDetail> detail(StoreSourceRecordEntity r) {
+        return SourceLink.sourceOf(r.getSourceCode()).map(source -> new SourceRecordDetail(r.getId(), r.getStoreId(), source,
+                r.getExternalKey(), MatchStatus.valueOf(r.getMatchStatus()), Optional.ofNullable(r.getMatchConfidence()),
+                r.getNormalizedPayload(), r.getLastSeenAt()));
     }
 
     private Set<OverrideField> overriddenFields(long storeId) {

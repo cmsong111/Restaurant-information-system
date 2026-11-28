@@ -4,6 +4,7 @@ import org.example.rsis.application.security.AccessGuard;
 import org.example.rsis.application.sync.PublicDataSyncService;
 import org.example.rsis.application.sync.PublicDataSyncService.Phase;
 import org.example.rsis.application.sync.PublicDataSyncService.Progress;
+import org.example.rsis.application.sync.SourceMergeReviewService;
 import org.example.rsis.domain.account.UserSession;
 import org.example.rsis.domain.sync.PublicDataSource;
 import org.example.rsis.domain.sync.SyncRun;
@@ -12,6 +13,7 @@ import org.example.rsis.ui.components.base.CardPanel;
 import org.example.rsis.ui.components.base.Pagination;
 import org.example.rsis.ui.components.base.RsisButton;
 import org.example.rsis.ui.components.base.WrappedLabel;
+import org.example.rsis.ui.components.widget.SourceMergeCard;
 import org.example.rsis.ui.components.widget.StatePanel;
 import org.example.rsis.ui.navigation.ScreenLifecycle;
 import org.example.rsis.ui.navigation.ScreenRoute;
@@ -62,15 +64,43 @@ public final class DataSyncScreen implements ScreenLifecycle, ThemeAware {
     private final StateStore<Optional<UserSession>> session;
     private final StateStore<SyncBoard> board;
     private final SyncHistoryController historyController;
+    private final MergeReviewController mergeController;
+    private final CardPanel merge;
+    private final JLabel mergeTitle = new JLabel("출처 병합 검토");
+    private final JLabel mergeCount = new JLabel();
+    private final WrappedLabel mergeMessage = new WrappedLabel().followWidth();
+    private final Pagination mergePagination;
+    private final StatePanel mergeState;
+    private final JPanel mergeRows = column();
     private AppTheme theme;
     private SyncHistoryController.State currentHistory = SyncHistoryController.State.INITIAL;
+    private MergeReviewController.State currentMerge = MergeReviewController.State.INITIAL;
 
     public DataSyncScreen(AppTheme theme, StateStore<Optional<UserSession>> session, StateStore<SyncBoard> board,
-                          PublicDataSyncService sync, SyncHistoryController historyController, Runnable openSettings) {
+                          PublicDataSyncService sync, SyncHistoryController historyController,
+                          MergeReviewController mergeController, Runnable openSettings) {
         this.theme = theme;
         this.session = session;
         this.board = board;
         this.historyController = historyController;
+        this.mergeController = mergeController;
+        mergePagination = new Pagination(theme);
+        mergePagination.onPageSelected(mergeController::page);
+        mergeState = new StatePanel(theme);
+        merge = new CardPanel(new BorderLayout(0, AppMetrics.SPACE_MD), theme);
+        var mergeHeader = new JPanel(new BorderLayout(AppMetrics.SPACE_MD, 0));
+        mergeHeader.setOpaque(false);
+        var mergeIdentity = column();
+        add(mergeIdentity, mergeTitle, AppMetrics.SPACE_XS);
+        add(mergeIdentity, mergeCount, 0);
+        mergeHeader.add(mergeIdentity, BorderLayout.CENTER);
+        mergeHeader.add(mergePagination, BorderLayout.EAST);
+        merge.add(mergeHeader, BorderLayout.NORTH);
+        var mergeBody = column();
+        add(mergeBody, mergeMessage, AppMetrics.SPACE_SM);
+        add(mergeBody, mergeState, AppMetrics.SPACE_SM);
+        add(mergeBody, mergeRows, 0);
+        merge.add(mergeBody, BorderLayout.CENTER);
         pagination = new Pagination(theme);
         pagination.onPageSelected(historyController::page);
         historyState = new StatePanel(theme);
@@ -96,6 +126,7 @@ public final class DataSyncScreen implements ScreenLifecycle, ThemeAware {
             cards.add(card);
             add(sections, card.card, AppMetrics.SPACE_LG);
         }
+        add(sections, merge, AppMetrics.SPACE_LG);
         add(sections, history, 0);
         root.add(sections, BorderLayout.CENTER);
         scroll.setBorder(BorderFactory.createEmptyBorder());
@@ -108,23 +139,96 @@ public final class DataSyncScreen implements ScreenLifecycle, ThemeAware {
     @Override public void onEnter(ScreenRoute route) {
         historyController.refresh();
         subscriptions.add(historyController.subscribe(this::renderHistory));
-        subscriptions.add(session.subscribe(value -> value, value -> cards.forEach(c -> c.render(board.current().of(c.source)))));
+        subscriptions.add(mergeController.subscribe(this::renderMerge));
+        subscriptions.add(session.subscribe(value -> value, value -> {
+            cards.forEach(c -> c.render(board.current().of(c.source)));
+            if (AccessGuard.canManageSystem(value)) {
+                mergeController.refresh();
+            }
+            renderMerge(currentMerge);
+        }));
         for (SourceCard card : cards) {
             subscriptions.add(board.subscribe(value -> value.of(card.source), value -> {
                 Progress previous = card.previous;
                 if (previous != null && (previous.runId() != value.runId() || (previous.running() && !value.running()))) {
                     historyController.page(1);
                 }
+                if (previous != null && previous.running() && value.phase() == Phase.SUCCESS
+                        && AccessGuard.canManageSystem(session.current())) {
+                    mergeController.page(1); // 새 검토 대기가 생겼을 수 있다
+                }
                 card.previous = value;
                 card.render(value);
             }));
+        }
+        if (route instanceof ScreenRoute.DataSync sync && sync.openMergeReview()) {
+            javax.swing.SwingUtilities.invokeLater(() -> root.scrollRectToVisible(merge.getBounds()));
         }
     }
 
     @Override public void onLeave() {
         subscriptions.close();
         historyController.leave();
+        mergeController.leave();
         cards.forEach(SourceCard::leave);
+    }
+
+    private void renderMerge(MergeReviewController.State state) {
+        currentMerge = state;
+        boolean admin = AccessGuard.canManageSystem(session.current());
+        merge.setVisible(admin);
+        if (!admin) {
+            return;
+        }
+        mergeCount.setText(state.loading() && state.items().isEmpty() ? "검토 대기 확인 중"
+                : "검토 대기 %,d건 · 자동으로 연결하기 애매한 출처 레코드입니다".formatted(state.total()));
+        mergeMessage.setText(state.message().orElse(""));
+        mergeMessage.setVisible(state.message().isPresent());
+        mergeRows.removeAll();
+        for (MergeReviewController.Item item : state.items()) {
+            long id = item.candidate().recordId();
+            add(mergeRows, new SourceMergeCard(theme, model(item), () -> mergeController.keepSeparate(id),
+                    () -> mergeController.link(id), () -> mergeController.unlink(id)), AppMetrics.SPACE_MD);
+        }
+        mergePagination.setPage(state.page(), Math.max(1, state.totalPages()), state.total());
+        mergePagination.setVisible(state.totalPages() > 1);
+        boolean empty = state.items().isEmpty();
+        mergeState.setVisible(state.failed() || (empty && (state.loading() || !state.failed())));
+        if (state.failed()) {
+            mergeState.show(StatePanel.Kind.ERROR, "병합 후보를 불러오지 못했습니다", "", "다시 시도", mergeController::refresh);
+        } else if (empty && state.loading()) {
+            mergeState.show(StatePanel.Kind.LOADING, "병합 후보를 불러오는 중", "", null, null);
+        } else if (empty) {
+            mergeState.show(StatePanel.Kind.EMPTY, "검토할 병합 후보가 없습니다",
+                    "동기화에서 같은 매장인지 애매한 레코드가 생기면 여기에 표시됩니다.", null, null);
+        }
+        root.revalidate();
+        root.repaint();
+    }
+
+    private static SourceMergeCard.Model model(MergeReviewController.Item item) {
+        var c = item.candidate();
+        String score = c.confidence().map(v -> " · " + v.intValue() + "점").orElse("");
+        var status = switch (item.status()) {
+            case PENDING -> SourceMergeCard.Status.PENDING;
+            case WORKING -> SourceMergeCard.Status.WORKING;
+            case LINKED -> SourceMergeCard.Status.LINKED;
+            case SEPARATED -> SourceMergeCard.Status.SEPARATED;
+            case REJECTED -> SourceMergeCard.Status.REJECTED;
+        };
+        String store = item.storeId().map(id -> "STORE #" + id).orElse("매장");
+        String footer = switch (item.status()) {
+            case LINKED -> "%s에 %d개 출처가 연결되었습니다".formatted(store, item.linkedSources());
+            case SEPARATED -> store + "를 새 매장으로 만들었습니다";
+            case REJECTED -> "기존 매장과 병합하지 않고 닫았습니다";
+            default -> "";
+        };
+        return new SourceMergeCard.Model("병합 후보 #" + c.recordId() + " · " + c.basis() + score, status,
+                c.store().map(DataSyncScreen::side), side(c.incoming()), footer);
+    }
+
+    private static SourceMergeCard.Side side(SourceMergeReviewService.Side side) {
+        return new SourceMergeCard.Side(side.sourceLabel(), side.name(), side.address(), side.detail());
     }
 
     private void renderHistory(SyncHistoryController.State state) {
@@ -209,7 +313,18 @@ public final class DataSyncScreen implements ScreenLifecycle, ThemeAware {
         historyState.applyTheme(theme);
         pagination.applyTheme(theme);
         cards.forEach(card -> card.applyTheme(theme));
+        mergeTitle.setFont(theme.type().heading().font());
+        mergeTitle.setForeground(palette.text().primary());
+        mergeCount.setFont(theme.type().caption().font());
+        mergeCount.setForeground(palette.text().secondary());
+        mergeMessage.setFont(theme.type().caption().font());
+        mergeMessage.setLineHeight(theme.type().caption().lineHeight());
+        mergeMessage.setForeground(palette.status().errorText());
+        merge.applyTheme(theme);
+        mergeState.applyTheme(theme);
+        mergePagination.applyTheme(theme);
         renderHistory(currentHistory);
+        renderMerge(currentMerge);
     }
 
     /** 출처 하나의 상태·실행 카드(Figma {@code Widget/DataSourceCard} + {@code Widget/SyncProgressCard}). */

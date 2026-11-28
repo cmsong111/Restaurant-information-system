@@ -27,7 +27,7 @@ public final class Badge extends JLabel implements ThemeAware {
     private static final int DOT = 6;
     private static final int DOT_GAP = 6;
 
-    private final Tone tone;
+    private Tone tone;
     private AppTheme theme;
 
     public Badge(String label, Tone tone, AppTheme theme) {
@@ -51,6 +51,12 @@ public final class Badge extends JLabel implements ThemeAware {
 
     public Tone tone() {
         return tone;
+    }
+
+    /** 상태가 바뀌는 배지(검토 대기 → 연결 완료 등)에서 톤을 바꾼다. */
+    public void setTone(Tone tone) {
+        this.tone = tone;
+        repaint();
     }
 
     @Override

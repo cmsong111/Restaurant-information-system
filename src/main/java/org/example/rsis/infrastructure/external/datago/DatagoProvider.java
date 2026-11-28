@@ -4,6 +4,7 @@ import org.example.rsis.application.port.external.DatagoRemoteErrorException;
 import org.example.rsis.application.port.external.DatagoResponseParser;
 import org.example.rsis.application.port.external.PublicDataProvider;
 import org.example.rsis.domain.sync.ImportedStorePage;
+import org.example.rsis.domain.sync.ImportedStoreRecord;
 import org.example.rsis.domain.sync.PublicDataSource;
 
 import java.util.Objects;
@@ -57,6 +58,11 @@ public final class DatagoProvider implements PublicDataProvider {
                 call.cancel();
             }
         };
+    }
+
+    @Override
+    public ImportedStoreRecord decode(String normalizedPayload) {
+        return parser.parseItem(normalizedPayload);
     }
 
     @Override

@@ -35,9 +35,12 @@ public final class StoreMatcher {
 
     public enum Kind { LINK, REVIEW, NONE }
 
-    /** @param storeId 가장 유력한 후보. {@link Kind#NONE}이면 빈 값 */
-    public record Result(Kind kind, Optional<Long> storeId, Optional<BigDecimal> confidence) {
-        public static final Result NONE = new Result(Kind.NONE, Optional.empty(), Optional.empty());
+    /**
+     * @param storeId 가장 유력한 후보. {@link Kind#NONE}이면 빈 값
+     * @param basis   판정 근거(예: "상호·전화 일치", "자동 연결 후보 2곳"). 검토 화면에 보여 준다
+     */
+    public record Result(Kind kind, Optional<Long> storeId, Optional<BigDecimal> confidence, String basis) {
+        public static final Result NONE = new Result(Kind.NONE, Optional.empty(), Optional.empty(), "");
     }
 
     /** 매칭 후보 음식점 하나의 비교용 값. */
@@ -101,8 +104,10 @@ public final class StoreMatcher {
         scored.sort((a, b) -> a.kind != b.kind ? a.kind.compareTo(b.kind) : Integer.compare(b.points, a.points));
         Scored best = scored.get(0);
         boolean ambiguous = best.kind == Kind.LINK && scored.size() > 1 && scored.get(1).kind == Kind.LINK;
+        String basis = ambiguous ? best.basis + " · 자동 연결 후보 " + scored.stream().filter(s -> s.kind == Kind.LINK).count() + "곳"
+                : best.basis;
         return new Result(ambiguous ? Kind.REVIEW : best.kind, Optional.of(best.storeId),
-                Optional.of(BigDecimal.valueOf(best.points).setScale(2)));
+                Optional.of(BigDecimal.valueOf(best.points).setScale(2)), basis);
     }
 
     private static Scored score(Entry e, String name, String phone, String road, ImportedStoreRecord r) {
@@ -115,12 +120,12 @@ public final class StoreMatcher {
                 && distanceMeters(r.coordinates().get(), e.coordinates.get()) <= NEAR_METERS;
         boolean sameDistrict = r.district().isEmpty() || e.district.isEmpty() || r.district().equals(e.district);
 
-        if (nameEq && (phoneEq || roadEq)) return new Scored(e.storeId, Kind.LINK, 95);
-        if (nameEq && near) return new Scored(e.storeId, Kind.LINK, 90);
-        if (nameSimilar && phoneEq) return new Scored(e.storeId, Kind.LINK, 90);
-        if (nameSimilar && (roadEq || near)) return new Scored(e.storeId, Kind.REVIEW, 80);
-        if (phoneEq && roadEq) return new Scored(e.storeId, Kind.REVIEW, 75);
-        if (nameEq && sameDistrict) return new Scored(e.storeId, Kind.REVIEW, 70);
+        if (nameEq && (phoneEq || roadEq)) return new Scored(e.storeId, Kind.LINK, 95, phoneEq ? "상호·전화 일치" : "상호·도로명 주소 일치");
+        if (nameEq && near) return new Scored(e.storeId, Kind.LINK, 90, "상호 일치 · 50m 이내");
+        if (nameSimilar && phoneEq) return new Scored(e.storeId, Kind.LINK, 90, "상호 포함 · 전화 일치");
+        if (nameSimilar && (roadEq || near)) return new Scored(e.storeId, Kind.REVIEW, 80, roadEq ? "상호 포함 · 도로명 주소 일치" : "상호 포함 · 50m 이내");
+        if (phoneEq && roadEq) return new Scored(e.storeId, Kind.REVIEW, 75, "전화·도로명 주소 일치 · 상호 다름");
+        if (nameEq && sameDistrict) return new Scored(e.storeId, Kind.REVIEW, 70, "상호만 일치");
         return null;
     }
 
@@ -155,7 +160,7 @@ public final class StoreMatcher {
         }
     }
 
-    private record Scored(long storeId, Kind kind, int points) { }
+    private record Scored(long storeId, Kind kind, int points, String basis) { }
 
     private static final class Entry {
         final long storeId;

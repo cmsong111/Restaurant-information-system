@@ -252,6 +252,10 @@ class PublicDataSyncServiceIntegrationTest {
                 @Override public void cancel() { }
             };
         }
+
+        @Override public ImportedStoreRecord decode(String payload) {
+            throw new UnsupportedOperationException();
+        }
     }
 
     private static MockResponse response(int page, int total, String key) {

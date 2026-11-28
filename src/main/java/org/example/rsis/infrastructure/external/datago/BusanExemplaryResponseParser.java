@@ -97,6 +97,11 @@ public final class BusanExemplaryResponseParser implements DatagoResponseParser 
         return noItem && emptyItems;
     }
 
+    @Override
+    public ImportedStoreRecord parseItem(String normalizedPayload) {
+        return toRecord(DatagoJson.readItem(normalizedPayload));
+    }
+
     private static int requiredInt(JsonNode body, String field) {
         var value = DatagoJson.decimal(body.path(field));
         try {

@@ -1,6 +1,7 @@
 package org.example.rsis.application.port.external;
 
 import org.example.rsis.domain.sync.ImportedStorePage;
+import org.example.rsis.domain.sync.ImportedStoreRecord;
 import org.example.rsis.domain.sync.PublicDataSource;
 import org.example.rsis.domain.sync.SyncIssue;
 
@@ -19,6 +20,9 @@ public interface PublicDataProvider {
 
     /** 아직 실행하지 않은 페이지 요청. 키는 요청에만 쓰고 로그·예외에 남기지 않는다. */
     PageCall page(String token, int page, int size);
+
+    /** 저장해 둔 원본({@code normalized_payload})을 이 출처 규칙으로 다시 레코드로 읽는다. */
+    ImportedStoreRecord decode(String normalizedPayload);
 
     /**
      * @param pageSize          한 번에 요청할 건수

@@ -57,6 +57,19 @@ final class DatagoJson {
         return root;
     }
 
+    /** 저장해 둔 항목 하나의 정규화 JSON을 읽는다. 객체가 아니면 {@link Origin#MALFORMED}. */
+    static JsonNode readItem(String payload) {
+        try {
+            JsonNode item = payload == null ? null : MAPPER.readTree(payload);
+            if (item == null || !item.isObject()) {
+                throw new DatagoRemoteErrorException(Origin.MALFORMED, "INVALID_PAYLOAD", "저장된 원본이 항목 형식이 아닙니다");
+            }
+            return item;
+        } catch (JsonProcessingException e) {
+            throw new DatagoRemoteErrorException(Origin.MALFORMED, "INVALID_PAYLOAD", "저장된 원본을 읽을 수 없습니다", e);
+        }
+    }
+
     private static DatagoRemoteErrorException xmlError(String xml) {
         if (!xml.contains("OpenAPI_ServiceResponse")) {
             return new DatagoRemoteErrorException(Origin.MALFORMED, "UNEXPECTED_XML", "JSON 대신 XML 응답을 받았습니다");

@@ -26,6 +26,9 @@ import org.example.rsis.application.store.StoreRecommendService;
 import org.example.rsis.application.store.BookmarkService;
 import org.example.rsis.application.sync.CatalogImportService;
 import org.example.rsis.application.sync.PublicDataSyncService;
+import org.example.rsis.application.sync.SourceMergeReviewService;
+import org.example.rsis.application.port.external.SourcePayloadDecoder;
+import org.example.rsis.domain.sync.DefaultSourcePriority;
 import org.example.rsis.application.review.ReviewService;
 import org.example.rsis.application.security.AuthService;
 import org.example.rsis.application.security.AccessGuard;
@@ -77,6 +80,7 @@ import org.example.rsis.ui.screens.recommend.RecommendState;
 import org.example.rsis.ui.screens.settings.SettingsScreen;
 import org.example.rsis.ui.screens.settings.AdminApiSettingsController;
 import org.example.rsis.ui.screens.sync.DataSyncScreen;
+import org.example.rsis.ui.screens.sync.MergeReviewController;
 import org.example.rsis.ui.screens.sync.SyncBoard;
 import org.example.rsis.ui.screens.sync.SyncHistoryController;
 import org.example.rsis.ui.state.EdtStateStore;
@@ -209,6 +213,8 @@ public final class RsisApplication {
         } catch (RuntimeException e) {
             log.warn("종료되지 않은 동기화 기록을 정리하지 못했습니다");
         }
+        var mergeReview = new SourceMergeReviewService(tx, adminAccess, new JpaStoreCatalogRepository(tx),
+                SourcePayloadDecoder.of(providers), new DefaultSourcePriority(), Clock.systemUTC());
 
         SwingUtilities.invokeLater(() -> {
             AppThemeDefaults.install(theme);
@@ -260,8 +266,14 @@ public final class RsisApplication {
                     () -> routerRef.get().navigate(new ScreenRoute.Licenses()), session, apiSettingsController);
             var historyController = new SyncHistoryController(new EdtStateStore<>(SyncHistoryController.State.INITIAL),
                     sync, executors.dbRead());
+            var mergeController = new MergeReviewController(new EdtStateStore<>(MergeReviewController.State.INITIAL),
+                    mergeReview, session::current, executors.dbRead(), executors.dbWrite(), SwingUtilities::invokeLater,
+                    () -> {
+                        exploreController.catalogChanged();
+                        recommendController.catalogChanged();
+                    });
             Supplier<ScreenLifecycle> dataSync = () -> new DataSyncScreen(theme, session, syncProgress, sync,
-                    historyController, () -> routerRef.get().navigate(new ScreenRoute.Settings()));
+                    historyController, mergeController, () -> routerRef.get().navigate(new ScreenRoute.Settings()));
             Supplier<ScreenLifecycle> licenses = () -> new LicensesScreen(theme, appVersion, packagedNotices, () -> {
                 if (!routerRef.get().back()) {
                     routerRef.get().navigateRoot(new ScreenRoute.Settings());

@@ -74,6 +74,14 @@ class BusanExemplaryResponseParserTest {
     }
 
     @Test
+    void storedPayloadDecodesToTheSameRecord() throws IOException {
+        for (ImportedStoreRecord record : parser.parse(resource("full/page-2.json")).records()) {
+            assertEquals(record, parser.parseItem(record.normalizedPayload()));
+        }
+        assertEquals("INVALID_PAYLOAD", assertThrows(DatagoRemoteErrorException.class, () -> parser.parseItem("[]")).code());
+    }
+
+    @Test
     void keyIgnoresCityPrefixDongSuffixAndSpacing() {
         var district = Optional.of(BusanDistrict.DONG);
         String a = BusanExemplaryResponseParser.externalKey("고궁 삼계탕", district, "부산 동구 중앙대로180번길 12-10", null);

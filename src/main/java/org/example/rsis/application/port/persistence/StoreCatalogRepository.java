@@ -1,5 +1,7 @@
 package org.example.rsis.application.port.persistence;
 
+import org.example.rsis.domain.common.PageRequest;
+import org.example.rsis.domain.common.PageResult;
 import org.example.rsis.domain.store.OverrideField;
 import org.example.rsis.domain.sync.ImportedStoreRecord;
 import org.example.rsis.domain.sync.MatchStatus;
@@ -56,4 +58,24 @@ public interface StoreCatalogRepository {
 
     /** 변경 없이 다시 확인된 레코드의 {@code last_seen_at}만 갱신한다. */
     void touchSourceRecord(long sourceRecordId, Instant now);
+
+    // ---- 병합 검토 ----
+
+    /** 출처 레코드 하나. 코드에 없는 출처 코드의 레코드는 돌려주지 않는다. */
+    record SourceRecordDetail(long id, Long storeId, PublicDataSource source, String externalKey, MatchStatus matchStatus,
+                              Optional<BigDecimal> confidence, String payload, Instant lastSeenAt) { }
+
+    /** 검토 화면에 보여 줄 음식점 요약. */
+    record StoreSnapshot(long id, String name, String roadAddress, String jibunAddress, String phone, boolean deleted,
+                         Set<PublicDataSource> linkedSources) { }
+
+    /** {@code PENDING_REVIEW} 출처 레코드, 오래된 순. */
+    PageResult<SourceRecordDetail> findPendingReviews(PageRequest page);
+
+    Optional<SourceRecordDetail> findSourceRecordById(long sourceRecordId);
+
+    /** 연결 상태만 바꾼다. 해시·원본·확인 시각은 그대로 둔다. */
+    void setSourceRecordLink(long sourceRecordId, Long storeId, MatchStatus status);
+
+    Optional<StoreSnapshot> findStoreSnapshot(long storeId);
 }

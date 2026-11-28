@@ -1,6 +1,7 @@
 package org.example.rsis.application.port.external;
 
 import org.example.rsis.domain.sync.ImportedStorePage;
+import org.example.rsis.domain.sync.ImportedStoreRecord;
 import org.example.rsis.domain.sync.PublicDataSource;
 import org.example.rsis.domain.sync.SyncIssue;
 
@@ -14,6 +15,12 @@ public interface DatagoResponseParser {
     PublicDataSource source();
 
     ImportedStorePage parse(String responseBody);
+
+    /**
+     * {@code STORE_SOURCE_RECORD.normalized_payload}(항목 하나의 정규화 JSON)를 다시 레코드로 읽는다.
+     * 같은 payload면 수집 때와 같은 레코드(외부 키·해시 포함)가 나온다. 병합 검토에서 연결할 때 대표값을 반영하는 데 쓴다.
+     */
+    ImportedStoreRecord parseItem(String normalizedPayload);
 
     /**
      * 원격 오류를 화면·이력용 고정 분류로 바꾼다. 기본은 {@code apis.data.go.kr} 게이트웨이 코드 기준이며,
