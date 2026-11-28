@@ -35,6 +35,7 @@ import org.example.rsis.application.security.PasswordHasher;
 import org.example.rsis.application.security.RegistrationService;
 import org.example.rsis.domain.account.UserSession;
 import org.example.rsis.domain.sync.PublicDataSource;
+import org.example.rsis.infrastructure.external.datago.BusanExemplaryResponseParser;
 import org.example.rsis.infrastructure.external.datago.BusanFoodResponseParser;
 import org.example.rsis.infrastructure.external.datago.DatagoProvider;
 import org.example.rsis.infrastructure.external.datago.DatagoTransport;
@@ -346,12 +347,14 @@ public final class RsisApplication {
 
     /**
      * 공공데이터 출처 등록. 새 출처는 파서와 함께 여기에만 추가하고, 동기화 서비스·화면은 바꾸지 않는다.
-     * BUSAN_EXEMPLARY는 실측 응답으로 파서를 확정한 뒤 등록한다.
+     * 모범음식점은 원본에 같은 가게가 반복되므로 같은 키를 건너뛴다.
      */
     static List<PublicDataProvider> publicDataProviders(DatagoTransport transport) {
         return List.of(
                 new DatagoProvider(PublicDataSource.BUSAN_FOOD, QuerySpec.DATAGO,
-                        new PublicDataProvider.PagingPolicy(100, 10_000, false), new BusanFoodResponseParser(), transport));
+                        new PublicDataProvider.PagingPolicy(100, 10_000, false), new BusanFoodResponseParser(), transport),
+                new DatagoProvider(PublicDataSource.BUSAN_EXEMPLARY, QuerySpec.DATAGO,
+                        new PublicDataProvider.PagingPolicy(100, 10_000, true), new BusanExemplaryResponseParser(), transport));
     }
 
     private static String readLocalSetting(JpaTransactionRunner tx, String key) {

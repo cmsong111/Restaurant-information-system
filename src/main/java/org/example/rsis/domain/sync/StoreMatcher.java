@@ -14,8 +14,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * 처음 보는 출처 레코드가 이미 있는 음식점과 같은 곳인지 판정한다. DB·HTTP 없이 메모리 색인으로 동작한다.
@@ -49,7 +47,6 @@ public final class StoreMatcher {
     }
 
     static final double NEAR_METERS = 50;
-    private static final Pattern ROAD = Pattern.compile("([가-힣A-Za-z0-9]+(?:로|길))\\s*(\\d+(?:-\\d+)?)");
 
     private final Map<Long, Entry> entries = new LinkedHashMap<>();
     private final Map<String, List<Entry>> byName = new HashMap<>();
@@ -136,13 +133,9 @@ public final class StoreMatcher {
         return !digits.startsWith("0") && digits.length() <= 8 ? "051" + digits : digits;
     }
 
-    /** "중앙대로 123", "중앙대로123-4" → "중앙대로 123" / "중앙대로 123-4". 도로명 패턴이 없으면 빈 값. */
+    /** 도로명·건물번호 키({@link StoreText#roadKey}). */
     static String roadKey(String roadAddress) {
-        if (roadAddress == null) {
-            return "";
-        }
-        Matcher m = ROAD.matcher(roadAddress);
-        return m.find() ? m.group(1) + " " + m.group(2) : "";
+        return StoreText.roadKey(roadAddress);
     }
 
     /** 두 좌표 사이 거리(m, 하버사인). */

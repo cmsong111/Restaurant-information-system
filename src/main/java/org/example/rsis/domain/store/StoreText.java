@@ -2,6 +2,7 @@ package org.example.rsis.domain.store;
 
 import java.text.Normalizer;
 import java.util.Locale;
+import java.util.regex.Pattern;
 
 /** 검색·출처 병합용 문자열 정규화. */
 public final class StoreText {
@@ -28,6 +29,20 @@ public final class StoreText {
     /** 숫자만 남긴 전화번호. 비어 있으면 빈 문자열. */
     public static String normalizePhone(String phone) {
         return phone == null ? "" : phone.replaceAll("\\D", "");
+    }
+
+    private static final Pattern ROAD = Pattern.compile("([가-힣A-Za-z0-9]+(?:로|길))\\s*(\\d+(?:-\\d+)?)");
+
+    /**
+     * 도로명·건물번호 비교 키. "중앙대로180번길 12-10 (초량동)", "부산 동구 중앙대로180번길12-10" → "중앙대로180번길 12-10".
+     * 도로명 패턴이 없으면 빈 문자열.
+     */
+    public static String roadKey(String roadAddress) {
+        if (roadAddress == null) {
+            return "";
+        }
+        var m = ROAD.matcher(roadAddress);
+        return m.find() ? m.group(1) + " " + m.group(2) : "";
     }
 
     /** 컬럼 길이를 넘으면 잘라 끝에 "…"를 붙인다. null은 그대로. */
