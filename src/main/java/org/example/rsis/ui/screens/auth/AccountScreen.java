@@ -6,6 +6,7 @@ import org.example.rsis.domain.review.OwnReview;
 import org.example.rsis.ui.components.Painting;
 import org.example.rsis.ui.components.base.CardPanel;
 import org.example.rsis.ui.components.base.Pagination;
+import org.example.rsis.ui.components.base.FieldBox;
 import org.example.rsis.ui.components.base.RsisButton;
 import org.example.rsis.ui.components.base.WrappedLabel;
 import org.example.rsis.ui.components.widget.ReviewCard;
@@ -378,7 +379,7 @@ public final class AccountScreen implements ScreenLifecycle, ThemeAware {
         var label = new JLabel(text);
         label.setLabelFor(input);
         input.getAccessibleContext().setAccessibleName(text);
-        var box = new AuthFieldBox(input);
+        var box = new FieldBox(input);
         if (input instanceof JPasswordField masked) {
             masked.putClientProperty("JPasswordField.cutCopyAllowed", Boolean.FALSE);
             masked.setEchoChar(PASSWORD_MASK);
@@ -447,7 +448,7 @@ public final class AccountScreen implements ScreenLifecycle, ThemeAware {
         }
     }
 
-    private record FormField(JLabel label, AuthFieldBox box, JLabel helper, String guidance) { }
+    private record FormField(JLabel label, FieldBox box, JLabel helper, String guidance) { }
 
     private static final class AccountContent extends JPanel implements Scrollable {
         AccountContent() {

@@ -3,6 +3,7 @@ package org.example.rsis.ui.screens.auth;
 import org.example.rsis.domain.common.Subscription;
 import org.example.rsis.ui.components.Painting;
 import org.example.rsis.ui.components.base.CardPanel;
+import org.example.rsis.ui.components.base.FieldBox;
 import org.example.rsis.ui.components.base.RsisButton;
 import org.example.rsis.ui.components.base.WrappedLabel;
 import org.example.rsis.ui.navigation.ScreenLifecycle;
@@ -48,8 +49,8 @@ public final class LoginScreen implements ScreenLifecycle, ThemeAware {
     private final JPasswordField password = new JPasswordField();
     private final char passwordMask = '\u2022';
     private final JButton showPassword = new JButton();
-    private final AuthFieldBox loginIdBox = new AuthFieldBox(loginId);
-    private final AuthFieldBox passwordBox = new AuthFieldBox(password);
+    private final FieldBox loginIdBox = new FieldBox(loginId);
+    private final FieldBox passwordBox = new FieldBox(password);
     private final RsisButton submit;
     private final RsisButton continueAsGuest;
     private final RsisButton skip;

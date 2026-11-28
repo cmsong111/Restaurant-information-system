@@ -23,6 +23,16 @@ public final class AccessGuard {
                 .isPresent();
     }
 
+    /** 매장 관리자 이상인지 DB 기준으로 확인하고 현재 역할을 돌려준다. 어떤 매장을 관리하는지는 호출자가 따로 확인한다. */
+    public Role requireStoreAdmin(Optional<UserSession> session) {
+        if (!canManageStores(session)) {
+            throw new SecurityException("매장 관리자 권한이 필요합니다.");
+        }
+        return activeRole.apply(session.orElseThrow().userId())
+                .filter(role -> role == Role.STORE_ADMIN || role == Role.SYSTEM_ADMIN)
+                .orElseThrow(() -> new SecurityException("매장 관리자 권한이 필요합니다."));
+    }
+
     public void requireSystemAdmin(Optional<UserSession> session) {
         if (!canManageSystem(session)
                 || activeRole.apply(session.orElseThrow().userId()).filter(Role.SYSTEM_ADMIN::equals).isEmpty()) {

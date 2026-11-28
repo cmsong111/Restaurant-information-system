@@ -5,6 +5,7 @@ import org.example.rsis.application.security.AccountService;
 import org.example.rsis.application.security.AccountService.Field;
 import org.example.rsis.application.security.AccountService.Profile;
 import org.example.rsis.ui.components.Painting;
+import org.example.rsis.ui.components.base.FieldBox;
 import org.example.rsis.ui.components.base.RsisButton;
 import org.example.rsis.ui.components.base.RsisCheckBox;
 import org.example.rsis.ui.components.base.WrappedLabel;
@@ -37,7 +38,7 @@ final class WithdrawalDialog extends JDialog {
     private static final char PASSWORD_MASK = '•';
 
     private final JPasswordField password = new JPasswordField();
-    private final AuthFieldBox passwordBox = new AuthFieldBox(password);
+    private final FieldBox passwordBox = new FieldBox(password);
     private final JLabel passwordHelper = new JLabel(" ");
     private final RsisCheckBox consent;
     private final WrappedLabel error = new WrappedLabel();

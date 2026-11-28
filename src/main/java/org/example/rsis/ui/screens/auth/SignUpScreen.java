@@ -4,6 +4,7 @@ import org.example.rsis.application.security.RegistrationService.Field;
 import org.example.rsis.domain.common.Subscription;
 import org.example.rsis.ui.components.Painting;
 import org.example.rsis.ui.components.base.CardPanel;
+import org.example.rsis.ui.components.base.FieldBox;
 import org.example.rsis.ui.components.base.RsisButton;
 import org.example.rsis.ui.components.base.WrappedLabel;
 import org.example.rsis.ui.navigation.ScreenLifecycle;
@@ -156,7 +157,7 @@ public final class SignUpScreen implements ScreenLifecycle, ThemeAware {
     private void addField(Box content, Field key, JTextField input, String text, String guidance) {
         var label = new JLabel(text);
         label.setLabelFor(input);
-        var box = new AuthFieldBox(input);
+        var box = new FieldBox(input);
         var helper = new JLabel(guidance);
         JButton eye = null;
         if (input instanceof JPasswordField masked) {
@@ -300,5 +301,5 @@ public final class SignUpScreen implements ScreenLifecycle, ThemeAware {
         render(store.current());
     }
 
-    private record FormField(JTextField input, AuthFieldBox box, JLabel label, JLabel helper, String guidance, JButton eye) { }
+    private record FormField(JTextField input, FieldBox box, JLabel label, JLabel helper, String guidance, JButton eye) { }
 }
