@@ -107,6 +107,7 @@ java -jar ".\build\libs\restaurant-information-system-2.0.0-SNAPSHOT-all.jar"
 - **테마와 컴포넌트**: 색상·타이포그래피·간격·모서리·컨트롤 크기는 `ui.theme`(`AppTheme`, `AppThemeDefaults`)로 일원화하고 화면 코드에 하드코딩하지 않는다. 테마 모드는 `LIGHT`, `DARK`, `SYSTEM`(OS 설정 추종)을 지원하며 `SYS_PROPS`(로그인 사용자 `user.{id}.sysprops.appearance.theme`, 비로그인 `system.appearance.default_theme`)에 영속화한다. 공통 위젯은 `ui.components`에 둔다.
 - **폰트 (Pretendard 1.3.9)**: 필요한 4개 웨이트(Regular, Medium, SemiBold, Bold)와 라이선스만 앱 리소스에 포함하고 첫 화면 생성 전에 `AppThemeDefaults`에서 로드한다. 루트의 `Pretendard-1.3.9/` 원본 배포 폴더 전체를 저장소에 커밋하지 않는다.
 - **아이콘 (Lucide + JSVG)**: `io.github.sgruendel:lucide-jte`로 Lucide SVG를 생성하고 `AppIcons` + `jsvg`로 테마 색상·크기를 적용한다. 라이선스 공지(`src/main/resources/icons/lucide/LICENSE`)를 배포물에 유지하며 아이콘 버튼에는 접근 가능한 이름을 지정한다.
+  - 화면에 아이콘이 필요하면 기존 `AppIcons.Glyph`를 재사용하고, 필요한 Lucide 아이콘이 빠져 있으면 `lucide-jte` 팩토리를 `AppIcons`에 연결한다. Figma 시안의 아이콘을 SVG 파일로 내려받거나 직접 작성해 추가하지 않는다. 라디오 버튼이나 상태 배지 같은 컨트롤의 표시에는 기존 Swing 컴포넌트와 테마를 우선 사용한다.
 - **UI 검증 기준**: 한글 줄바꿈, 키보드 포커스·탐색, 창 크기 변경, Windows 100%·150% DPI 배율을 항상 고려한다.
 - **목록 & 이미지 캐시**:
   - 목록은 H2에서 필터·정렬 + 영속 ID 보조 정렬로 페이지 단위 조회하고, 고정 행 높이 `JList` 렌더러는 준비된 데이터만 그린다.

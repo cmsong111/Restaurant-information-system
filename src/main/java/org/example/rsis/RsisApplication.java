@@ -38,6 +38,7 @@ import org.example.rsis.application.security.AccessGuard;
 import org.example.rsis.application.security.AccountService;
 import org.example.rsis.application.security.AdminApiSettingsService;
 import org.example.rsis.application.security.ApiCredentialResolver;
+import org.example.rsis.application.security.MemberAdminService;
 import org.example.rsis.application.security.PasswordHasher;
 import org.example.rsis.application.security.RegistrationService;
 import org.example.rsis.domain.account.UserSession;
@@ -52,6 +53,7 @@ import org.example.rsis.application.port.external.PublicDataProvider;
 import org.example.rsis.infrastructure.persistence.repository.JpaAccountRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaAdminStoreRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaLoginAccountRepository;
+import org.example.rsis.infrastructure.persistence.repository.JpaMemberAdminRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaApiCredentialRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaBookmarkRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaReviewRepository;
@@ -96,6 +98,8 @@ import org.example.rsis.ui.screens.admin.AdminStoresController;
 import org.example.rsis.ui.screens.admin.AdminStoresScreen;
 import org.example.rsis.ui.screens.admin.AdminStoreDetailController;
 import org.example.rsis.ui.screens.admin.AdminStoreDetailScreen;
+import org.example.rsis.ui.screens.admin.MemberAdminController;
+import org.example.rsis.ui.screens.admin.MemberAdminScreen;
 import org.example.rsis.ui.state.EdtStateStore;
 import org.example.rsis.ui.navigation.MainFrame;
 import org.example.rsis.ui.navigation.NavSection;
@@ -203,7 +207,10 @@ public final class RsisApplication {
         var validatorFactory = Validation.buildDefaultValidatorFactory();
         var registration = new RegistrationService(validatorFactory.getValidator(), tx, accounts,
                 new PasswordHasher(), Clock.systemUTC());
-        var accountService = new AccountService(tx, new JpaAccountRepository(tx), new PasswordHasher(), Clock.systemUTC());
+        var accountRepository = new JpaAccountRepository(tx);
+        var accountService = new AccountService(tx, accountRepository, new PasswordHasher(), Clock.systemUTC());
+        var memberAdmin = new MemberAdminService(tx, adminAccess,
+                new JpaMemberAdminRepository(tx), accountRepository, Clock.systemUTC());
         // 기본 관리자(admin)가 아직 기본 비밀번호를 쓰면 자동 로그인하고 변경을 권한다(PBKDF2 확인은 EDT 밖에서).
         Optional<UserSession> startSession;
         try {
@@ -361,8 +368,12 @@ public final class RsisApplication {
                     routerRef.get().navigateRoot(new ScreenRoute.AdminStores(null));
                 }
             });
+            var memberAdminController = new MemberAdminController(new EdtStateStore<>(MemberAdminController.State.INITIAL),
+                    memberAdmin, session, executors.dbRead(), executors.dbWrite());
+            Supplier<ScreenLifecycle> members = () -> new MemberAdminScreen(theme, memberAdminController);
             CardLayoutRouter router = buildRouter(theme, explore, recommend, detail, settings, licenses, login, signUp,
-                    account, dataSync, adminStoresScreen, adminDetailScreen, route -> NavSection.allows(route, session.current()));
+                    account, dataSync, adminStoresScreen, adminDetailScreen, members,
+                    route -> NavSection.allows(route, session.current()));
             routerRef.set(router);
             MainFrame frame = new MainFrame(theme, router, () -> {
                 // 종료 단계는 rsis-shutdown 스레드에서 실행한다. EDT에서 대기하지 않는다.
@@ -490,6 +501,7 @@ public final class RsisApplication {
                                                 Supplier<ScreenLifecycle> dataSync,
                                                 Supplier<ScreenLifecycle> adminStores,
                                                 Supplier<ScreenLifecycle> adminDetail,
+                                                Supplier<ScreenLifecycle> members,
                                                 Predicate<ScreenRoute> access) {
         CardLayoutRouter.Builder builder = CardLayoutRouter.builder().access(access);
         for (NavSection section : NavSection.values()) {
@@ -506,6 +518,7 @@ public final class RsisApplication {
                 .screen(ScreenRoute.AdminStores.class, adminStores)
                 .screen(ScreenRoute.SignUp.class, signUp)
                 .screen(ScreenRoute.AdminStoreDetail.class, adminDetail)
+                .screen(ScreenRoute.AdminUsers.class, members)
                 .screen(ScreenRoute.Licenses.class, licenses)
                 .build();
     }

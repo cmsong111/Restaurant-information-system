@@ -12,6 +12,7 @@ public enum NavSection {
     EXPLORE("음식점 탐색", new ScreenRoute.Explore()),
     RECOMMEND("오늘의 추천 · 즐겨찾기", new ScreenRoute.Recommend()),
     ADMIN_STORES("내 매장 관리", new ScreenRoute.AdminStores(null)),
+    ADMIN_USERS("회원 · 권한 관리", new ScreenRoute.AdminUsers()),
     DATA_SYNC("데이터 동기화", new ScreenRoute.DataSync(false)),
     ACCOUNT("내 계정 · 내 리뷰", new ScreenRoute.Account()),
     SETTINGS("시스템 설정", new ScreenRoute.Settings());
@@ -38,6 +39,9 @@ public enum NavSection {
 
     /** 동기화 이력은 공개이며, 병합 작업과 관리자 화면에는 역할 확인을 적용한다. */
     public static boolean allows(ScreenRoute route, Optional<UserSession> session) {
+        if (route instanceof ScreenRoute.AdminUsers) {
+            return AccessGuard.canManageSystem(session);
+        }
         if (route instanceof ScreenRoute.AdminStores || route instanceof ScreenRoute.AdminStoreDetail) {
             return AccessGuard.canManageStores(session);
         }
@@ -61,6 +65,9 @@ public enum NavSection {
         }
         if (route instanceof ScreenRoute.AdminStores || route instanceof ScreenRoute.AdminStoreDetail) {
             return Optional.of(ADMIN_STORES);
+        }
+        if (route instanceof ScreenRoute.AdminUsers) {
+            return Optional.of(ADMIN_USERS);
         }
         if (route instanceof ScreenRoute.DataSync) {
             return Optional.of(DATA_SYNC);

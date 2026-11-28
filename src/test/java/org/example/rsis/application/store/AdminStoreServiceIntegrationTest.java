@@ -2,6 +2,8 @@ package org.example.rsis.application.store;
 
 import jakarta.persistence.EntityManagerFactory;
 import org.example.rsis.application.security.AccessGuard;
+import org.example.rsis.application.security.MemberAdminService;
+import org.example.rsis.application.port.persistence.MemberAdminRepository.Filter;
 import org.example.rsis.application.sync.CatalogImportService;
 import org.example.rsis.bootstrap.AppPaths;
 import org.example.rsis.bootstrap.DatabaseBootstrap;
@@ -21,6 +23,8 @@ import org.example.rsis.infrastructure.external.datago.BusanKidsCardResponsePars
 import org.example.rsis.infrastructure.persistence.JpaTransactionRunner;
 import org.example.rsis.infrastructure.persistence.PersistenceEntities;
 import org.example.rsis.infrastructure.persistence.repository.JpaAdminStoreRepository;
+import org.example.rsis.infrastructure.persistence.repository.JpaAccountRepository;
+import org.example.rsis.infrastructure.persistence.repository.JpaMemberAdminRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaLoginAccountRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaStoreCatalogRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaStoreDetailRepository;
@@ -33,6 +37,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -51,6 +56,7 @@ class AdminStoreServiceIntegrationTest {
     private JpaTransactionRunner tx;
     private AdminStoreService service;
     private AdminStoreDetailService detail;
+    private MemberAdminService members;
     private JpaStoreCatalogRepository catalog;
     private long mulkkong;
     private Optional<UserSession> owner;
@@ -68,6 +74,8 @@ class AdminStoreServiceIntegrationTest {
                     case BUSAN_KIDS_CARD -> new BusanKidsCardResponseParser().parseItem(payload);
                 }, new DefaultSourcePriority(), Clock.systemUTC());
         detail = new AdminStoreDetailService(tx, service, repository, new JpaStoreDetailRepository(tx), Clock.systemUTC());
+        members = new MemberAdminService(tx, new AccessGuard(new JpaLoginAccountRepository(tx)::findActiveRole),
+                new JpaMemberAdminRepository(tx), new JpaAccountRepository(tx), Clock.systemUTC());
         mulkkong = tx.readOnly(() -> catalog.findSourceRecord(PublicDataSource.BUSAN_FOOD, "109").orElseThrow().storeId());
         // user2를 매장 관리자로 바꾸고 물꽁식당 하나만 맡긴다.
         sql("UPDATE APP_USER SET role = 'STORE_ADMIN' WHERE id = 2");
@@ -194,6 +202,60 @@ class AdminStoreServiceIntegrationTest {
         service.hide(SYSTEM, id);
         assertThrows(IllegalStateException.class, () -> detail.load(SYSTEM, id, PAGE));
         assertThrows(IllegalStateException.class, () -> detail.saveMenu(SYSTEM, id, null, draft));
+    }
+
+    @Test
+    void roleAndMultipleAssignmentsGrantAndRevokeRealStoreAccess() {
+        var ordinary = Optional.of(new UserSession(3, "회원", UserSession.Role.USER));
+        var promoted = Optional.of(new UserSession(3, "회원", UserSession.Role.STORE_ADMIN));
+        var baseline = members.load(SYSTEM, 3).orElseThrow();
+        var first = members.searchStores(SYSTEM, "물꽁식당", PAGE).items().stream()
+                .filter(store -> store.id() == mulkkong).findFirst().orElseThrow();
+        long other = service.list(SYSTEM, "", false, PAGE).items().stream()
+                .filter(row -> row.id() != mulkkong).findFirst().orElseThrow().id();
+        assertThrows(SecurityException.class, () -> members.list(owner, "", Filter.ALL, PAGE));
+        assertThrows(SecurityException.class, () -> members.save(ordinary, baseline, UserSession.Role.STORE_ADMIN, Set.of(first.id())));
+        assertEquals(MemberAdminService.SaveResult.STORE_UNAVAILABLE,
+                members.save(SYSTEM, baseline, UserSession.Role.STORE_ADMIN, Set.of(Long.MAX_VALUE, first.id())));
+        assertEquals(UserSession.Role.USER, members.load(SYSTEM, 3).orElseThrow().member().role());
+        assertTrue(members.load(SYSTEM, 3).orElseThrow().storeIds().isEmpty());
+
+        assertEquals(MemberAdminService.SaveResult.SAVED,
+                members.save(SYSTEM, baseline, UserSession.Role.STORE_ADMIN, Set.of(first.id(), other)));
+        assertEquals(Set.of(first.id(), other), members.load(SYSTEM, 3).orElseThrow().storeIds());
+        assertEquals(2, members.list(SYSTEM, "", Filter.STORE_ADMIN, PAGE).counts().storeAdmins());
+        assertEquals(2, service.list(promoted, "", false, PAGE).totalCount());
+        detail.load(promoted, first.id(), PAGE);
+        assertEquals(MemberAdminService.SaveResult.STALE,
+                members.save(SYSTEM, baseline, UserSession.Role.USER, Set.of()));
+
+        assertEquals(MemberAdminService.SaveResult.SAVED, members.save(SYSTEM, members.load(SYSTEM, 3).orElseThrow(),
+                UserSession.Role.STORE_ADMIN, Set.of(other)));
+        assertEquals(1, service.list(promoted, "", false, PAGE).totalCount());
+        assertThrows(SecurityException.class, () -> detail.saveMenu(promoted, first.id(), null,
+                new MenuDraft("테스트", 1000, null, null, false)));
+        assertEquals(MemberAdminService.SaveResult.SAVED, members.save(SYSTEM, members.load(SYSTEM, 3).orElseThrow(),
+                UserSession.Role.USER, Set.of()));
+        assertTrue(members.load(SYSTEM, 3).orElseThrow().storeIds().isEmpty());
+        assertThrows(SecurityException.class, () -> service.list(promoted, "", false, PAGE));
+    }
+
+    @Test
+    void withdrawnAccountsAndLastActiveSystemAdminCannotBeChanged() {
+        var admin = members.load(SYSTEM, 1).orElseThrow();
+        assertEquals(MemberAdminService.SaveResult.LAST_SYSTEM_ADMIN,
+                members.save(SYSTEM, admin, UserSession.Role.USER, Set.of()));
+        sql("UPDATE APP_USER SET status = 'WITHDRAWN' WHERE id = 3");
+        var withdrawn = members.list(SYSTEM, "", Filter.WITHDRAWN, PAGE).members().items();
+        assertEquals(1, withdrawn.size());
+        assertEquals("", withdrawn.get(0).login());
+        assertEquals(MemberAdminService.SaveResult.MEMBER_UNAVAILABLE,
+                members.save(SYSTEM, members.load(SYSTEM, 3).orElseThrow(), UserSession.Role.SYSTEM_ADMIN, Set.of()));
+
+        assertEquals(MemberAdminService.SaveResult.SAVED, members.save(SYSTEM, members.load(SYSTEM, 4).orElseThrow(),
+                UserSession.Role.SYSTEM_ADMIN, Set.of()));
+        assertEquals(MemberAdminService.SaveResult.SAVED, members.save(SYSTEM, admin, UserSession.Role.USER, Set.of()));
+        assertThrows(SecurityException.class, () -> members.list(SYSTEM, "", Filter.ALL, PAGE));
     }
 
     private String phoneOf(long storeId) {

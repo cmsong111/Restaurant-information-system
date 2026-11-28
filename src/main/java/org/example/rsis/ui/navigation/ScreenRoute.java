@@ -13,6 +13,7 @@ public sealed interface ScreenRoute permits
         ScreenRoute.Account,
         ScreenRoute.AdminStores,
         ScreenRoute.AdminStoreDetail,
+        ScreenRoute.AdminUsers,
         ScreenRoute.DataSync,
         ScreenRoute.Settings,
         ScreenRoute.Licenses {
@@ -50,6 +51,9 @@ public sealed interface ScreenRoute permits
 
     /** 12 관리자 매장 상세. */
     record AdminStoreDetail(long storeId) implements ScreenRoute { }
+
+    /** 17 회원 · 권한 · 매장 소유권 관리. */
+    record AdminUsers() implements ScreenRoute { }
 
     /** 02 데이터 동기화 (10 출처 병합 검토 포함). */
     record DataSync(boolean openMergeReview) implements ScreenRoute { }
