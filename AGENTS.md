@@ -138,7 +138,7 @@ java -jar ".\build\libs\restaurant-information-system-2.0.0-SNAPSHOT-all.jar"
 ## 7. 보안, 비밀정보 및 로깅
 
 - `.env`, `src/main/resources/NaverAPI-KEY.json` 등 인증키·비밀정보 파일은 절대 커밋하거나 내용을 출력·로그에 남기지 않는다.
-- 계정 권한은 **3단계(`USER` 일반 사용자 / `STORE_ADMIN` 복수 매장 소유 관리자 / `SYSTEM_ADMIN` 전체 권한·API 토큰 관리자)**로 구분하며, 전체 TO-BE 스키마는 [docs/rsis-tobe.erd.json](./docs/rsis-tobe.erd.json)을 기준으로 한다. 최초 실행(`APP_USER`가 비어 있음) 시 기본 `SYSTEM_ADMIN` 계정(`admin` / `admin`)을 자동 생성하고 자동 로그인하며(비밀번호 변경 권장 배너 표시), 이후 가입은 `USER`로 생성된다.
+- 계정 권한은 **3단계(`USER` 일반 사용자 / `STORE_ADMIN` 복수 매장 소유 관리자 / `SYSTEM_ADMIN` 전체 권한·API 토큰 관리자)**로 구분하며, 전체 TO-BE 스키마는 [docs/rsis-tobe.erd.json](./docs/rsis-tobe.erd.json)을 기준으로 한다. 기본 `SYSTEM_ADMIN` 계정(`admin` / `admin`)은 `V2__seed_required.sql`에 있고, 이 계정이 기본 비밀번호를 쓰는 동안 앱을 열면 자동 로그인하며 비밀번호 변경 권장 배너를 표시한다(변경은 강제하지 않음, `AccountService.defaultAdminSession`). 이후 가입은 `USER`로 생성된다. 회원 탈퇴는 즐겨찾기·매장 소유권·개인 설정을 지우고 로그인 아이디·비밀번호 해시·이름을 지워 `WITHDRAWN`으로 바꾸며 리뷰는 남긴다. 마지막 활성 `SYSTEM_ADMIN`은 탈퇴할 수 없다.
 - API 토큰과 앱·사용자 설정은 **환경변수(`System.getenv`) 우선 → 로컬 H2 `SYS_PROPS` 테이블 폴백**으로 관리한다.
   - 사용자 설정(`scope_type=USER`, `owner_user_id` 논리 ID, 물리 FK 없음): `user.{id}.sysprops.appearance.theme` (`LIGHT`/`DARK`/`SYSTEM`) 등.
   - 관리자 API 토큰(`scope_type=ADMIN`, `required_role=SYSTEM_ADMIN`, `is_secret=true`): 공공데이터 공통 `admin.data.api.datago.token`, 출처별(선택) `admin.data.api.busan-food.token`·`admin.data.api.busan-exemplary.token`, `admin.data.api.kakao-map.js_key` (코드의 `ApiCredential`·`PublicDataSource` enum이 키로 조회).

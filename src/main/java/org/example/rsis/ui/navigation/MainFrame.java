@@ -7,6 +7,7 @@ import org.example.rsis.ui.theme.AppTheme;
 import org.example.rsis.ui.theme.AppThemeDefaults;
 import org.example.rsis.ui.theme.ThemeAware;
 
+import javax.swing.JComponent;
 import javax.swing.JFrame;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
@@ -31,6 +32,10 @@ public final class MainFrame extends JFrame implements ThemeAware {
     private final AppShellSidebar sidebar;
     private final CardLayoutRouter router;
     private final Subscription authRoute;
+    private final JPanel content = new JPanel(new BorderLayout());
+    private JComponent banner;
+    private boolean bannerWanted;
+    private boolean authScreen;
 
     public MainFrame(AppTheme theme, CardLayoutRouter router, Runnable onCloseRequested) {
         super("음식점 정보 시스템");
@@ -39,10 +44,15 @@ public final class MainFrame extends JFrame implements ThemeAware {
 
         JPanel root = new JPanel(new BorderLayout());
         root.add(sidebar, BorderLayout.WEST);
-        root.add(router.container(), BorderLayout.CENTER);
+        content.setOpaque(false);
+        content.add(router.container(), BorderLayout.CENTER);
+        root.add(content, BorderLayout.CENTER);
         setContentPane(root);
-        authRoute = router.onRouteChanged(route -> sidebar.setVisible(
-                !(route instanceof ScreenRoute.Login || route instanceof ScreenRoute.SignUp)));
+        authRoute = router.onRouteChanged(route -> {
+            authScreen = route instanceof ScreenRoute.Login || route instanceof ScreenRoute.SignUp;
+            sidebar.setVisible(!authScreen);
+            updateBanner();
+        });
 
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
@@ -72,6 +82,32 @@ public final class MainFrame extends JFrame implements ThemeAware {
 
     public CardLayoutRouter router() {
         return router;
+    }
+
+    /** 화면 영역 맨 위에 붙는 안내 배너(첫 실행 안내 등). 로그인·회원가입 화면에서는 숨긴다. EDT에서 호출한다. */
+    public void setTopBanner(JComponent banner) {
+        if (this.banner != null) {
+            content.remove(this.banner);
+        }
+        this.banner = banner;
+        if (banner != null) {
+            content.add(banner, BorderLayout.NORTH);
+        }
+        updateBanner();
+    }
+
+    /** 배너를 보일지. 로그인·회원가입 화면에서는 이 값과 관계없이 숨긴다. EDT에서 호출한다. */
+    public void setTopBannerVisible(boolean visible) {
+        bannerWanted = visible;
+        updateBanner();
+    }
+
+    private void updateBanner() {
+        if (banner != null) {
+            banner.setVisible(bannerWanted && !authScreen);
+            content.revalidate();
+            content.repaint();
+        }
     }
 
     public AppShellSidebar sidebar() {

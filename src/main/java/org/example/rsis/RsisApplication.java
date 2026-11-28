@@ -32,6 +32,7 @@ import org.example.rsis.domain.sync.DefaultSourcePriority;
 import org.example.rsis.application.review.ReviewService;
 import org.example.rsis.application.security.AuthService;
 import org.example.rsis.application.security.AccessGuard;
+import org.example.rsis.application.security.AccountService;
 import org.example.rsis.application.security.AdminApiSettingsService;
 import org.example.rsis.application.security.ApiCredentialResolver;
 import org.example.rsis.application.security.PasswordHasher;
@@ -45,6 +46,7 @@ import org.example.rsis.infrastructure.external.datago.DatagoProvider;
 import org.example.rsis.infrastructure.external.datago.DatagoTransport;
 import org.example.rsis.infrastructure.external.datago.QuerySpec;
 import org.example.rsis.application.port.external.PublicDataProvider;
+import org.example.rsis.infrastructure.persistence.repository.JpaAccountRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaLoginAccountRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaApiCredentialRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaBookmarkRepository;
@@ -84,6 +86,8 @@ import org.example.rsis.ui.screens.sync.DataSyncScreen;
 import org.example.rsis.ui.screens.sync.MergeReviewController;
 import org.example.rsis.ui.screens.sync.SyncBoard;
 import org.example.rsis.ui.screens.sync.SyncHistoryController;
+import org.example.rsis.ui.components.widget.DefaultAdminBanner;
+import org.example.rsis.ui.screens.auth.AccountController;
 import org.example.rsis.ui.state.EdtStateStore;
 import org.example.rsis.ui.navigation.MainFrame;
 import org.example.rsis.ui.navigation.NavSection;
@@ -191,6 +195,17 @@ public final class RsisApplication {
         var validatorFactory = Validation.buildDefaultValidatorFactory();
         var registration = new RegistrationService(validatorFactory.getValidator(), tx, accounts,
                 new PasswordHasher(), Clock.systemUTC());
+        var accountService = new AccountService(tx, new JpaAccountRepository(tx), new PasswordHasher(), Clock.systemUTC());
+        // 기본 관리자(admin)가 아직 기본 비밀번호를 쓰면 자동 로그인하고 변경을 권한다(PBKDF2 확인은 EDT 밖에서).
+        Optional<UserSession> startSession;
+        try {
+            startSession = accountService.defaultAdminSession();
+        } catch (RuntimeException e) {
+            log.warn("기본 관리자 자동 로그인 여부를 확인하지 못했습니다");
+            startSession = Optional.empty();
+        }
+        final Optional<UserSession> autoLogin = startSession;
+        autoLogin.ifPresent(user -> log.info("기본 시스템 관리자로 자동 로그인합니다(비밀번호 변경 권장)"));
         var reviewService = new ReviewService(validatorFactory.getValidator(), tx, new JpaReviewRepository(tx),
                 Clock.systemUTC());
         Clock catalogClock = Clock.system(ZoneId.of("Asia/Seoul"));
@@ -226,7 +241,8 @@ public final class RsisApplication {
             var exploreController = new ExploreController(exploreStore, searchService::search,
                     executors.dbRead(), SwingUtilities::invokeLater, StoreSearchService.DEFAULT_PAGE_SIZE);
             AtomicReference<NavigationRouter> routerRef = new AtomicReference<>();
-            var session = new EdtStateStore<Optional<UserSession>>(Optional.empty());
+            var session = new EdtStateStore<Optional<UserSession>>(autoLogin);
+            var defaultAdminNotice = new EdtStateStore<>(autoLogin.isPresent());
             var bookmarks = new BookmarkController(session, new EdtStateStore<>(BookmarkController.State.GUEST),
                     bookmarkService, executors.dbRead(), executors.dbWrite());
             Runnable openLogin = () -> routerRef.get().navigate(new ScreenRoute.Login());
@@ -307,7 +323,10 @@ public final class RsisApplication {
                     returnToLogin, exitSignUp);
             var accountReviews = new AccountReviewController(new EdtStateStore<>(AccountReviewController.State.GUEST),
                     reviewService, executors.dbRead(), executors.dbWrite(), detailController::ownReviewChanged);
-            Supplier<ScreenLifecycle> account = () -> new AccountScreen(theme, session, openLogin, accountReviews, reviewComposer);
+            var accountController = new AccountController(new EdtStateStore<>(AccountController.State.INITIAL), accountService,
+                    session, defaultAdminNotice, executors.dbRead(), executors.dbWrite(), SwingUtilities::invokeLater);
+            Supplier<ScreenLifecycle> account = () -> new AccountScreen(theme, session, openLogin, accountController,
+                    accountReviews, reviewComposer, () -> routerRef.get().navigateRoot(new ScreenRoute.Explore()));
             CardLayoutRouter router = buildRouter(theme, explore, recommend, detail, settings, licenses, login, signUp,
                     account, dataSync, route -> NavSection.allows(route, session.current()));
             routerRef.set(router);
@@ -322,6 +341,12 @@ public final class RsisApplication {
                 frame.sidebar().showSession(user);
                 router.recheckAccess(new ScreenRoute.Explore());
             });
+            frame.setTopBanner(new DefaultAdminBanner(theme, () -> router.navigate(new ScreenRoute.Account())));
+            // 자동 로그인한 그 관리자 세션이 유지되고 비밀번호를 아직 바꾸지 않은 동안만 안내 배너를 보인다.
+            Runnable bannerUpdate = () -> frame.setTopBannerVisible(defaultAdminNotice.current() && autoLogin.isPresent()
+                    && session.current().map(UserSession::userId).equals(autoLogin.map(UserSession::userId)));
+            var bannerSession = session.subscribe(value -> value, user -> bannerUpdate.run());
+            var bannerNotice = defaultAdminNotice.subscribe(value -> value, value -> bannerUpdate.run());
 
             shutdown.register("신규 작업 차단", () -> {
                         images.stopAccepting();
@@ -330,6 +355,8 @@ public final class RsisApplication {
                     .register("화면 정리", () -> SwingUtilities.invokeAndWait(() -> {
                         frame.setVisible(false);
                         sidebarSession.close();
+                        bannerSession.close();
+                        bannerNotice.close();
                         catalogSubscription.close();
                         frame.disposeScreens();
                         frame.dispose();
