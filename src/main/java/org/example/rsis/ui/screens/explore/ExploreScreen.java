@@ -136,7 +136,7 @@ public final class ExploreScreen implements ScreenLifecycle, ThemeAware {
         }
         refreshBanner = new RefreshBanner(theme);
         filters = new CardPanel(new BorderLayout(0, AppMetrics.SPACE_MD), theme);
-        openOnly = new RsisCheckBox("영업 중 매장만 보기", theme);
+        openOnly = new RsisCheckBox("폐업 매장 제외", theme);
         sort = new FilterChip<>(StoreSearchCriteria.Sort.NAME_ASC.label(),
                 List.of(new FilterChip.Option<>(StoreSearchCriteria.Sort.UPDATED_DESC.label(), StoreSearchCriteria.Sort.UPDATED_DESC)), theme);
         list = new RestaurantList(theme, images);

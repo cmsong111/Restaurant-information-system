@@ -45,7 +45,7 @@ CREATE TABLE STORE (
     jibun_address          CHARACTER VARYING(255),
     district_code          CHARACTER VARYING(30),
     category_code          CHARACTER VARYING(30) DEFAULT 'ETC' NOT NULL,
-    business_status        CHARACTER VARYING(20) DEFAULT 'OPEN' NOT NULL,
+    business_status        CHARACTER VARYING(20) DEFAULT 'UNKNOWN' NOT NULL,
     phone                  CHARACTER VARYING(40),
     business_hours         CHARACTER VARYING(150),
     description            CHARACTER LARGE OBJECT,
@@ -212,7 +212,7 @@ COMMENT ON COLUMN STORE.road_address IS '도로명 주소';
 COMMENT ON COLUMN STORE.jibun_address IS '지번 주소 (모범음식점 addrJibun 폴백)';
 COMMENT ON COLUMN STORE.district_code IS '시군구 코드 (부산 16개 구·군 표준화)';
 COMMENT ON COLUMN STORE.category_code IS 'FoodType 9종: KOREAN|CHINESE|JAPANESE|WESTERN|FASTFOOD|SNACK|DESSERT|DRINK|ETC';
-COMMENT ON COLUMN STORE.business_status IS 'OPEN | CLOSED | UNKNOWN (공적 인허가 출처 우선)';
+COMMENT ON COLUMN STORE.business_status IS 'OPEN | CLOSED | UNKNOWN (기본 UNKNOWN, 영업상태를 주는 공적 인허가 출처만 갱신)';
 COMMENT ON COLUMN STORE.phone IS '대표 전화번호';
 COMMENT ON COLUMN STORE.business_hours IS '영업시간 안내';
 COMMENT ON COLUMN STORE.description IS '매장 소개';
@@ -258,10 +258,10 @@ COMMENT ON COLUMN REVIEW.deleted_at IS '삭제 시각 (NULL이면 게시 중)';
 COMMENT ON COLUMN REVIEW.deleted_by IS '삭제 수행자 ID (본인/매장관리자/시스템관리자, 논리 ID)';
 COMMENT ON COLUMN REVIEW.created_at IS '작성 시각';
 COMMENT ON COLUMN REVIEW.updated_at IS '수정 시각';
-COMMENT ON TABLE STORE_SOURCE_RECORD IS '출처별 원천 레코드 및 복수 출처 병합 후보 (정적 API 스펙은 코드 Enum/Retrofit2에서 관리)';
+COMMENT ON TABLE STORE_SOURCE_RECORD IS '출처별 원천 레코드 (STORE 1 : N, 출처별 LINKED 1건 · 대표값은 코드의 필드별 출처 우선순위로 결정 · 정적 API 스펙은 코드 Enum/Retrofit2에서 관리)';
 COMMENT ON COLUMN STORE_SOURCE_RECORD.id IS '출처 레코드 ID';
 COMMENT ON COLUMN STORE_SOURCE_RECORD.store_id IS '연결된 대표 음식점 ID (논리 참조, 검토 대기 시 NULL)';
-COMMENT ON COLUMN STORE_SOURCE_RECORD.source_code IS '코드 PublicDataSource enum 키: BUSAN_FOOD | BUSAN_EXEMPLARY';
+COMMENT ON COLUMN STORE_SOURCE_RECORD.source_code IS '코드 PublicDataSource enum 키 (예: BUSAN_FOOD, BUSAN_EXEMPLARY)';
 COMMENT ON COLUMN STORE_SOURCE_RECORD.external_key IS '출처별 외부 식별자 (UC_SEQ 또는 정규화 조합 키)';
 COMMENT ON COLUMN STORE_SOURCE_RECORD.match_status IS 'LINKED | PENDING_REVIEW | REJECTED_MERGE | UNLINKED';
 COMMENT ON COLUMN STORE_SOURCE_RECORD.match_confidence IS '자동 매칭 유사도 점수 (0.00~100.00)';

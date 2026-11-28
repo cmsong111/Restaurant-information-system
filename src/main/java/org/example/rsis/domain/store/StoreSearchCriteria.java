@@ -10,7 +10,7 @@ import java.util.Set;
  *
  * @param query          음식점 이름(띄어쓰기·기호 무시)·주소에서 찾을 말. 비어 있으면 조건 없음
  * @param certifications 모두 만족해야 하는 인증(AND)
- * @param openOnly       영업 중({@link BusinessStatus#OPEN})인 음식점만(Figma 23 "영업 중 매장만 보기")
+ * @param openOnly       폐업({@link BusinessStatus#CLOSED})으로 확인된 음식점 제외. 영업상태 출처가 없으면 UNKNOWN이라 영업 중만 고르면 비게 된다
  */
 public record StoreSearchCriteria(
         String query,

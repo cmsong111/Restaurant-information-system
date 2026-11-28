@@ -144,7 +144,7 @@ class StoreSearchServiceIntegrationTest {
     void openOnlyFilterKeepsOpenStoresAndSummariesCarryCoordinates() {
         var all = search(StoreSearchCriteria.ALL, 1, 6);
         var open = search(StoreSearchCriteria.ALL.withOpenOnly(true), 1, 6);
-        assertEquals(all.totalCount(), open.totalCount(), "부산맛집 실측 데이터는 모두 영업 중(OPEN)으로 들어온다");
+        assertEquals(all.totalCount(), open.totalCount(), "부산맛집 실측 데이터는 영업상태가 없어 UNKNOWN이고, 폐업 제외 필터에 남는다");
         assertTrue(open.items().stream().allMatch(s -> s.coordinates().isPresent()));
         assertTrue(StoreSearchCriteria.ALL.toggle(Certification.EXEMPLARY).toggle(Certification.EXEMPLARY).isUnfiltered());
     }

@@ -66,7 +66,7 @@ public final class JpaStoreQueryRepository implements StoreQueryRepository, Stor
         });
         appendCertifications(where, criteria.certifications());
         if (criteria.openOnly()) {
-            where.append(" and s.businessStatus = 'OPEN'");
+            where.append(" and s.businessStatus <> 'CLOSED'");
         }
         String order = switch (criteria.sort()) {
             case NAME_ASC -> " order by s.name asc, s.id asc";

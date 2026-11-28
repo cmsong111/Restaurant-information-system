@@ -52,7 +52,7 @@ public class StoreEntity {
     private String categoryCode = "ETC";
 
     @Column(name = "business_status", nullable = false, length = 20)
-    private String businessStatus = "OPEN";
+    private String businessStatus = "UNKNOWN";
 
     @Column(name = "phone", length = 40)
     private String phone;
