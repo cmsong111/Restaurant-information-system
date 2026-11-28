@@ -228,7 +228,9 @@ public final class PublicDataSyncService {
             var counts = tx.writeTx(() -> {
                 access.requireSystemAdmin(job.session);
                 var result = importer.apply(source, records);
-                var applied = new SyncRun.Counts(result.inserted(), result.updated(), result.unchanged(), 0);
+                // SYNC_RUN 카운트 컬럼은 4개다: 기존 음식점에 새로 연결한 건은 수정, 검토 대기·건너뜀은 변경 없음으로 센다.
+                var applied = new SyncRun.Counts(result.inserted(), result.updated() + result.linked(),
+                        result.unchanged() + result.pending() + result.skipped(), 0);
                 runs.finish(job.runId, SyncRun.Status.SUCCESS, applied, Optional.empty(), clock.instant());
                 return applied;
             });

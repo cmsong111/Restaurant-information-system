@@ -1,5 +1,7 @@
 package org.example.rsis.domain.sync;
 
+import org.example.rsis.domain.store.Certification;
+
 /**
  * 공공데이터 출처의 정적 스펙. DB에 저장하지 않고 코드에서만 관리한다.
  * {@code STORE_SOURCE_RECORD.source_code}, {@code SYNC_RUN.source_code}에는 {@link #name()}을 저장한다.
@@ -11,13 +13,15 @@ public enum PublicDataSource {
             "https://apis.data.go.kr/6260000/FoodService",
             "getFoodKr",
             "https://www.data.go.kr/data/15063472/openapi.do",
-            "admin.data.api.busan-food.token", "ODCLOUD_API_KEY"),
+            "admin.data.api.busan-food.token", "ODCLOUD_API_KEY",
+            Certification.BUSAN_FOOD, ImportPolicy.CREATE_OR_ENRICH),
     BUSAN_EXEMPLARY(
             "BUSAN_EXEMPLARY_LIST", "15034029", "구·군 모범음식점", "부산광역시",
             "https://apis.data.go.kr/6260000/BusanTblFnrstrnStusService",
             "getTblFnrstrnStusInfo",
             "https://www.data.go.kr/data/15034029/openapi.do",
-            "admin.data.api.busan-exemplary.token", "ODCLOUD_API_KEY");
+            "admin.data.api.busan-exemplary.token", "ODCLOUD_API_KEY",
+            Certification.EXEMPLARY, ImportPolicy.CREATE_OR_ENRICH);
 
     private final String operationCode;
     private final String datasetId;
@@ -28,9 +32,12 @@ public enum PublicDataSource {
     private final String catalogUrl;
     private final String tokenPropKey;
     private final String envVarName;
+    private final Certification certification;
+    private final ImportPolicy importPolicy;
 
     PublicDataSource(String operationCode, String datasetId, String displayName, String providerName,
-                     String apiBaseUrl, String operationPath, String catalogUrl, String tokenPropKey, String envVarName) {
+                     String apiBaseUrl, String operationPath, String catalogUrl, String tokenPropKey, String envVarName,
+                     Certification certification, ImportPolicy importPolicy) {
         this.operationCode = operationCode;
         this.datasetId = datasetId;
         this.displayName = displayName;
@@ -40,6 +47,8 @@ public enum PublicDataSource {
         this.catalogUrl = catalogUrl;
         this.tokenPropKey = tokenPropKey;
         this.envVarName = envVarName;
+        this.certification = certification;
+        this.importPolicy = importPolicy;
     }
 
     public String sourceCode() { return name(); }
@@ -52,4 +61,7 @@ public enum PublicDataSource {
     public String catalogUrl() { return catalogUrl; }
     public String tokenPropKey() { return tokenPropKey; }
     public String envVarName() { return envVarName; }
+    /** 이 출처에 LINKED로 연결된 음식점에 켜지는 인증 배지. */
+    public Certification certification() { return certification; }
+    public ImportPolicy importPolicy() { return importPolicy; }
 }

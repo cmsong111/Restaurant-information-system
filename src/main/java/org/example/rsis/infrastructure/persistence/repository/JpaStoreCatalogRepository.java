@@ -2,19 +2,29 @@ package org.example.rsis.infrastructure.persistence.repository;
 
 import jakarta.persistence.EntityManager;
 import org.example.rsis.application.port.persistence.StoreCatalogRepository;
+import org.example.rsis.domain.common.GeoPoint;
 import org.example.rsis.domain.store.BusanDistrict;
-import org.example.rsis.domain.store.StoreImages;
+import org.example.rsis.domain.store.Certification;
 import org.example.rsis.domain.store.OverrideField;
+import org.example.rsis.domain.store.SourceLink;
+import org.example.rsis.domain.store.StoreImages;
 import org.example.rsis.domain.store.StoreText;
 import org.example.rsis.domain.sync.ImportedStoreRecord;
+import org.example.rsis.domain.sync.MatchStatus;
 import org.example.rsis.domain.sync.PublicDataSource;
+import org.example.rsis.domain.sync.StoreField;
+import org.example.rsis.domain.sync.StoreMatcher;
 import org.example.rsis.infrastructure.persistence.JpaTransactionRunner;
 import org.example.rsis.infrastructure.persistence.entity.StoreEntity;
-import org.example.rsis.infrastructure.persistence.entity.StoreOverrideEntity;
 import org.example.rsis.infrastructure.persistence.entity.StoreSourceRecordEntity;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -36,15 +46,44 @@ public final class JpaStoreCatalogRepository implements StoreCatalogRepository {
                 .setParameter("key", externalKey)
                 .getResultStream()
                 .findFirst()
-                .map(r -> new SourceRecordState(r.getId(), r.getStoreId(), r.getContentHash()));
+                .map(r -> new SourceRecordState(r.getId(), r.getStoreId(), MatchStatus.valueOf(r.getMatchStatus()),
+                        r.getContentHash()));
+    }
+
+    @Override
+    public List<StoreMatcher.Candidate> loadMatchCandidates() {
+        Map<Long, Set<PublicDataSource>> linked = new HashMap<>();
+        em().createQuery("""
+                        select r.storeId, r.sourceCode from StoreSourceRecordEntity r
+                        where r.storeId is not null and r.matchStatus = 'LINKED'""", Object[].class)
+                .getResultList()
+                .forEach(row -> SourceLink.sourceOf((String) row[1]).ifPresent(source ->
+                        linked.computeIfAbsent((Long) row[0], id -> EnumSet.noneOf(PublicDataSource.class)).add(source)));
+        List<StoreMatcher.Candidate> candidates = new ArrayList<>();
+        em().createQuery("""
+                        select s.id, s.name, s.phone, s.roadAddress, s.districtCode, s.latitude, s.longitude
+                        from StoreEntity s order by s.id""", Object[].class)
+                .getResultList()
+                .forEach(row -> {
+                    long id = (Long) row[0];
+                    candidates.add(new StoreMatcher.Candidate(id, (String) row[1], (String) row[2], (String) row[3],
+                            BusanDistrict.fromCode((String) row[4]),
+                            GeoPoint.ofNullable((BigDecimal) row[5], (BigDecimal) row[6]),
+                            linked.getOrDefault(id, Set.of())));
+                });
+        return candidates;
     }
 
     @Override
     public long createStore(ImportedStoreRecord record, Instant now) {
         StoreEntity store = new StoreEntity(name(record), normalizedName(record), now);
-        store.setCategoryCode(record.category().name());
-        applySourceValues(store, record, EnumSet.noneOf(OverrideField.class));
-        markSource(store, record.source());
+        Set<StoreField> present = EnumSet.noneOf(StoreField.class);
+        for (StoreField field : StoreField.values()) {
+            if (field.presentIn(record)) {
+                present.add(field);
+            }
+        }
+        write(store, record, present);
         em().persist(store);
         em().flush();
         if (store.getImageUrl() == null) {
@@ -55,35 +94,56 @@ public final class JpaStoreCatalogRepository implements StoreCatalogRepository {
     }
 
     @Override
-    public void updateStoreFromSource(long storeId, ImportedStoreRecord record, Set<OverrideField> protectedFields, Instant now) {
+    public Optional<StoreState> findStoreState(long storeId) {
+        StoreEntity s = em().find(StoreEntity.class, storeId);
+        if (s == null) {
+            return Optional.empty();
+        }
+        Set<StoreField> blank = EnumSet.noneOf(StoreField.class);
+        if (isBlank(s.getName())) blank.add(StoreField.NAME);
+        if ("ETC".equals(s.getCategoryCode())) blank.add(StoreField.CATEGORY);
+        if (isBlank(s.getRoadAddress()) && isBlank(s.getJibunAddress())) blank.add(StoreField.ADDRESS);
+        if (s.getLatitude() == null) blank.add(StoreField.COORDINATES);
+        if (isBlank(s.getPhone())) blank.add(StoreField.PHONE);
+        if (isBlank(s.getBusinessHours())) blank.add(StoreField.BUSINESS_HOURS);
+        if (isBlank(s.getDescription())) blank.add(StoreField.DESCRIPTION);
+        if (isBlank(s.getRepresentativeMenu())) blank.add(StoreField.REPRESENTATIVE_MENU);
+        if (isBlank(s.getImageUrl()) || StoreImages.isPlaceholder(s.getImageUrl())) blank.add(StoreField.IMAGE_URL);
+        return Optional.of(new StoreState(s.getDeletedAt() != null, blank, overriddenFields(storeId), linkedSources(storeId)));
+    }
+
+    @Override
+    public void writeStoreFields(long storeId, ImportedStoreRecord record, Set<StoreField> fields, Instant now) {
         StoreEntity store = em().find(StoreEntity.class, storeId);
-        if (store == null || store.getDeletedAt() != null) {
+        if (store == null || store.getDeletedAt() != null || fields.isEmpty()) {
             // 없는 음식점(논리 참조)이나 삭제한 음식점은 갱신하지 않는다. 출처 레코드만 갱신된다.
             return;
         }
-        store.setName(name(record));
-        store.setNormalizedName(normalizedName(record));
-        store.setCategoryCode(record.category().name());
-        applySourceValues(store, record, protectedFields);
-        markSource(store, record.source());
+        write(store, record, fields);
         store.setUpdatedAt(now);
     }
 
     @Override
-    public Set<OverrideField> findOverriddenFields(long storeId) {
-        Set<OverrideField> fields = EnumSet.noneOf(OverrideField.class);
-        em().createQuery("select o.key.fieldName from StoreOverrideEntity o where o.key.storeId = :id", String.class)
-                .setParameter("id", storeId)
-                .getResultList()
-                .forEach(column -> OverrideField.fromColumn(column).ifPresent(fields::add));
-        return fields;
+    public void refreshCertifications(long storeId) {
+        StoreEntity store = em().find(StoreEntity.class, storeId);
+        if (store == null) {
+            return;
+        }
+        Set<Certification> certs = EnumSet.noneOf(Certification.class);
+        linkedSources(storeId).forEach(source -> certs.add(source.certification()));
+        store.setBusanFood(certs.contains(Certification.BUSAN_FOOD));
+        store.setExemplary(certs.contains(Certification.EXEMPLARY));
+        store.setGoodPrice(certs.contains(Certification.GOOD_PRICE));
+        store.setKidsCard(certs.contains(Certification.KIDS_CARD));
     }
 
     @Override
-    public void insertSourceRecord(ImportedStoreRecord record, long storeId, Instant now) {
+    public void insertSourceRecord(ImportedStoreRecord record, Long storeId, MatchStatus status, BigDecimal confidence,
+                                   Instant now) {
         StoreSourceRecordEntity entity = new StoreSourceRecordEntity(record.source().sourceCode(), record.externalKey());
         entity.setStoreId(storeId);
-        entity.setMatchStatus("LINKED");
+        entity.setMatchStatus(status.name());
+        entity.setMatchConfidence(confidence);
         copy(entity, record, now);
         em().persist(entity);
     }
@@ -104,6 +164,26 @@ public final class JpaStoreCatalogRepository implements StoreCatalogRepository {
         }
     }
 
+    private Set<OverrideField> overriddenFields(long storeId) {
+        Set<OverrideField> fields = EnumSet.noneOf(OverrideField.class);
+        em().createQuery("select o.key.fieldName from StoreOverrideEntity o where o.key.storeId = :id", String.class)
+                .setParameter("id", storeId)
+                .getResultList()
+                .forEach(column -> OverrideField.fromColumn(column).ifPresent(fields::add));
+        return fields;
+    }
+
+    private Set<PublicDataSource> linkedSources(long storeId) {
+        Set<PublicDataSource> sources = EnumSet.noneOf(PublicDataSource.class);
+        em().createQuery("""
+                        select r.sourceCode from StoreSourceRecordEntity r
+                        where r.storeId = :id and r.matchStatus = 'LINKED'""", String.class)
+                .setParameter("id", storeId)
+                .getResultList()
+                .forEach(code -> SourceLink.sourceOf(code).ifPresent(sources::add));
+        return sources;
+    }
+
     private static void copy(StoreSourceRecordEntity entity, ImportedStoreRecord record, Instant now) {
         entity.setContentHash(record.contentHash());
         entity.setNormalizedPayload(record.normalizedPayload());
@@ -111,41 +191,35 @@ public final class JpaStoreCatalogRepository implements StoreCatalogRepository {
         entity.setLastSeenAt(now);
     }
 
-    /** 공공데이터가 소유한 필드를 반영한다. 관리자 수정 필드는 건너뛴다. 삭제 상태·생성 출처는 건드리지 않는다. */
-    private static void applySourceValues(StoreEntity store, ImportedStoreRecord r, Set<OverrideField> skip) {
-        store.setRoadAddress(StoreText.truncate(r.roadAddress(), 255));
-        store.setJibunAddress(StoreText.truncate(r.jibunAddress(), 255));
-        store.setDistrictCode(r.district().map(BusanDistrict::code).orElse(null));
-        r.coordinates().ifPresentOrElse(p -> {
-            store.setLatitude(p.latitude());
-            store.setLongitude(p.longitude());
-        }, () -> {
-            store.setLatitude(null);
-            store.setLongitude(null);
-        });
-        if (!skip.contains(OverrideField.PHONE)) {
-            store.setPhone(StoreText.truncate(r.phone(), 40));
-        }
-        if (!skip.contains(OverrideField.BUSINESS_HOURS)) {
-            store.setBusinessHours(StoreText.truncate(r.businessHours(), 150));
-        }
-        if (!skip.contains(OverrideField.DESCRIPTION)) {
-            store.setDescription(r.description());
-        }
-        if (!skip.contains(OverrideField.REPRESENTATIVE_MENU)) {
-            store.setRepresentativeMenu(StoreText.truncate(r.representativeMenu(), 200));
-        }
-        if (!skip.contains(OverrideField.IMAGE_URL) && r.imageUrl() != null) {
-            // 출처에 이미지가 있을 때만 바꾼다. 출처 이미지가 빠져도 기존 값(대체 이미지 포함)은 지우지 않는다.
-            store.setImageUrl(StoreText.truncate(r.imageUrl(), 500));
+    /** 고른 필드만 출처 값으로 쓴다. 삭제 상태·생성 출처·인증 배지는 건드리지 않는다. */
+    private static void write(StoreEntity store, ImportedStoreRecord r, Set<StoreField> fields) {
+        for (StoreField field : fields) {
+            switch (field) {
+                case NAME -> {
+                    store.setName(name(r));
+                    store.setNormalizedName(normalizedName(r));
+                }
+                case CATEGORY -> store.setCategoryCode(r.category().name());
+                case ADDRESS -> {
+                    store.setRoadAddress(StoreText.truncate(StoreText.blankToNull(r.roadAddress()), 255));
+                    store.setJibunAddress(StoreText.truncate(StoreText.blankToNull(r.jibunAddress()), 255));
+                    r.district().ifPresent(d -> store.setDistrictCode(d.code()));
+                }
+                case COORDINATES -> r.coordinates().ifPresent(p -> {
+                    store.setLatitude(p.latitude());
+                    store.setLongitude(p.longitude());
+                });
+                case PHONE -> store.setPhone(StoreText.truncate(r.phone(), 40));
+                case BUSINESS_HOURS -> store.setBusinessHours(StoreText.truncate(r.businessHours(), 150));
+                case DESCRIPTION -> store.setDescription(r.description());
+                case REPRESENTATIVE_MENU -> store.setRepresentativeMenu(StoreText.truncate(r.representativeMenu(), 200));
+                case IMAGE_URL -> store.setImageUrl(StoreText.truncate(r.imageUrl(), 500));
+            }
         }
     }
 
-    private static void markSource(StoreEntity store, PublicDataSource source) {
-        switch (source) {
-            case BUSAN_FOOD -> store.setBusanFood(true);
-            case BUSAN_EXEMPLARY -> store.setExemplary(true);
-        }
+    private static boolean isBlank(String value) {
+        return value == null || value.isBlank();
     }
 
     private static String name(ImportedStoreRecord r) {

@@ -2,42 +2,56 @@ package org.example.rsis.application.port.persistence;
 
 import org.example.rsis.domain.store.OverrideField;
 import org.example.rsis.domain.sync.ImportedStoreRecord;
+import org.example.rsis.domain.sync.MatchStatus;
 import org.example.rsis.domain.sync.PublicDataSource;
+import org.example.rsis.domain.sync.StoreField;
+import org.example.rsis.domain.sync.StoreMatcher;
 
+import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 /**
- * 공공데이터 수집 결과를 {@code STORE}·{@code STORE_SOURCE_RECORD}·{@code STORE_OVERRIDE}에 반영하는 쓰기 포트.
+ * 공공데이터 수집 결과를 {@code STORE}·{@code STORE_SOURCE_RECORD}에 반영하는 쓰기 포트. 음식점 1개에 출처 레코드 N개가 붙는다.
+ * 어떤 값을 쓸지는 호출자(application·domain)가 정하고, 이 포트는 상태를 읽고 쓰기만 한다.
  * {@link TransactionRunner#writeTx} 안에서 호출한다.
  */
 public interface StoreCatalogRepository {
 
     /** 출처 레코드의 현재 연결 상태. */
-    record SourceRecordState(long id, Long storeId, String contentHash) { }
+    record SourceRecordState(long id, Long storeId, MatchStatus matchStatus, String contentHash) { }
+
+    /**
+     * 대표값 결정에 필요한 음식점 상태.
+     *
+     * @param blank         비어 있는 필드. 고정 seed 대체 이미지는 빈 이미지로 본다
+     * @param linkedSources {@code LINKED}로 연결된 출처
+     */
+    record StoreState(boolean deleted, Set<StoreField> blank, Set<OverrideField> overridden,
+                      Set<PublicDataSource> linkedSources) { }
 
     Optional<SourceRecordState> findSourceRecord(PublicDataSource source, String externalKey);
 
-    /** 출처 값으로 새 음식점을 만들고 ID를 돌려준다. 출처별 인증 플래그를 켜고, 이미지가 없으면 고정 seed 대체 이미지를 넣는다. */
+    /** 매칭 후보: 삭제(숨김)한 음식점을 포함한 모든 음식점과 연결된 출처. */
+    List<StoreMatcher.Candidate> loadMatchCandidates();
+
+    /** 출처 값으로 새 음식점을 만들고 ID를 돌려준다. 이미지가 없으면 고정 seed 대체 이미지를 넣는다. 인증 배지는 켜지 않는다. */
     long createStore(ImportedStoreRecord record, Instant now);
 
-    /**
-     * 출처 값으로 음식점 대표값을 갱신한다.
-     * <ul>
-     *   <li>삭제한 음식점({@code deleted_at})은 갱신하지 않는다.</li>
-     *   <li>{@code protectedFields}(관리자 수정)는 덮어쓰지 않는다.</li>
-     *   <li>이미지는 출처에 값이 있을 때만 바꾸고, 비어 있으면 기존 값을 유지한다.</li>
-     *   <li>삭제 상태와 생성 출처({@code origin_type})는 바꾸지 않는다.</li>
-     * </ul>
-     */
-    void updateStoreFromSource(long storeId, ImportedStoreRecord record, Set<OverrideField> protectedFields, Instant now);
+    Optional<StoreState> findStoreState(long storeId);
 
-    Set<OverrideField> findOverriddenFields(long storeId);
+    /** {@code fields}에 해당하는 대표값만 출처 값으로 쓴다. 삭제한 음식점은 건드리지 않는다. */
+    void writeStoreFields(long storeId, ImportedStoreRecord record, Set<StoreField> fields, Instant now);
 
-    void insertSourceRecord(ImportedStoreRecord record, long storeId, Instant now);
+    /** {@code LINKED} 출처들의 인증 배지 합집합으로 {@code is_*} 플래그를 다시 계산한다. */
+    void refreshCertifications(long storeId);
 
-    /** 내용이 바뀐 출처 레코드의 해시·정규화 값·확인 시각을 갱신한다. */
+    /** @param storeId {@link MatchStatus#PENDING_REVIEW}이면 null */
+    void insertSourceRecord(ImportedStoreRecord record, Long storeId, MatchStatus status, BigDecimal confidence, Instant now);
+
+    /** 내용이 바뀐 출처 레코드의 해시·정규화 값·확인 시각을 갱신한다. 연결 상태는 바꾸지 않는다. */
     void updateSourceRecord(long sourceRecordId, ImportedStoreRecord record, Instant now);
 
     /** 변경 없이 다시 확인된 레코드의 {@code last_seen_at}만 갱신한다. */
