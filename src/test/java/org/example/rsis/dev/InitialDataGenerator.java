@@ -44,12 +44,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * 개발용: 초기 데이터 Flyway 마이그레이션 {@code db/migration/V3__seed_initial_data.sql}을 만든다.
+ * 개발용: 초기 데이터 Flyway 마이그레이션 {@code V3__seed_stores.sql}, {@code V4__seed_menus.sql},
+ * {@code V5__seed_reviews.sql}을 만든다. admin 계정은 손으로 관리하는 {@code V2__seed_required.sql}에 있다.
  *
  * <ul>
- *   <li>가게: 부산맛집정보 2026-11-27 실측 응답 539건 전체를 실제 파서·{@link CatalogImportService}로 반영 —
+ *   <li>V3 가게: 부산맛집정보 2026-11-27 실측 응답 539건 전체를 실제 파서·{@link CatalogImportService}로 반영 —
  *       STORE_SOURCE_RECORD·해시·대체 이미지까지 운영과 같아, 이후 실제 동기화가 이어서 갱신한다.</li>
- *   <li>계정: admin(SYSTEM_ADMIN) + user1~user50(USER). 비밀번호는 아이디와 같고 PBKDF2 해시로만 저장한다.</li>
+ *   <li>V5 계정: user1~user50(USER). 비밀번호는 아이디와 같고 PBKDF2 해시로만 저장한다.</li>
  *   <li>메뉴: 실측 대표 메뉴(가격 포함)를 우선 쓰고 업종별 메뉴로 3~5개를 채운다.</li>
  *   <li>리뷰: 고정 시드 난수로 가게당 0~6개, 평점은 4~5점 위주, 일부는 삭제(소프트) 상태.</li>
  * </ul>
@@ -67,10 +68,10 @@ public final class InitialDataGenerator {
     }
 
     public static void main(String[] args) throws Exception {
-        Path out = Path.of(args.length > 0 ? args[0] : "src/main/resources/db/migration/V3__seed_initial_data.sql");
+        Path outDir = Path.of(args.length > 0 ? args[0] : "src/main/resources/db/migration");
         Path tmp = Files.createTempDirectory("rsis-initial-data");
         AppPaths paths = new AppPaths(tmp.resolve("db"), tmp.resolve("home"));
-        // 자기가 만들 V3가 적용되지 않은 스키마(V2까지)에서 시작한다.
+        // 자기가 만들 V3~V5가 적용되지 않은 스키마(V2: SYS_PROPS·admin까지)에서 시작한다.
         EntityManagerFactory emf = new DatabaseBootstrap(paths, PersistenceEntities.ALL).migrateOnlyUpTo("2").open();
         try {
             var tx = new JpaTransactionRunner(emf);
@@ -85,10 +86,13 @@ public final class InitialDataGenerator {
             insertUsers(c);
             Map<Long, List<String>> menus = insertMenus(c, random);
             insertReviews(c, random, menus);
-            Files.createDirectories(out.getParent());
-            Files.writeString(out, dump(c), StandardCharsets.UTF_8);
+            Files.createDirectories(outDir);
+            for (SeedFile file : SEED_FILES) {
+                Path out = outDir.resolve(file.name());
+                Files.writeString(out, dump(c, file), StandardCharsets.UTF_8);
+                System.out.println("wrote " + out.toAbsolutePath());
+            }
         }
-        System.out.println("wrote " + out.toAbsolutePath());
     }
 
     // ---- 계정 ----
@@ -100,7 +104,7 @@ public final class InitialDataGenerator {
         try (PreparedStatement ps = c.prepareStatement("""
                 INSERT INTO APP_USER (id, email, password_hash, display_name, role, external_user_id, status, created_at, updated_at)
                 VALUES (?, ?, ?, ?, ?, NULL, 'ACTIVE', ?, ?)""")) {
-            addUser(ps, 1, "admin", "관리자", "SYSTEM_ADMIN");
+            // admin(id 1)은 V2__seed_required.sql에 있다.
             for (int i = 1; i <= USER_COUNT; i++) {
                 String nick = NICK_A[(i - 1) % NICK_A.length] + " " + NICK_B[((i - 1) / NICK_A.length + i) % NICK_B.length] + " " + i;
                 addUser(ps, i + 1, "user" + i, nick, "USER");
@@ -275,32 +279,41 @@ public final class InitialDataGenerator {
 
     // ---- 내보내기 ----
 
-    private static final List<String[]> TABLES = List.of(
-            new String[]{"APP_USER", "id"}, new String[]{"STORE", "id"}, new String[]{"STORE_SOURCE_RECORD", "id"},
-            new String[]{"MENU_ITEM", "id"}, new String[]{"REVIEW", "id"});
+    /** 시드 파일 하나에 담을 테이블. {@code minId}보다 작은 행은 앞 버전(V2 admin 등)에 있으므로 뺀다. */
+    record SeedTable(String name, long minId) { }
+
+    record SeedFile(String name, String header, List<SeedTable> tables) { }
+
+    static final List<SeedFile> SEED_FILES = List.of(
+            new SeedFile("V3__seed_stores.sql", """
+                    -- RSIS 초기 데이터 V3: 매장 (InitialDataGenerator가 생성 — 손으로 고치지 않는다)
+                    -- 가게 539: 부산맛집정보(15063472) 2026-11-27 실측 응답 전체. STORE_SOURCE_RECORD(UC_SEQ·해시)를 함께 넣어
+                    --           이후 실제 공공데이터 동기화가 중복 없이 이어서 갱신한다. 사진이 없는 47곳은 고정 seed 대체 이미지.
+                    """, List.of(new SeedTable("STORE", 1), new SeedTable("STORE_SOURCE_RECORD", 1))),
+            new SeedFile("V4__seed_menus.sql", """
+                    -- RSIS 초기 데이터 V4: 메뉴 (InitialDataGenerator가 생성 — 손으로 고치지 않는다)
+                    -- 실측 대표 메뉴(가격 포함)를 우선 쓰고 업종별 메뉴로 가게당 3~5개를 채운다.
+                    """, List.of(new SeedTable("MENU_ITEM", 1))),
+            new SeedFile("V5__seed_reviews.sql", """
+                    -- RSIS 초기 데이터 V5: 샘플 계정·리뷰 (InitialDataGenerator가 생성 — 손으로 고치지 않는다)
+                    -- 계정: user1~user50(USER), 비밀번호는 아이디와 같고 PBKDF2 해시로만 저장. 리뷰는 고정 시드로 만든 가상 데이터.
+                    """, List.of(new SeedTable("APP_USER", 2), new SeedTable("REVIEW", 1))));
+
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ssXXX");
 
-    static String dump(Connection c) throws Exception {
-        StringBuilder out = new StringBuilder();
-        out.append("""
-                -- RSIS 초기 데이터 V3 (InitialDataGenerator가 생성 — 손으로 고치지 않는다)
-                -- 가게 539: 부산맛집정보(15063472) 2026-11-27 실측 응답 전체. STORE_SOURCE_RECORD(UC_SEQ·해시)를 함께 넣어
-                --           이후 실제 공공데이터 동기화가 중복 없이 이어서 갱신한다. 사진이 없는 47곳은 고정 seed 대체 이미지.
-                -- 메뉴·리뷰: 실측 대표 메뉴 기반 + 업종별 보충, 리뷰는 고정 시드로 만든 가상 데이터
-                -- 계정: admin(SYSTEM_ADMIN) / user1~user50(USER), 비밀번호는 아이디와 같고 PBKDF2 해시로만 저장
-
-                """);
-        for (String[] table : TABLES) {
-            out.append("-- ").append(table[0]).append('\n');
+    static String dump(Connection c, SeedFile file) throws Exception {
+        StringBuilder out = new StringBuilder(file.header()).append('\n');
+        for (SeedTable table : file.tables()) {
+            out.append("-- ").append(table.name()).append('\n');
             try (Statement s = c.createStatement();
-                 ResultSet rs = s.executeQuery("SELECT * FROM " + table[0] + " ORDER BY " + table[1])) {
+                 ResultSet rs = s.executeQuery("SELECT * FROM " + table.name() + " WHERE id >= " + table.minId() + " ORDER BY id")) {
                 ResultSetMetaData md = rs.getMetaData();
                 StringBuilder cols = new StringBuilder();
                 for (int i = 1; i <= md.getColumnCount(); i++) {
                     cols.append(i > 1 ? ", " : "").append(md.getColumnName(i).toLowerCase());
                 }
                 while (rs.next()) {
-                    out.append("INSERT INTO ").append(table[0]).append(" (").append(cols).append(") VALUES (");
+                    out.append("INSERT INTO ").append(table.name()).append(" (").append(cols).append(") VALUES (");
                     for (int i = 1; i <= md.getColumnCount(); i++) {
                         out.append(i > 1 ? ", " : "").append(literal(rs, i, md.getColumnTypeName(i)));
                     }
@@ -309,12 +322,13 @@ public final class InitialDataGenerator {
             }
             out.append('\n');
         }
-        out.append("-- 이후 앱에서 추가하는 행이 초기 데이터 ID와 겹치지 않게 ID 시작값을 옮긴다\n");
-        for (String[] table : TABLES) {
+        // H2 IDENTITY는 ID를 직접 넣으면 증가하지 않으므로 파일마다 자기 테이블의 시작값을 옮긴다.
+        out.append("-- 이후 앱에서 추가하는 행이 시드 ID와 겹치지 않게 ID 시작값을 옮긴다\n");
+        for (SeedTable table : file.tables()) {
             try (Statement s = c.createStatement();
-                 ResultSet rs = s.executeQuery("SELECT COALESCE(MAX(" + table[1] + "), 0) + 1 FROM " + table[0])) {
+                 ResultSet rs = s.executeQuery("SELECT COALESCE(MAX(id), 0) + 1 FROM " + table.name())) {
                 rs.next();
-                out.append("ALTER TABLE ").append(table[0]).append(" ALTER COLUMN ").append(table[1])
+                out.append("ALTER TABLE ").append(table.name()).append(" ALTER COLUMN id")
                         .append(" RESTART WITH ").append(rs.getLong(1)).append(";\n");
             }
         }

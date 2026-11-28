@@ -60,7 +60,7 @@ class DatabaseBootstrapTest {
         try (Connection c = jdbc()) {
             assertEquals(APP_TABLES, columnsByTable(c).keySet());
             // Flyway는 버전 없는 "<< Empty Schema >>" 표시 행도 남기므로 버전이 있는 행만 센다.
-            assertEquals(3, count(c, VERSIONED_SUCCESS));
+            assertEquals(5, count(c, VERSIONED_SUCCESS));
             assertEquals(3, count(c, "SELECT COUNT(*) FROM SYS_PROPS WHERE scope_type = 'SYSTEM'"));
             assertEquals(3, count(c, "SELECT COUNT(*) FROM INFORMATION_SCHEMA.TABLE_CONSTRAINTS "
                     + "WHERE CONSTRAINT_SCHEMA = 'PUBLIC' AND CONSTRAINT_TYPE = 'FOREIGN KEY'"));
@@ -81,7 +81,7 @@ class DatabaseBootstrapTest {
         openAndClose(PersistenceEntities.ALL);
 
         try (Connection c = jdbc()) {
-            assertEquals(3, count(c, VERSIONED_SUCCESS));
+            assertEquals(5, count(c, VERSIONED_SUCCESS));
             assertEquals(3, count(c, "SELECT COUNT(*) FROM SYS_PROPS"));
             assertEquals("512", string(c, "SELECT prop_value FROM SYS_PROPS WHERE prop_key = 'system.cache.image.max_mb'"));
         }
