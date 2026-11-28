@@ -392,13 +392,20 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
         if (d.sources().isEmpty()) {
             return "데이터 출처: 관리자 직접 등록 · 최근 갱신 " + DATE_TIME.format(d.updatedAt());
         }
-        List<String> parts = new ArrayList<>();
+        // 출처별로 한 번만 쓴다(병합한 중복 레코드가 같은 출처로 여럿 붙을 수 있다). 사람이 읽을 수 있는 키(UC_SEQ)만 보이고,
+        // 이름·주소로 만든 해시 키는 상세 "연결된 공공데이터 출처" 카드에서만 보인다.
+        var keysBySource = new java.util.LinkedHashMap<String, List<String>>();
         for (SourceLink s : d.sources()) {
-            parts.add(s.source().map(PublicDataSource::displayName).orElse(s.sourceCode())
-                    + "(" + externalKeyName(s) + " " + s.externalKey() + ")");
+            String name = s.source().map(PublicDataSource::displayName).orElse(s.sourceCode());
+            var keys = keysBySource.computeIfAbsent(name, k -> new ArrayList<>());
+            if (s.source().filter(src -> src == PublicDataSource.BUSAN_FOOD).isPresent()) {
+                keys.add(s.externalKey());
+            }
         }
+        List<String> parts = new ArrayList<>();
+        keysBySource.forEach((name, keys) -> parts.add(keys.isEmpty() ? name : name + "(UC_SEQ " + String.join("·", keys) + ")"));
         var lastSeen = d.sources().stream().map(SourceLink::lastSeenAt).max(java.util.Comparator.naturalOrder()).orElseThrow();
-        return "데이터 출처: " + String.join(" + ", parts) + "  ·  최근 확인 " + DATE_TIME.format(lastSeen);
+        return "데이터 출처: " + String.join(" · ", parts) + "  ·  최근 확인 " + DATE_TIME.format(lastSeen);
     }
 
     static String externalKeyName(SourceLink s) {
