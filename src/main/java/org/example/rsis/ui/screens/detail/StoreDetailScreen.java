@@ -33,6 +33,7 @@ import org.example.rsis.ui.components.widget.ReviewCard;
 import org.example.rsis.ui.components.widget.StatePanel;
 import org.example.rsis.ui.navigation.ScreenLifecycle;
 import org.example.rsis.ui.navigation.ScreenRoute;
+import org.example.rsis.ui.screens.bookmark.BookmarkController;
 import org.example.rsis.ui.state.CompositeSubscription;
 import org.example.rsis.ui.state.StateStore;
 import org.example.rsis.ui.theme.AppMetrics;
@@ -76,13 +77,13 @@ import java.util.function.Supplier;
 /**
  * 04 음식점 상세(Figma 04 · 21 · 22): 상단 바(검색 목록으로 · 유지된 검색 조건), 머리 카드(사진 자리 · 인증 · 별점 · 기본 정보 · 출처),
  * 탭 3개 — 정보·카카오 지도(기본 정보 · 수정 보호 · 연결 출처 · 지도 폴백) / 메뉴(메뉴 카드 · 최근 리뷰) / 리뷰(요약 · 분포 · 정렬 · 페이지).
- * 로딩·없음·오류는 별도 창 없이 화면 안에 표시한다. 즐겨찾기·리뷰 작성은 계정 기능(3단계)에서 활성화한다.
+ * 로딩·없음·오류는 별도 창 없이 화면 안에 표시한다.
  */
 public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
 
     static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("yyyy.MM.dd HH:mm", Locale.KOREA)
             .withZone(ZoneId.of("Asia/Seoul"));
-    static final String ACCOUNT_PENDING = "로그인·계정 기능이 연결되면 사용할 수 있습니다";
+    static final String REVIEW_PENDING = "리뷰 작성 기능은 준비 중입니다";
     /** Figma 22 리뷰 요약 열 폭. */
     static final int REVIEW_SUMMARY_WIDTH = 340;
 
@@ -92,6 +93,7 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
     private final Supplier<String> backContext;
     private final KakaoMapPanel mapPanel;
     private final ImageService images;
+    private final BookmarkController bookmarks;
     private final CompositeSubscription subscriptions = new CompositeSubscription();
     private AppTheme theme;
 
@@ -100,6 +102,7 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
     private final RsisButton back;
     private final JLabel context = new JLabel();
     private final RsisButton bookmark;
+    private final WrappedLabel bookmarkMessage = new WrappedLabel().followWidth();
     private final RsisButton writeReview;
     private final TabBar tabs;
     private final JPanel body = new JPanel(new BorderLayout());
@@ -108,9 +111,11 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
     private StoreDetailState rendered;
     private PhotoSlot photoSlot;
     private String returnLabel = "검색 목록으로";
+    private BookmarkController.Phase bookmarkPhase = BookmarkController.Phase.GUEST;
 
     public StoreDetailScreen(AppTheme theme, StateStore<StoreDetailState> store, StoreDetailController controller,
-                             Runnable onBack, Supplier<String> backContext, KakaoMapPanel mapPanel, ImageService images) {
+                             Runnable onBack, Supplier<String> backContext, KakaoMapPanel mapPanel, ImageService images,
+                             BookmarkController bookmarks, Runnable onLogin) {
         this.theme = theme;
         this.store = store;
         this.controller = controller;
@@ -118,21 +123,30 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
         this.backContext = backContext;
         this.mapPanel = mapPanel;
         this.images = images;
+        this.bookmarks = bookmarks;
 
         back = new RsisButton("← 검색 목록으로", RsisButton.Tone.SECONDARY, theme);
         back.addActionListener(e -> onBack.run());
         back.getAccessibleContext().setAccessibleName("검색 목록으로 돌아가기");
         bookmark = new RsisButton("즐겨찾기 ☆", RsisButton.Tone.SECONDARY, theme);
+        bookmark.addActionListener(e -> {
+            switch (bookmarkPhase) {
+                case GUEST -> onLogin.run();
+                case ERROR -> bookmarks.refresh();
+                case READY -> bookmarks.toggle();
+                default -> { }
+            }
+        });
         writeReview = new RsisButton("리뷰 작성하기", RsisButton.Tone.PRIMARY, theme);
-        for (RsisButton b : List.of(bookmark, writeReview)) {
-            b.setEnabled(false);
-            b.setToolTipText(ACCOUNT_PENDING);
-        }
+        writeReview.setEnabled(false);
+        writeReview.setToolTipText(REVIEW_PENDING);
         tabs = new TabBar(List.of("정보 · 카카오 지도", "메뉴", "리뷰"), theme);
         tabs.onSelect(i -> controller.selectTab(StoreDetailState.Tab.values()[i]));
 
         root.setLayout(new BoxLayout(root, BoxLayout.Y_AXIS));
         root.add(aligned(topBar()));
+        bookmarkMessage.setVisible(false);
+        root.add(aligned(bookmarkMessage));
         root.add(Box.createVerticalStrut(AppMetrics.SPACE_XL - AppMetrics.FOCUS_RING));
         heroSlot.setOpaque(false);
         root.add(aligned(heroSlot));
@@ -171,13 +185,23 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
         if (!(route instanceof ScreenRoute.StoreDetail detail)) {
             return;
         }
-        returnLabel = detail.fromRecommend() ? "추천으로" : "검색 목록으로";
+        returnLabel = switch (detail.origin()) {
+            case EXPLORE -> "검색 목록으로";
+            case RECOMMEND -> "추천으로";
+            case BOOKMARKS -> "즐겨찾기 목록으로";
+        };
         back.setText("← " + returnLabel);
         back.getAccessibleContext().setAccessibleName(returnLabel + " 돌아가기");
-        context.setText(detail.fromRecommend() ? "오늘의 추천" : backContext.get());
+        context.setText(switch (detail.origin()) {
+            case EXPLORE -> backContext.get();
+            case RECOMMEND -> "오늘의 추천";
+            case BOOKMARKS -> "즐겨찾기한 음식점";
+        });
         boolean otherStore = store.current().storeId() != detail.storeId();
         controller.open(detail.storeId());
+        bookmarks.openDetail(detail.storeId());
         subscriptions.add(store.subscribe(s -> s, this::render));
+        subscriptions.add(bookmarks.subscribe(this::renderBookmark));
         if (otherStore) {
             scroll.getViewport().setViewPosition(new java.awt.Point(0, 0));
         }
@@ -186,6 +210,7 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
     @Override
     public void onLeave() {
         subscriptions.close();
+        bookmarks.leave();
         mapPanel.clear();
         if (photoSlot != null) {
             photoSlot.release();
@@ -215,6 +240,25 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
 
     // ---- 상태 → 화면 ----
 
+    private void renderBookmark(BookmarkController.State state) {
+        bookmarkPhase = state.phase();
+        String label = switch (bookmarkPhase) {
+            case GUEST -> "로그인 후 즐겨찾기";
+            case LOADING -> "즐겨찾기 확인 중";
+            case SAVING -> "즐겨찾기 변경 중";
+            case ERROR -> "즐겨찾기 다시 확인";
+            case READY -> state.saved() ? "즐겨찾기 해제 ★" : "즐겨찾기 추가 ☆";
+        };
+        bookmark.setText(label);
+        bookmark.getAccessibleContext().setAccessibleName(label);
+        bookmark.setEnabled(bookmarkPhase != BookmarkController.Phase.LOADING
+                && bookmarkPhase != BookmarkController.Phase.SAVING);
+        bookmarkMessage.setText(state.message());
+        bookmarkMessage.setVisible(bookmark.isVisible() && !state.message().isEmpty());
+        root.revalidate();
+        root.repaint();
+    }
+
     private void render(StoreDetailState s) {
         StoreDetailState previous = rendered;
         rendered = s;
@@ -226,6 +270,7 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
         tabRow.setVisible(ready);
         writeReview.setVisible(ready);
         bookmark.setVisible(ready);
+        bookmarkMessage.setVisible(ready && bookmarkMessage.getText() != null && !bookmarkMessage.getText().isEmpty());
         tabs.setSelectedIndex(s.tab().ordinal());
 
         if (!ready) {
@@ -662,7 +707,7 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
         col.add(Box.createVerticalStrut(AppMetrics.SPACE_LG));
         RsisButton write = new RsisButton("이 매장에 리뷰 작성하기", RsisButton.Tone.PRIMARY, theme);
         write.setEnabled(false);
-        write.setToolTipText(ACCOUNT_PENDING);
+        write.setToolTipText(REVIEW_PENDING);
         JPanel writeWrap = new JPanel(new BorderLayout());
         writeWrap.setOpaque(false);
         writeWrap.add(write, BorderLayout.CENTER);
@@ -848,6 +893,9 @@ public final class StoreDetailScreen implements ScreenLifecycle, ThemeAware {
         for (RsisButton b : List.of(back, bookmark, writeReview)) {
             b.applyTheme(theme);
         }
+        bookmarkMessage.setFont(theme.type().caption().font());
+        bookmarkMessage.setLineHeight(theme.type().caption().lineHeight());
+        bookmarkMessage.setForeground(theme.palette().status().errorText());
         tabs.applyTheme(theme);
         if (rendered != null) {
             StoreDetailState s = rendered;

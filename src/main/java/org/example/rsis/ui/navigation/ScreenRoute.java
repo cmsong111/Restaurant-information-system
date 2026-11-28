@@ -21,7 +21,17 @@ public sealed interface ScreenRoute permits
     record Explore() implements ScreenRoute { }
 
     /** 04 음식점 상세. */
-    record StoreDetail(long storeId, boolean fromRecommend) implements ScreenRoute { }
+    record StoreDetail(long storeId, Origin origin) implements ScreenRoute {
+        public enum Origin { EXPLORE, RECOMMEND, BOOKMARKS }
+
+        public StoreDetail(long storeId, boolean fromRecommend) {
+            this(storeId, fromRecommend ? Origin.RECOMMEND : Origin.EXPLORE);
+        }
+
+        public boolean fromRecommend() {
+            return origin != Origin.EXPLORE;
+        }
+    }
 
     /** 05 오늘의 추천 · 즐겨찾기. */
     record Recommend() implements ScreenRoute { }

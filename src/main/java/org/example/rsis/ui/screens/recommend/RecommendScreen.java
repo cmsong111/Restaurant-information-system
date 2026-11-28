@@ -1,6 +1,5 @@
 package org.example.rsis.ui.screens.recommend;
 
-import org.example.rsis.domain.common.Subscription;
 import org.example.rsis.domain.store.Certification;
 import org.example.rsis.domain.store.RecommendationCriteria;
 import org.example.rsis.ui.components.Painting;
@@ -14,6 +13,9 @@ import org.example.rsis.ui.components.widget.RefreshBanner;
 import org.example.rsis.ui.components.widget.StatePanel;
 import org.example.rsis.ui.navigation.ScreenLifecycle;
 import org.example.rsis.ui.navigation.ScreenRoute;
+import org.example.rsis.ui.screens.bookmark.BookmarkController;
+import org.example.rsis.ui.screens.bookmark.BookmarkListPanel;
+import org.example.rsis.ui.state.CompositeSubscription;
 import org.example.rsis.ui.state.StateStore;
 import org.example.rsis.ui.theme.AppMetrics;
 import org.example.rsis.ui.theme.AppTheme;
@@ -42,47 +44,42 @@ import java.util.function.Consumer;
 public final class RecommendScreen implements ScreenLifecycle, ThemeAware {
     private final StateStore<RecommendState> store;
     private final RecommendController controller;
+    private final BookmarkController bookmarks;
     private final KakaoMapPanel map;
     private final ScrollableColumn root = new ScrollableColumn();
     private final JScrollPane scroll = new JScrollPane(root);
     private final JLabel title = new JLabel("오늘의 추천 · 즐겨찾기");
     private final WrappedLabel subtitle = new WrappedLabel().followWidth();
     private final JLabel filterTitle = new JLabel("추천 조건 필터");
-    private final JLabel favoriteTitle = new JLabel("즐겨찾기한 음식점");
-    private final WrappedLabel favoriteHint = new WrappedLabel().followWidth();
     private final JLabel infoTitle = new JLabel("로컬 H2 기반 즉시 추천");
     private final WrappedLabel infoHint = new WrappedLabel().followWidth();
     private final Map<RecommendationCriteria.Category, ToggleChip> categories = new EnumMap<>(RecommendationCriteria.Category.class);
     private final Map<Certification, RsisCheckBox> certifications = new EnumMap<>(Certification.class);
     private final CardPanel filters;
-    private final CardPanel favorites;
+    private final BookmarkListPanel favorites;
     private final CardPanel mapCard;
     private final JPanel mapSlot = new JPanel(new BorderLayout());
     private final JPanel info = new InfoBanner();
     private final RecommendationCard recommendation;
     private final RefreshBanner refreshing;
     private final StatePanel resultState;
-    private Subscription subscription = Subscription.NONE;
+    private final CompositeSubscription subscriptions = new CompositeSubscription();
     private AppTheme theme;
 
     public RecommendScreen(AppTheme theme, StateStore<RecommendState> store, RecommendController controller,
-                           KakaoMapPanel map, Consumer<ScreenRoute> navigate) {
+                           KakaoMapPanel map, BookmarkController bookmarks, Consumer<ScreenRoute> navigate) {
         this.store = store;
         this.controller = controller;
         this.map = map;
+        this.bookmarks = bookmarks;
         subtitle.setText("업종과 공공 인증 조건을 골라 오늘의 음식점을 추천받을 수 있습니다.");
-        favoriteHint.setText("계정 기능이 연결되면 저장한 음식점을 여기에서 볼 수 있습니다.");
         infoHint.setText("인터넷 연결 없이도 로컬에 저장된 부산 음식점에서 추천합니다.");
 
         filters = new CardPanel(new BorderLayout(0, AppMetrics.SPACE_SM), theme);
         filters.add(filterTitle, BorderLayout.NORTH);
         filters.add(filterControls(theme), BorderLayout.CENTER);
-        favorites = new CardPanel(new BorderLayout(0, AppMetrics.SPACE_LG), theme);
-        JPanel favoriteContent = new JPanel(new BorderLayout());
-        favoriteContent.setOpaque(false);
-        favoriteContent.add(favoriteHint, BorderLayout.NORTH);
-        favorites.add(favoriteTitle, BorderLayout.NORTH);
-        favorites.add(favoriteContent, BorderLayout.CENTER);
+        favorites = new BookmarkListPanel(theme, bookmarks, () -> navigate.accept(new ScreenRoute.Login()),
+                id -> navigate.accept(new ScreenRoute.StoreDetail(id, ScreenRoute.StoreDetail.Origin.BOOKMARKS)));
         mapCard = new CardPanel(new BorderLayout(), theme);
         mapSlot.setOpaque(false);
         mapCard.add(mapSlot, BorderLayout.CENTER);
@@ -163,13 +160,15 @@ public final class RecommendScreen implements ScreenLifecycle, ThemeAware {
     @Override
     public void onEnter(ScreenRoute route) {
         controller.enter();
-        subscription = store.subscribe(state -> state, this::render);
+        bookmarks.openList();
+        subscriptions.add(store.subscribe(state -> state, this::render));
+        subscriptions.add(bookmarks.subscribe(favorites::render));
     }
 
     @Override
     public void onLeave() {
-        subscription.close();
-        subscription = Subscription.NONE;
+        subscriptions.close();
+        bookmarks.leave();
         refreshing.stop();
         clearMap();
         controller.leave();
@@ -228,15 +227,11 @@ public final class RecommendScreen implements ScreenLifecycle, ThemeAware {
         title.setForeground(p.text().primary());
         filterTitle.setFont(theme.type().label().font());
         filterTitle.setForeground(p.text().primary());
-        favoriteTitle.setFont(theme.type().heading().font());
-        favoriteTitle.setForeground(p.text().primary());
         infoTitle.setFont(theme.type().label().font());
         infoTitle.setForeground(p.status().infoText());
-        for (WrappedLabel label : new WrappedLabel[]{subtitle, favoriteHint}) {
-            label.setFont(theme.type().body().font());
-            label.setLineHeight(theme.type().body().lineHeight());
-            label.setForeground(p.text().secondary());
-        }
+        subtitle.setFont(theme.type().body().font());
+        subtitle.setLineHeight(theme.type().body().lineHeight());
+        subtitle.setForeground(p.text().secondary());
         infoHint.setFont(theme.type().caption().font());
         infoHint.setLineHeight(theme.type().caption().lineHeight());
         infoHint.setForeground(p.text().secondary());

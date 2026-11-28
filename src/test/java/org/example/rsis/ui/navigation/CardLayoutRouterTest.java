@@ -28,7 +28,7 @@ class CardLayoutRouterTest {
         }
 
         @Override public JComponent component() { return panel; }
-        @Override public void onEnter(ScreenRoute route) { log.add("enter " + name + " " + route); }
+        @Override public void onEnter(ScreenRoute route) { log.add("enter " + name); }
         @Override public void onLeave() { log.add("leave " + name); }
         @Override public void dispose() { log.add("dispose " + name); }
     }
@@ -48,27 +48,30 @@ class CardLayoutRouterTest {
             List<ScreenRoute> seen = new ArrayList<>();
             router.onRouteChanged(seen::add);
 
-            router.navigateRoot(new ScreenRoute.Explore());
-            router.navigate(new ScreenRoute.StoreDetail(7, false));
+            var explore = new ScreenRoute.Explore();
+            var detail = new ScreenRoute.StoreDetail(7, false);
+            var favorite = new ScreenRoute.StoreDetail(8, ScreenRoute.StoreDetail.Origin.BOOKMARKS);
+            router.navigateRoot(explore);
+            router.navigate(detail);
             router.navigate(new ScreenRoute.StoreDetail(7, false)); // 같은 라우트는 무시
-            router.navigate(new ScreenRoute.StoreDetail(8, false));
+            router.navigate(favorite);
             assertTrue(router.back());
             assertTrue(router.back());
             assertFalse(router.back());
 
             assertEquals(List.of(
-                    "enter explore Explore[]",
+                    "enter explore",
                     "leave explore",
-                    "enter detail StoreDetail[storeId=7, fromRecommend=false]",
+                    "enter detail",
                     "leave detail",
-                    "enter detail StoreDetail[storeId=8, fromRecommend=false]",
+                    "enter detail",
                     "leave detail",
-                    "enter detail StoreDetail[storeId=7, fromRecommend=false]",
+                    "enter detail",
                     "leave detail",
-                    "enter explore Explore[]"), log);
+                    "enter explore"), log);
             assertEquals(1, detailCreated.get(), "화면은 한 번만 만들고 재사용한다");
-            assertEquals(new ScreenRoute.Explore(), router.currentRoute().orElseThrow());
-            assertEquals(5, seen.size());
+            assertEquals(explore, router.currentRoute().orElseThrow());
+            assertEquals(List.of(explore, detail, favorite, detail, explore), seen);
         });
     }
 
@@ -106,6 +109,8 @@ class CardLayoutRouterTest {
     void childRoutesHighlightTheirParentSection() {
         assertEquals(NavSection.EXPLORE, NavSection.of(new ScreenRoute.StoreDetail(1, false)).orElseThrow());
         assertEquals(NavSection.RECOMMEND, NavSection.of(new ScreenRoute.StoreDetail(1, true)).orElseThrow());
+        assertEquals(NavSection.RECOMMEND,
+                NavSection.of(new ScreenRoute.StoreDetail(1, ScreenRoute.StoreDetail.Origin.BOOKMARKS)).orElseThrow());
         assertEquals(NavSection.ADMIN_STORES, NavSection.of(new ScreenRoute.AdminStoreDetail(3)).orElseThrow());
         assertEquals(NavSection.SETTINGS, NavSection.of(new ScreenRoute.Licenses()).orElseThrow());
         assertTrue(NavSection.of(new ScreenRoute.Login()).isEmpty());

@@ -7,6 +7,7 @@ import org.example.rsis.infrastructure.persistence.entity.MenuItemEntity;
 import org.example.rsis.infrastructure.persistence.entity.StoreOverrideEntity;
 import org.example.rsis.infrastructure.persistence.entity.StoreSourceRecordEntity;
 import org.example.rsis.infrastructure.persistence.entity.SysPropEntity;
+import org.example.rsis.infrastructure.persistence.entity.UserBookmarkEntity;
 
 import java.util.List;
 
@@ -23,7 +24,8 @@ public final class PersistenceEntities {
             SysPropEntity.class,
             MenuItemEntity.class,
             ReviewEntity.class,
-            AppUserEntity.class);
+            AppUserEntity.class,
+            UserBookmarkEntity.class);
 
     private PersistenceEntities() {
     }

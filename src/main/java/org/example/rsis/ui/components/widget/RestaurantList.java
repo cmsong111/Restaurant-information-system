@@ -63,6 +63,7 @@ public final class RestaurantList extends JList<StoreSummary> implements ThemeAw
     private JViewport viewport;
     private boolean refreshScheduled;
     private Consumer<StoreSummary> onOpen = s -> { };
+    private boolean openOnClick;
     private AppTheme theme;
     private int hoverIndex = -1;
 
@@ -100,8 +101,10 @@ public final class RestaurantList extends JList<StoreSummary> implements ThemeAw
 
             @Override
             public void mouseClicked(MouseEvent e) {
-                if (e.getClickCount() == 2 && getSelectedValue() != null) {
-                    onOpen.accept(getSelectedValue());
+                int index = locationToIndex(e.getPoint());
+                if (SwingUtilities.isLeftMouseButton(e) && e.getClickCount() == (openOnClick ? 1 : 2)
+                        && index >= 0 && getCellBounds(index, index).contains(e.getPoint())) {
+                    onOpen.accept(model.get(index));
                 }
             }
         };
@@ -120,6 +123,11 @@ public final class RestaurantList extends JList<StoreSummary> implements ThemeAw
 
     public void onOpen(Consumer<StoreSummary> listener) {
         this.onOpen = listener;
+    }
+
+    /** 즐겨찾기처럼 선택보다 상세 열기가 주 동작인 목록에서 사용한다. */
+    public void openOnClick() {
+        openOnClick = true;
     }
 
     /** 행 목록을 한 번에 바꾼다(EDT). 같은 내용이면 아무것도 하지 않는다. */

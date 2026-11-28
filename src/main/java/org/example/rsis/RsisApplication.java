@@ -23,14 +23,17 @@ import org.example.rsis.infrastructure.system.WindowsMacOsThemeDetector;
 import org.example.rsis.application.store.StoreDetailService;
 import org.example.rsis.application.store.StoreSearchService;
 import org.example.rsis.application.store.StoreRecommendService;
+import org.example.rsis.application.store.BookmarkService;
 import org.example.rsis.application.security.AuthService;
 import org.example.rsis.application.security.PasswordHasher;
 import org.example.rsis.application.security.RegistrationService;
 import org.example.rsis.domain.account.UserSession;
 import org.example.rsis.infrastructure.persistence.repository.JpaLoginAccountRepository;
+import org.example.rsis.infrastructure.persistence.repository.JpaBookmarkRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaStoreDetailRepository;
 import org.example.rsis.ui.screens.detail.StoreDetailController;
 import org.example.rsis.ui.screens.detail.StoreDetailScreen;
+import org.example.rsis.ui.screens.bookmark.BookmarkController;
 import org.example.rsis.ui.screens.detail.StoreDetailState;
 import org.example.rsis.domain.store.KakaoMapLinks;
 import org.example.rsis.infrastructure.persistence.JpaTransactionRunner;
@@ -149,6 +152,7 @@ public final class RsisApplication {
         var storeQueries = new JpaStoreQueryRepository(tx);
         var searchService = new StoreSearchService(tx, storeQueries);
         var recommendService = new StoreRecommendService(tx, storeQueries);
+        var bookmarkService = new BookmarkService(tx, new JpaBookmarkRepository(tx), Clock.systemUTC());
         var accounts = new JpaLoginAccountRepository(tx);
         var auth = new AuthService(tx, accounts);
         var validatorFactory = Validation.buildDefaultValidatorFactory();
@@ -170,6 +174,10 @@ public final class RsisApplication {
             var exploreController = new ExploreController(exploreStore, searchService::search,
                     executors.dbRead(), SwingUtilities::invokeLater, StoreSearchService.DEFAULT_PAGE_SIZE);
             AtomicReference<NavigationRouter> routerRef = new AtomicReference<>();
+            var session = new EdtStateStore<Optional<UserSession>>(Optional.empty());
+            var bookmarks = new BookmarkController(session, new EdtStateStore<>(BookmarkController.State.GUEST),
+                    bookmarkService, executors.dbRead(), executors.dbWrite());
+            Runnable openLogin = () -> routerRef.get().navigate(new ScreenRoute.Login());
             Supplier<ScreenLifecycle> explore = () -> new ExploreScreen(theme, exploreStore, exploreController,
                     route -> routerRef.get().navigate(route),
                     store -> store.coordinates().ifPresent(p -> browser.open(KakaoMapLinks.place(store.name(), p))),
@@ -178,7 +186,7 @@ public final class RsisApplication {
             var recommendController = new RecommendController(recommendStore, recommendService::recommend,
                     executors.dbRead(), SwingUtilities::invokeLater, catalogClock);
             Supplier<ScreenLifecycle> recommend = () -> new RecommendScreen(theme, recommendStore, recommendController,
-                    mapPanel, route -> routerRef.get().navigate(route));
+                    mapPanel, bookmarks, route -> routerRef.get().navigate(route));
             var detailStore = new EdtStateStore<>(StoreDetailState.INITIAL);
             var detailController = new StoreDetailController(detailStore, detailService::load, detailService::reviews,
                     executors.dbRead(), SwingUtilities::invokeLater);
@@ -191,7 +199,7 @@ public final class RsisApplication {
                         }
                     },
                     () -> exploreStore.current().retainedSearchLabel(),
-                    mapPanel, images);
+                    mapPanel, images, bookmarks, openLogin);
             Supplier<ScreenLifecycle> settings = () -> new SettingsScreen(theme,
                     () -> routerRef.get().navigate(new ScreenRoute.Licenses()));
             Supplier<ScreenLifecycle> licenses = () -> new LicensesScreen(theme, appVersion, packagedNotices, () -> {
@@ -199,7 +207,6 @@ public final class RsisApplication {
                     routerRef.get().navigateRoot(new ScreenRoute.Settings());
                 }
             });
-            var session = new EdtStateStore<Optional<UserSession>>(Optional.empty());
             var loginState = new EdtStateStore<>(LoginController.Status.IDLE);
             Runnable returnFromLogin = () -> {
                 if (!routerRef.get().back()) {
@@ -225,8 +232,7 @@ public final class RsisApplication {
             });
             Supplier<ScreenLifecycle> signUp = () -> new SignUpScreen(theme, signUpState, signUpController,
                     returnToLogin, exitSignUp);
-            Supplier<ScreenLifecycle> account = () -> new AccountScreen(theme, session,
-                    () -> routerRef.get().navigate(new ScreenRoute.Login()));
+            Supplier<ScreenLifecycle> account = () -> new AccountScreen(theme, session, openLogin);
             CardLayoutRouter router = buildRouter(theme, explore, recommend, detail, settings, licenses, login, signUp, account);
             routerRef.set(router);
             MainFrame frame = new MainFrame(theme, router, () -> {

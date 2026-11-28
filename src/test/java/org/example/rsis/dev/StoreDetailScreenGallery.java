@@ -2,6 +2,7 @@ package org.example.rsis.dev;
 
 import jakarta.persistence.EntityManagerFactory;
 import org.example.rsis.application.port.media.ImageService;
+import org.example.rsis.application.store.BookmarkService;
 import org.example.rsis.application.store.StoreDetailService;
 import org.example.rsis.bootstrap.AppPaths;
 import org.example.rsis.bootstrap.DatabaseBootstrap;
@@ -9,6 +10,7 @@ import org.example.rsis.domain.review.ReviewSort;
 import org.example.rsis.domain.settings.ResolvedTheme;
 import org.example.rsis.infrastructure.persistence.JpaTransactionRunner;
 import org.example.rsis.infrastructure.persistence.PersistenceEntities;
+import org.example.rsis.infrastructure.persistence.repository.JpaBookmarkRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaStoreDetailRepository;
 import org.example.rsis.infrastructure.map.LoopbackMapHttpServer;
 import org.example.rsis.ui.components.widget.AppShellSidebar;
@@ -17,6 +19,7 @@ import org.example.rsis.ui.navigation.CardLayoutRouter;
 import org.example.rsis.ui.navigation.NavSection;
 import org.example.rsis.ui.navigation.ScreenRoute;
 import org.example.rsis.ui.screens.PlaceholderScreen;
+import org.example.rsis.ui.screens.bookmark.BookmarkController;
 import org.example.rsis.ui.screens.detail.StoreDetailController;
 import org.example.rsis.ui.screens.detail.StoreDetailScreen;
 import org.example.rsis.ui.screens.detail.StoreDetailState;
@@ -42,6 +45,8 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.time.Clock;
+import java.util.Optional;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
@@ -89,27 +94,28 @@ public final class StoreDetailScreenGallery {
         }
         var tx = new JpaTransactionRunner(emf);
         var service = new StoreDetailService(tx, new JpaStoreDetailRepository(tx));
+        var bookmarks = new BookmarkService(tx, new JpaBookmarkRepository(tx), Clock.systemUTC());
 
         AppTheme light = AppTheme.of(ResolvedTheme.LIGHT, type);
         AppTheme dark = AppTheme.of(ResolvedTheme.DARK, type);
         StoreDetailController.Loader loader = service::load;
-        render(outDir, "detail-menu-light", light, 1440, 920, loader, service, dbRead, rich, c -> { });
-        render(outDir, "detail-info-light", light, 1440, 920, loader, service, dbRead, rich, c -> c.selectTab(StoreDetailState.Tab.INFO));
-        render(outDir, "detail-review-light", light, 1440, 920, loader, service, dbRead, rich, c -> c.selectTab(StoreDetailState.Tab.REVIEW));
-        render(outDir, "detail-menu-dark", dark, 1440, 920, loader, service, dbRead, rich, c -> { });
-        render(outDir, "detail-review-dark-p2", dark, 1440, 920, loader, service, dbRead, rich, c -> {
+        render(outDir, "detail-menu-light", light, 1440, 920, loader, service, bookmarks, dbRead, rich, c -> { });
+        render(outDir, "detail-info-light", light, 1440, 920, loader, service, bookmarks, dbRead, rich, c -> c.selectTab(StoreDetailState.Tab.INFO));
+        render(outDir, "detail-review-light", light, 1440, 920, loader, service, bookmarks, dbRead, rich, c -> c.selectTab(StoreDetailState.Tab.REVIEW));
+        render(outDir, "detail-menu-dark", dark, 1440, 920, loader, service, bookmarks, dbRead, rich, c -> { });
+        render(outDir, "detail-review-dark-p2", dark, 1440, 920, loader, service, bookmarks, dbRead, rich, c -> {
             c.selectTab(StoreDetailState.Tab.REVIEW);
             c.changeReviewSort(ReviewSort.RATING_ASC);
             c.goToReviewPage(2);
         });
-        render(outDir, "detail-info-nocoords", light, 1440, 920, loader, service, dbRead, noCoords, c -> c.selectTab(StoreDetailState.Tab.INFO));
-        render(outDir, "detail-compact-1024", light, 1024, 700, loader, service, dbRead, rich, c -> { });
-        render(outDir, "detail-info-compact-1024", light, 1024, 700, loader, service, dbRead, rich,
+        render(outDir, "detail-info-nocoords", light, 1440, 920, loader, service, bookmarks, dbRead, noCoords, c -> c.selectTab(StoreDetailState.Tab.INFO));
+        render(outDir, "detail-compact-1024", light, 1024, 700, loader, service, bookmarks, dbRead, rich, c -> { });
+        render(outDir, "detail-info-compact-1024", light, 1024, 700, loader, service, bookmarks, dbRead, rich,
                 c -> c.selectTab(StoreDetailState.Tab.INFO));
-        render(outDir, "detail-not-found", light, 1440, 920, loader, service, dbRead, 999_999, c -> { });
+        render(outDir, "detail-not-found", light, 1440, 920, loader, service, bookmarks, dbRead, 999_999, c -> { });
         render(outDir, "detail-error", dark, 1440, 920, id -> {
             throw new IllegalStateException("미리보기용 오류");
-        }, service, dbRead, rich, c -> { });
+        }, service, bookmarks, dbRead, rich, c -> { });
     }
 
     private static long single(Statement st, String sql) throws Exception {
@@ -122,7 +128,8 @@ public final class StoreDetailScreenGallery {
     }
 
     private static void render(File outDir, String name, AppTheme theme, int width, int height,
-                               StoreDetailController.Loader loader, StoreDetailService service, ExecutorService dbRead, long storeId,
+                               StoreDetailController.Loader loader, StoreDetailService service, BookmarkService bookmarks,
+                               ExecutorService dbRead, long storeId,
                                Consumer<StoreDetailController> scenario) throws Exception {
         Preview[] previewRef = new Preview[1];
         var renderFailure = new AtomicReference<RuntimeException>();
@@ -142,8 +149,11 @@ public final class StoreDetailScreenGallery {
                 builder.screen(s.root().getClass(), () -> new PlaceholderScreen(s.label(), theme));
             }
             var mapPanel = new KakaoMapPanel(theme, new LoopbackMapHttpServer(""), 18765, dbRead, uri -> { }, text -> { });
+            var bookmarkController = new BookmarkController(new EdtStateStore<>(Optional.empty()),
+                    new EdtStateStore<>(BookmarkController.State.GUEST), bookmarks, dbRead, dbRead);
             builder.screen(ScreenRoute.StoreDetail.class, () -> new StoreDetailScreen(theme, store, controller, () -> { },
-                    () -> "검색 상태 유지됨 · 해운대구 · 한식", mapPanel, ImageService.NONE));
+                    () -> "검색 상태 유지됨 · 해운대구 · 한식", mapPanel, ImageService.NONE,
+                    bookmarkController, () -> { }));
             CardLayoutRouter router = builder.build();
             AppShellSidebar sidebar = new AppShellSidebar(theme, router);
             JPanel root = new JPanel(new BorderLayout());
