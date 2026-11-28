@@ -41,7 +41,8 @@ public final class MainFrame extends JFrame implements ThemeAware {
         root.add(sidebar, BorderLayout.WEST);
         root.add(router.container(), BorderLayout.CENTER);
         setContentPane(root);
-        authRoute = router.onRouteChanged(route -> sidebar.setVisible(!(route instanceof ScreenRoute.Login)));
+        authRoute = router.onRouteChanged(route -> sidebar.setVisible(
+                !(route instanceof ScreenRoute.Login || route instanceof ScreenRoute.SignUp)));
 
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() {

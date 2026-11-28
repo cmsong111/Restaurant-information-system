@@ -4,6 +4,7 @@ import org.example.rsis.application.port.persistence.LoginAccountRepository;
 import org.example.rsis.application.port.persistence.TransactionRunner;
 import org.example.rsis.domain.account.UserSession;
 
+import java.util.Locale;
 import java.util.Optional;
 
 public final class AuthService {
@@ -21,7 +22,11 @@ public final class AuthService {
         if (id.isEmpty() || id.length() > 180 || password.length == 0) {
             return Optional.empty();
         }
-        var credentials = transactions.readOnly(() -> accounts.findActiveByLoginId(id));
+        String email = id.indexOf('@') >= 0 ? id.toLowerCase(Locale.ROOT) : id;
+        var credentials = transactions.readOnly(() -> {
+            var exact = accounts.findActiveByLoginId(id);
+            return exact.isPresent() || id.equals(email) ? exact : accounts.findActiveByLoginId(email);
+        });
         return credentials.filter(account -> PasswordHasher.verify(password, account.passwordHash()))
                 .map(LoginAccountRepository.Credentials::user);
     }

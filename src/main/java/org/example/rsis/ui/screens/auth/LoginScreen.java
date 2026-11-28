@@ -29,8 +29,6 @@ import java.awt.Dimension;
 import java.awt.Graphics;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
-import java.awt.event.FocusAdapter;
-import java.awt.event.FocusEvent;
 
 public final class LoginScreen implements ScreenLifecycle, ThemeAware {
     private final JPanel root = new JPanel(new BorderLayout());
@@ -50,27 +48,31 @@ public final class LoginScreen implements ScreenLifecycle, ThemeAware {
     private final JPasswordField password = new JPasswordField();
     private final char passwordMask = '\u2022';
     private final JButton showPassword = new JButton();
-    private final FieldBox loginIdBox = new FieldBox(loginId);
-    private final FieldBox passwordBox = new FieldBox(password);
+    private final AuthFieldBox loginIdBox = new AuthFieldBox(loginId);
+    private final AuthFieldBox passwordBox = new AuthFieldBox(password);
     private final RsisButton submit;
     private final RsisButton continueAsGuest;
     private final RsisButton skip;
+    private final RsisButton signUp;
     private final StateStore<LoginController.Status> store;
     private final LoginController controller;
     private Subscription subscription = Subscription.NONE;
     private AppTheme theme;
     private boolean active;
 
-    public LoginScreen(AppTheme theme, StateStore<LoginController.Status> store, LoginController controller, Runnable onBack) {
+    public LoginScreen(AppTheme theme, StateStore<LoginController.Status> store, LoginController controller,
+                       Runnable onBack, Runnable onSignUp) {
         this.theme = theme;
         this.store = store;
         this.controller = controller;
         submit = new RsisButton("로그인", RsisButton.Tone.PRIMARY, theme);
         continueAsGuest = new RsisButton("오프라인으로 시작 →", RsisButton.Tone.SECONDARY, theme);
         skip = new RsisButton("로그인 없이 계속 둘러보기", RsisButton.Tone.GHOST, theme);
+        signUp = new RsisButton("회원가입", RsisButton.Tone.GHOST, theme);
         continueAsGuest.addActionListener(event -> onBack.run());
         skip.addActionListener(event -> onBack.run());
         submit.addActionListener(event -> submit());
+        signUp.addActionListener(event -> onSignUp.run());
         loginId.addActionListener(event -> password.requestFocusInWindow());
         password.addActionListener(event -> submit());
         loginIdLabel.setLabelFor(loginId);
@@ -101,6 +103,7 @@ public final class LoginScreen implements ScreenLifecycle, ThemeAware {
         add(fields, passwordBox, AppMetrics.SPACE_SM);
         add(fields, message, AppMetrics.SPACE_MD);
         add(fields, buttonRow(submit), AppMetrics.SPACE_SM);
+        add(fields, buttonRow(signUp), 0);
         add(fields, buttonRow(skip), 0);
         form.add(fields, BorderLayout.CENTER);
         formArea.add(form, new GridBagConstraints());
@@ -218,16 +221,14 @@ public final class LoginScreen implements ScreenLifecycle, ThemeAware {
             label.setFont(type.label().font());
             label.setForeground(palette.text().primary());
         }
-        for (JTextField input : new JTextField[]{loginId, password}) {
-            input.setFont(type.body().font());
-            input.setForeground(palette.text().primary());
-            input.setCaretColor(palette.text().primary());
-        }
+        loginIdBox.applyTheme(theme);
+        passwordBox.applyTheme(theme);
         message.setFont(type.caption().font());
         message.setLineHeight(type.caption().lineHeight());
         showPassword.setIcon(AppIcons.icon(AppIcons.Glyph.EYE, AppMetrics.AUTH_INPUT_ICON, palette.text().secondary()));
         submit.applyTheme(theme);
         skip.applyTheme(theme);
+        signUp.applyTheme(theme);
         continueAsGuest.applyTheme(theme);
         form.applyTheme(theme);
         render(store.current());
@@ -252,44 +253,6 @@ public final class LoginScreen implements ScreenLifecycle, ThemeAware {
         panel.add(child);
         if (gap > 0) {
             panel.add(Box.createVerticalStrut(gap));
-        }
-    }
-
-    private final class FieldBox extends JPanel {
-        private final JTextField field;
-
-        FieldBox(JTextField field) {
-            super(new BorderLayout());
-            this.field = field;
-            setOpaque(false);
-            field.setOpaque(false);
-            field.setBorder(BorderFactory.createEmptyBorder());
-            setBorder(BorderFactory.createEmptyBorder(AppMetrics.FOCUS_RING, AppMetrics.SPACE_MD,
-                    AppMetrics.FOCUS_RING, AppMetrics.SPACE_SM));
-            add(field, BorderLayout.CENTER);
-            field.addFocusListener(new FocusAdapter() {
-                @Override public void focusGained(FocusEvent event) { repaint(); }
-                @Override public void focusLost(FocusEvent event) { repaint(); }
-            });
-        }
-
-        @Override public Dimension getPreferredSize() {
-            return new Dimension(0, AppMetrics.CONTROL + 2 * AppMetrics.FOCUS_RING);
-        }
-
-        @Override
-        protected void paintComponent(Graphics graphics) {
-            var g = Painting.smooth(graphics);
-            try {
-                var p = theme.palette();
-                int ring = AppMetrics.FOCUS_RING;
-                boolean focused = field.isFocusOwner();
-                Painting.control(g, ring, ring, getWidth() - 2f * ring, getHeight() - 2f * ring,
-                        AppMetrics.RADIUS_MD, p.surface().panel(), focused ? p.border().focus() : p.border().control(),
-                        focused ? 2f : 1f, focused ? theme.focusRing() : null);
-            } finally {
-                g.dispose();
-            }
         }
     }
 

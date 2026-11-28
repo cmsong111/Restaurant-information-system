@@ -1,5 +1,7 @@
 package org.example.rsis;
 
+import jakarta.validation.Validation;
+
 import jakarta.persistence.EntityManagerFactory;
 import okhttp3.Cache;
 import okhttp3.OkHttpClient;
@@ -22,6 +24,8 @@ import org.example.rsis.application.store.StoreDetailService;
 import org.example.rsis.application.store.StoreSearchService;
 import org.example.rsis.application.store.StoreRecommendService;
 import org.example.rsis.application.security.AuthService;
+import org.example.rsis.application.security.PasswordHasher;
+import org.example.rsis.application.security.RegistrationService;
 import org.example.rsis.domain.account.UserSession;
 import org.example.rsis.infrastructure.persistence.repository.JpaLoginAccountRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaStoreDetailRepository;
@@ -40,6 +44,8 @@ import org.example.rsis.ui.screens.about.LicensesScreen;
 import org.example.rsis.ui.screens.auth.AccountScreen;
 import org.example.rsis.ui.screens.auth.LoginController;
 import org.example.rsis.ui.screens.auth.LoginScreen;
+import org.example.rsis.ui.screens.auth.SignUpController;
+import org.example.rsis.ui.screens.auth.SignUpScreen;
 import org.example.rsis.ui.screens.explore.ExploreController;
 import org.example.rsis.ui.screens.explore.ExploreScreen;
 import org.example.rsis.ui.screens.explore.ExploreState;
@@ -143,7 +149,11 @@ public final class RsisApplication {
         var storeQueries = new JpaStoreQueryRepository(tx);
         var searchService = new StoreSearchService(tx, storeQueries);
         var recommendService = new StoreRecommendService(tx, storeQueries);
-        var auth = new AuthService(tx, new JpaLoginAccountRepository(tx));
+        var accounts = new JpaLoginAccountRepository(tx);
+        var auth = new AuthService(tx, accounts);
+        var validatorFactory = Validation.buildDefaultValidatorFactory();
+        var registration = new RegistrationService(validatorFactory.getValidator(), tx, accounts,
+                new PasswordHasher(), Clock.systemUTC());
         Clock catalogClock = Clock.system(ZoneId.of("Asia/Seoul"));
         var detailService = new StoreDetailService(tx, new JpaStoreDetailRepository(tx));
         var browser = new DesktopBrowserOpener();
@@ -197,10 +207,27 @@ public final class RsisApplication {
                 }
             };
             var loginController = new LoginController(loginState, session, auth, executors.dbRead(), returnFromLogin);
-            Supplier<ScreenLifecycle> login = () -> new LoginScreen(theme, loginState, loginController, returnFromLogin);
+            Supplier<ScreenLifecycle> login = () -> new LoginScreen(theme, loginState, loginController,
+                    returnFromLogin, () -> routerRef.get().navigate(new ScreenRoute.SignUp()));
+            var signUpState = new EdtStateStore<>(SignUpController.State.IDLE);
+            Runnable returnToLogin = () -> {
+                if (!routerRef.get().back()) {
+                    routerRef.get().navigateRoot(new ScreenRoute.Login());
+                }
+            };
+            Runnable exitSignUp = () -> {
+                returnToLogin.run();
+                returnFromLogin.run();
+            };
+            var signUpController = new SignUpController(signUpState, registration, executors.dbWrite(), user -> {
+                session.update(ignored -> Optional.of(user));
+                exitSignUp.run();
+            });
+            Supplier<ScreenLifecycle> signUp = () -> new SignUpScreen(theme, signUpState, signUpController,
+                    returnToLogin, exitSignUp);
             Supplier<ScreenLifecycle> account = () -> new AccountScreen(theme, session,
                     () -> routerRef.get().navigate(new ScreenRoute.Login()));
-            CardLayoutRouter router = buildRouter(theme, explore, recommend, detail, settings, licenses, login, account);
+            CardLayoutRouter router = buildRouter(theme, explore, recommend, detail, settings, licenses, login, signUp, account);
             routerRef.set(router);
             MainFrame frame = new MainFrame(theme, router, () -> {
                 // 종료 단계는 rsis-shutdown 스레드에서 실행한다. EDT에서 대기하지 않는다.
@@ -226,9 +253,16 @@ public final class RsisApplication {
                     .register("JavaFX 종료", mapPanel::exitJavaFx)
                     .register("이미지 작업 및 캐시 종료", images::close)
                     .register("실행기 종료", () -> executors.awaitShutdown(5, TimeUnit.SECONDS))
+                    .register("검증기 종료", validatorFactory::close)
                     .register("DB 종료", emf::close)
                     .register("실행 잠금 해제", instanceLock::close);
-            shutdown.installShutdownHook(emf::close);
+            shutdown.installShutdownHook(() -> {
+                try {
+                    validatorFactory.close();
+                } finally {
+                    emf.close();
+                }
+            });
 
             frame.router().navigateRoot(new ScreenRoute.Explore());
             frame.setVisible(true);
@@ -289,7 +323,7 @@ public final class RsisApplication {
                                                 Supplier<ScreenLifecycle> recommend, Supplier<ScreenLifecycle> detail,
                                                 Supplier<ScreenLifecycle> settings,
                                                 Supplier<ScreenLifecycle> licenses, Supplier<ScreenLifecycle> login,
-                                                Supplier<ScreenLifecycle> account) {
+                                                Supplier<ScreenLifecycle> signUp, Supplier<ScreenLifecycle> account) {
         CardLayoutRouter.Builder builder = CardLayoutRouter.builder();
         for (NavSection section : NavSection.values()) {
             builder.screen(section.root().getClass(), () -> new PlaceholderScreen(section.label(), theme));
@@ -301,7 +335,7 @@ public final class RsisApplication {
                 .screen(ScreenRoute.Settings.class, settings)
                 .screen(ScreenRoute.Login.class, login)
                 .screen(ScreenRoute.Account.class, account)
-                .screen(ScreenRoute.SignUp.class, () -> new PlaceholderScreen("회원가입", theme))
+                .screen(ScreenRoute.SignUp.class, signUp)
                 .screen(ScreenRoute.AdminStoreDetail.class, () -> new PlaceholderScreen("관리자 매장 상세", theme))
                 .screen(ScreenRoute.Licenses.class, licenses)
                 .build();

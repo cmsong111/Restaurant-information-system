@@ -21,6 +21,14 @@ import java.time.Instant;
 @Table(name = "APP_USER")
 public class AppUserEntity {
 
+    public AppUserEntity(String email, String displayName, String passwordHash, Instant now) {
+        this.email = email;
+        this.displayName = displayName;
+        this.passwordHash = passwordHash;
+        this.createdAt = now;
+        this.updatedAt = now;
+    }
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id")
