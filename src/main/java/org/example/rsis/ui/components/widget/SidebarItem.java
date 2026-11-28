@@ -113,7 +113,7 @@ public final class SidebarItem extends JButton implements ThemeAware {
             FontMetrics fm = g2.getFontMetrics();
             int textX = x + dot + AppMetrics.SPACE_SM;
             int baseline = (h - fm.getHeight()) / 2 + fm.getAscent();
-            g2.drawString(getText(), textX, baseline);
+            g2.drawString(Painting.ellipsize(getText(), fm, w - textX - AppMetrics.SPACE_MD), textX, baseline);
         } finally {
             g2.dispose();
         }

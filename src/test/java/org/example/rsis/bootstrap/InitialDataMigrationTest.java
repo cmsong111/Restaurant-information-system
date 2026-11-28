@@ -1,11 +1,14 @@
 package org.example.rsis.bootstrap;
 
+import org.example.rsis.application.security.AuthService;
 import org.example.rsis.application.security.PasswordHasher;
 import org.example.rsis.application.sync.CatalogImportService;
 import org.example.rsis.dev.BusanFoodFixtures;
+import org.example.rsis.domain.account.UserSession;
 import org.example.rsis.domain.sync.PublicDataSource;
 import org.example.rsis.infrastructure.persistence.JpaTransactionRunner;
 import org.example.rsis.infrastructure.persistence.PersistenceEntities;
+import org.example.rsis.infrastructure.persistence.repository.JpaLoginAccountRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaStoreCatalogRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -65,6 +68,33 @@ class InitialDataMigrationTest {
             assertEquals(539, result.unchanged(), "같은 실측 응답이면 변경 없음");
         } finally {
             emf.close();
+        }
+    }
+
+    @Test
+    void loginUsesMigratedAccountsAndRejectsInactiveAccounts() throws Exception {
+        AppPaths paths = new AppPaths(tempDir.resolve("login-db"), tempDir.resolve("login-home"));
+        try (var emf = new DatabaseBootstrap(paths, PersistenceEntities.ALL).open()) {
+            var tx = new JpaTransactionRunner(emf);
+            var auth = new AuthService(tx, new JpaLoginAccountRepository(tx));
+
+            var user = auth.login(" user7 ", "user7".toCharArray()).orElseThrow();
+            assertTrue(user.userId() > 0);
+            assertFalse(user.displayName().isBlank());
+            assertEquals(UserSession.Role.USER, user.role());
+            assertEquals(UserSession.Role.SYSTEM_ADMIN,
+                    auth.login("admin", "admin".toCharArray()).orElseThrow().role());
+            assertTrue(auth.login("user7", "wrong".toCharArray()).isEmpty());
+            assertTrue(auth.login("missing", "user7".toCharArray()).isEmpty());
+
+            try (Connection connection = DriverManager.getConnection(paths.jdbcUrl(), "sa", "");
+                    var update = connection.prepareStatement("UPDATE APP_USER SET status = ? WHERE email = 'user7'")) {
+                for (String status : new String[]{"SUSPENDED", "WITHDRAWN"}) {
+                    update.setString(1, status);
+                    assertEquals(1, update.executeUpdate());
+                    assertTrue(auth.login("user7", "user7".toCharArray()).isEmpty());
+                }
+            }
         }
     }
 

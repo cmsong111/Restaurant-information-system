@@ -42,18 +42,24 @@ public final class AppIcons {
         CLOSE("x"),
         UTENSILS("utensils"),
         COPY("copy"),
-        EXTERNAL_LINK("external-link");
+        EXTERNAL_LINK("external-link"),
+        EYE("eye", "/icons/auth/");
 
         private final String file;
+        private final String directory;
 
         Glyph(String file) {
+            this(file, "/icons/lucide/");
+        }
+
+        Glyph(String file, String directory) {
             this.file = file;
+            this.directory = directory;
         }
     }
 
     /** Figma 아이콘 선 두께(22px에 1.5125, 20px에 1.375, 16px에 1.1)를 24px viewBox로 환산한 값. */
     static final String STROKE_WIDTH = "1.65";
-    private static final String RESOURCE_DIR = "/icons/lucide/";
 
     private static volatile Map<Glyph, String> sources;
     private static final Map<String, SVGDocument> DOCUMENTS = new ConcurrentHashMap<>();
@@ -65,7 +71,7 @@ public final class AppIcons {
     public static void load() {
         Map<Glyph, String> loaded = new EnumMap<>(Glyph.class);
         for (Glyph glyph : Glyph.values()) {
-            try (InputStream in = AppIcons.class.getResourceAsStream(RESOURCE_DIR + glyph.file + ".svg")) {
+            try (InputStream in = AppIcons.class.getResourceAsStream(glyph.directory + glyph.file + ".svg")) {
                 Objects.requireNonNull(in, () -> "아이콘 리소스가 없습니다: " + glyph.file);
                 loaded.put(glyph, new String(in.readAllBytes(), StandardCharsets.UTF_8));
             } catch (IOException e) {
@@ -93,6 +99,9 @@ public final class AppIcons {
         String svg = loaded.get(glyph)
                 .replace("currentColor", hex)
                 .replace("stroke-width=\"2\"", "stroke-width=\"" + STROKE_WIDTH + "\"");
+        if (glyph == Glyph.EYE) {
+            svg = svg.replace("#505E55", hex);
+        }
         SVGDocument doc = new SVGLoader().load(
                 new ByteArrayInputStream(svg.getBytes(StandardCharsets.UTF_8)), null, LoaderContext.createDefault());
         if (doc == null) {

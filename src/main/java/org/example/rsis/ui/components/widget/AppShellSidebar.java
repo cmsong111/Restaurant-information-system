@@ -1,9 +1,11 @@
 package org.example.rsis.ui.components.widget;
 
 import org.example.rsis.domain.common.Subscription;
+import org.example.rsis.domain.account.UserSession;
 import org.example.rsis.ui.components.Painting;
 import org.example.rsis.ui.navigation.NavSection;
 import org.example.rsis.ui.navigation.NavigationRouter;
+import org.example.rsis.ui.navigation.ScreenRoute;
 import org.example.rsis.ui.theme.AppMetrics;
 import org.example.rsis.ui.theme.AppTheme;
 import org.example.rsis.ui.theme.ThemeAware;
@@ -21,6 +23,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.util.EnumMap;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Figma {@code Widget/AppShellSidebar}: 너비 224, {@code surface/inverse} 배경, 상하 24·좌우 16 여백.
@@ -34,16 +37,19 @@ public final class AppShellSidebar extends JPanel implements ThemeAware {
     private final JLabel brandTitle = new JLabel("RSIS");
     private final JLabel brandCaption = new JLabel("음식점 정보 시스템");
     private final JLabel menuCaption = new JLabel("작업 메뉴");
-    private final JLabel footerPrimary = new JLabel();
+    private final SidebarItem footerPrimary;
     private final JLabel footerSecondary = new JLabel();
     private final AppMark appMark = new AppMark();
     private final FooterLine footerLine = new FooterLine();
     private final Subscription routeSubscription;
+    private boolean signedIn;
     private AppTheme theme;
 
     public AppShellSidebar(AppTheme theme, NavigationRouter router) {
         super(new BorderLayout());
         this.theme = theme;
+        footerPrimary = new SidebarItem("게스트 · 로그인", theme, () ->
+                router.navigate(signedIn ? new ScreenRoute.Account() : new ScreenRoute.Login()));
         setBorder(BorderFactory.createEmptyBorder(AppMetrics.SPACE_XL, AppMetrics.SPACE_LG, AppMetrics.SPACE_XL, AppMetrics.SPACE_LG));
         getAccessibleContext().setAccessibleName("주 메뉴");
 
@@ -67,7 +73,7 @@ public final class AppShellSidebar extends JPanel implements ThemeAware {
 
         add(top, BorderLayout.NORTH);
         add(footer, BorderLayout.SOUTH);
-        setFooter("게스트 · 오프라인 둘러보기", "로컬 H2");
+        showSession(Optional.empty());
         applyTheme(theme);
 
         routeSubscription = router.onRouteChanged(route -> {
@@ -76,10 +82,13 @@ public final class AppShellSidebar extends JPanel implements ThemeAware {
         });
     }
 
-    /** 세션·동기화 상태가 연결되면 사용자 요약과 데이터 상태를 갱신한다. */
-    public void setFooter(String primary, String secondary) {
+    public void showSession(Optional<UserSession> session) {
+        signedIn = session.isPresent();
+        String primary = session.map(UserSession::displayName).orElse("게스트 · 로그인");
         footerPrimary.setText(primary);
-        footerSecondary.setText(secondary);
+        footerPrimary.setToolTipText(primary);
+        footerPrimary.getAccessibleContext().setAccessibleName(signedIn ? primary + " · 내 계정" : "로그인");
+        footerSecondary.setText(session.map(user -> user.role().label()).orElse("로컬 H2 · 오프라인 둘러보기"));
     }
 
     SidebarItem item(NavSection section) {
@@ -103,8 +112,7 @@ public final class AppShellSidebar extends JPanel implements ThemeAware {
         brandCaption.setForeground(p.text().onInverseMuted());
         menuCaption.setFont(t.caption().font());
         menuCaption.setForeground(p.text().onInverseMuted());
-        footerPrimary.setFont(t.label().font());
-        footerPrimary.setForeground(p.text().inverse());
+        footerPrimary.applyTheme(theme);
         footerSecondary.setFont(t.caption().font());
         footerSecondary.setForeground(p.text().onInverseMuted());
         items.values().forEach(item -> item.applyTheme(theme));

@@ -1,5 +1,6 @@
 package org.example.rsis.ui.navigation;
 
+import org.example.rsis.domain.common.Subscription;
 import org.example.rsis.ui.components.widget.AppShellSidebar;
 import org.example.rsis.ui.theme.AppMetrics;
 import org.example.rsis.ui.theme.AppTheme;
@@ -29,6 +30,7 @@ public final class MainFrame extends JFrame implements ThemeAware {
 
     private final AppShellSidebar sidebar;
     private final CardLayoutRouter router;
+    private final Subscription authRoute;
 
     public MainFrame(AppTheme theme, CardLayoutRouter router, Runnable onCloseRequested) {
         super("음식점 정보 시스템");
@@ -39,6 +41,7 @@ public final class MainFrame extends JFrame implements ThemeAware {
         root.add(sidebar, BorderLayout.WEST);
         root.add(router.container(), BorderLayout.CENTER);
         setContentPane(root);
+        authRoute = router.onRouteChanged(route -> sidebar.setVisible(!(route instanceof ScreenRoute.Login)));
 
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
@@ -85,6 +88,7 @@ public final class MainFrame extends JFrame implements ThemeAware {
 
     /** 화면·사이드바 정리. EDT에서 호출한다. */
     public void disposeScreens() {
+        authRoute.close();
         router.dispose();
         sidebar.dispose();
     }

@@ -21,6 +21,9 @@ import org.example.rsis.infrastructure.system.WindowsMacOsThemeDetector;
 import org.example.rsis.application.store.StoreDetailService;
 import org.example.rsis.application.store.StoreSearchService;
 import org.example.rsis.application.store.StoreRecommendService;
+import org.example.rsis.application.security.AuthService;
+import org.example.rsis.domain.account.UserSession;
+import org.example.rsis.infrastructure.persistence.repository.JpaLoginAccountRepository;
 import org.example.rsis.infrastructure.persistence.repository.JpaStoreDetailRepository;
 import org.example.rsis.ui.screens.detail.StoreDetailController;
 import org.example.rsis.ui.screens.detail.StoreDetailScreen;
@@ -34,6 +37,9 @@ import org.example.rsis.ui.navigation.CardLayoutRouter;
 import org.example.rsis.ui.navigation.NavigationRouter;
 import org.example.rsis.ui.navigation.ScreenLifecycle;
 import org.example.rsis.ui.screens.about.LicensesScreen;
+import org.example.rsis.ui.screens.auth.AccountScreen;
+import org.example.rsis.ui.screens.auth.LoginController;
+import org.example.rsis.ui.screens.auth.LoginScreen;
 import org.example.rsis.ui.screens.explore.ExploreController;
 import org.example.rsis.ui.screens.explore.ExploreScreen;
 import org.example.rsis.ui.screens.explore.ExploreState;
@@ -62,6 +68,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
@@ -136,6 +143,7 @@ public final class RsisApplication {
         var storeQueries = new JpaStoreQueryRepository(tx);
         var searchService = new StoreSearchService(tx, storeQueries);
         var recommendService = new StoreRecommendService(tx, storeQueries);
+        var auth = new AuthService(tx, new JpaLoginAccountRepository(tx));
         Clock catalogClock = Clock.system(ZoneId.of("Asia/Seoul"));
         var detailService = new StoreDetailService(tx, new JpaStoreDetailRepository(tx));
         var browser = new DesktopBrowserOpener();
@@ -181,7 +189,18 @@ public final class RsisApplication {
                     routerRef.get().navigateRoot(new ScreenRoute.Settings());
                 }
             });
-            CardLayoutRouter router = buildRouter(theme, explore, recommend, detail, settings, licenses);
+            var session = new EdtStateStore<Optional<UserSession>>(Optional.empty());
+            var loginState = new EdtStateStore<>(LoginController.Status.IDLE);
+            Runnable returnFromLogin = () -> {
+                if (!routerRef.get().back()) {
+                    routerRef.get().navigateRoot(new ScreenRoute.Explore());
+                }
+            };
+            var loginController = new LoginController(loginState, session, auth, executors.dbRead(), returnFromLogin);
+            Supplier<ScreenLifecycle> login = () -> new LoginScreen(theme, loginState, loginController, returnFromLogin);
+            Supplier<ScreenLifecycle> account = () -> new AccountScreen(theme, session,
+                    () -> routerRef.get().navigate(new ScreenRoute.Login()));
+            CardLayoutRouter router = buildRouter(theme, explore, recommend, detail, settings, licenses, login, account);
             routerRef.set(router);
             MainFrame frame = new MainFrame(theme, router, () -> {
                 // 종료 단계는 rsis-shutdown 스레드에서 실행한다. EDT에서 대기하지 않는다.
@@ -190,6 +209,7 @@ public final class RsisApplication {
                     System.exit(0);
                 }));
             });
+            var sidebarSession = session.subscribe(value -> value, frame.sidebar()::showSession);
 
             shutdown.register("신규 작업 차단", () -> {
                         images.stopAccepting();
@@ -197,6 +217,7 @@ public final class RsisApplication {
                     })
                     .register("화면 정리", () -> SwingUtilities.invokeAndWait(() -> {
                         frame.setVisible(false);
+                        sidebarSession.close();
                         frame.disposeScreens();
                         frame.dispose();
                     }))
@@ -267,7 +288,8 @@ public final class RsisApplication {
     private static CardLayoutRouter buildRouter(AppTheme theme, Supplier<ScreenLifecycle> explore,
                                                 Supplier<ScreenLifecycle> recommend, Supplier<ScreenLifecycle> detail,
                                                 Supplier<ScreenLifecycle> settings,
-                                                Supplier<ScreenLifecycle> licenses) {
+                                                Supplier<ScreenLifecycle> licenses, Supplier<ScreenLifecycle> login,
+                                                Supplier<ScreenLifecycle> account) {
         CardLayoutRouter.Builder builder = CardLayoutRouter.builder();
         for (NavSection section : NavSection.values()) {
             builder.screen(section.root().getClass(), () -> new PlaceholderScreen(section.label(), theme));
@@ -277,7 +299,8 @@ public final class RsisApplication {
                 .screen(ScreenRoute.Recommend.class, recommend)
                 .screen(ScreenRoute.StoreDetail.class, detail)
                 .screen(ScreenRoute.Settings.class, settings)
-                .screen(ScreenRoute.Login.class, () -> new PlaceholderScreen("로그인", theme))
+                .screen(ScreenRoute.Login.class, login)
+                .screen(ScreenRoute.Account.class, account)
                 .screen(ScreenRoute.SignUp.class, () -> new PlaceholderScreen("회원가입", theme))
                 .screen(ScreenRoute.AdminStoreDetail.class, () -> new PlaceholderScreen("관리자 매장 상세", theme))
                 .screen(ScreenRoute.Licenses.class, licenses)
