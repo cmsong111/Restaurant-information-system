@@ -157,7 +157,7 @@ API 키 없이도 앱은 열리고 저장된 데이터를 조회할 수 있습�
 
 ## 🏛️ 아키텍처
 
-상세 설계는 [ARCHITECTURE.md](./ARCHITECTURE.md)에 있습니다. 새 코드는 `org.example.rsis` 아래 **5계층**으로 작성하고, 레거시(`org.example.{common,controller,data,view}`)는 기능 확인용 참고 자료로만 남겨 둡니다.
+애플리케이션 코드는 `org.example.rsis` 아래 **5계층**에 있습니다. 상세 설계는 [ARCHITECTURE.md](./ARCHITECTURE.md)에서, 기존 MVC 코드는 Git 이력에서 확인할 수 있습니다.
 
 ### 계층 구조와 의존 방향
 
@@ -393,7 +393,7 @@ src/main/resources/
 
 | 분류 | 사용 기술 |
 | --- | --- |
-| 언어 · 빌드 | Java 17, Kotlin 2.4 (일부), Gradle 9.9 Wrapper, Shadow 9.6 (Fat JAR), 의존성 잠금 |
+| 언어 · 빌드 | Java 17, Gradle 9.9 Wrapper, Shadow 9.6 (Fat JAR), 의존성 잠금 |
 | UI | Java Swing (자체 테마), JSVG 2.2 (Lucide 아이콘), Pretendard 1.3.9 |
 | 지도 | JavaFX 21 `JFXPanel` + `WebView`, JDK `HttpServer`, Kakao Maps JavaScript SDK |
 | 영속성 | H2 2.5 (파일 DB), Hibernate ORM 7.4 (Jakarta Persistence), Flyway 13 |

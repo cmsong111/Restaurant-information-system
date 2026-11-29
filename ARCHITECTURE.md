@@ -63,9 +63,9 @@ flowchart TB
 
 ---
 
-## 2. 패키지 구조 및 레거시 공존 전략
+## 2. 패키지 구조
 
-기존 레거시 코드(`org.example.{common,controller,data,view}`)와의 충돌을 막고 점진적 이관을 지원하기 위해, 새 코드는 **`org.example.rsis`** 하위 5계층 패키지에 배치한다.
+애플리케이션 코드는 **`org.example.rsis`** 하위 5계층 패키지에 배치한다.
 
 ```text
 src/main/java/org/example/rsis/
@@ -141,9 +141,7 @@ src/main/java/org/example/rsis/
         └── dialog/                         # 10 리뷰 작성/수정, 메뉴 추가/수정, 삭제/탈퇴 확인 JDialog
 ```
 
-### 레거시 코드 취급 전략
-- `src/main/java/org/example/{common,controller,data,view}`는 이관 완료 전까지 참고 자료로 유지하되, 새 기능이나 리팩토링 코드를 레거시 패키지에 추가하지 않는다.
-- 기존 `StoreRemoteRepository`에 없던 매장 수정과 `ReviewRemoteRepository`에 없던 매장별 리뷰 조회는 로컬 H2 저장소를 기본 영속 계층으로 설계하고, 기존 백엔드 연동이 필요한 구간만 `AccountAuthGateway` 어댑터로 격리한다.
+기존 MVC 코드와 백엔드 계약은 Git 이력에서 확인할 수 있다. 매장 수정과 매장별 리뷰 조회는 로컬 H2 저장소를 사용한다.
 
 ---
 

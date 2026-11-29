@@ -9,8 +9,8 @@
 
 - **목표**: 음식점 탐색, 메뉴·리뷰, 계정, 관리 기능을 제공하는 Java 17 기반 Swing 데스크톱 앱(`refactor-v2`)을 단일 Fat JAR로 배포한다.
 - **오프라인 우선**: 첫 실행 시 사용자 홈에 로컬 H2 DB를 생성하며, API 키 없이도 앱이 열리고 동기화된 데이터를 오프라인으로 조회할 수 있어야 한다.
-- **레거시 코드 취급 (`src/main/java/org/example/**`)**:
-  - 기존 MVC/Swing/Retrofit 코드는 기능 범위와 기존 백엔드 계약을 확인하기 위한 참고 자료다.
+- **애플리케이션 코드 (`src/main/java/org/example/rsis/**`)**:
+  - 제거된 MVC/Swing/Retrofit 코드와 기존 백엔드 계약은 Git 이력에서 확인할 수 있다.
   - 새 기능과 리팩토링 코드는 `plan.md`의 5계층 구조(`bootstrap`, `domain`, `application`, `infrastructure`, `ui`)로 작성한다.
   - 레거시의 안티패턴(화면별 `JFrame` 생성, 별도 로딩 창, 절대 좌표 배치, EDT 내 동기 HTTP 및 원격 이미지 로딩)을 새 코드에 복제하지 않는다.
 
@@ -18,7 +18,7 @@
 
 ## 2. 빌드, 테스트, 패키징 명령
 
-- **빌드 기반**: Gradle 9.9.2 Wrapper, Java 17 툴체인, Java 컴파일 인코딩 `UTF-8`, Kotlin 2.4.21, Shadow 9.6.1.
+- **빌드 기반**: Gradle 9.9.2 Wrapper, Java 17 툴체인, Java 컴파일 인코딩 `UTF-8`, Shadow 9.6.1.
 - **CI**: `.github/workflows/gradle-build.yml`이 `ubuntu-latest`와 `windows-latest`에서 모두 `build`를 실행하고 Windows Fat JAR(`build/libs/*-all.jar`)를 업로드한다. OS 종속 경로 구분자나 인코딩에 의존하지 않는다.
 
 ```powershell

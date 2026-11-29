@@ -1,8 +1,5 @@
-import org.jetbrains.kotlin.gradle.dsl.JvmTarget
-
 plugins {
     id 'application'
-    alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.shadow)
 }
 
@@ -23,12 +20,6 @@ java {
     }
 }
 
-kotlin {
-    compilerOptions {
-        jvmTarget = JvmTarget.JVM_17
-    }
-}
-
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }
@@ -45,12 +36,8 @@ def javafxPlatform = buildOsName.startsWith('windows') ? 'win' :
 
 dependencies {
     implementation libs.retrofit.core
-    implementation libs.retrofit.jackson
     implementation platform(libs.jackson.bom)
     implementation libs.jackson.databind
-    implementation libs.jackson.kotlin
-    // jackson-module-kotlin이 끌어오는 kotlin-reflect(2.1.x)를 Kotlin 컴파일러/stdlib 버전과 맞춘다.
-    implementation libs.kotlin.reflect
     implementation platform(libs.okhttp.bom)
     implementation libs.okhttp.client
 
@@ -71,7 +58,6 @@ dependencies {
     annotationProcessor libs.lombok
 
     implementation libs.slf4j
-    implementation libs.kotlin.logging
     runtimeOnly libs.logback
 
     testImplementation platform(libs.junit.bom)

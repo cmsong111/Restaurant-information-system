@@ -371,7 +371,7 @@ API 주소는 DB에 저장하지 않고 코드에서 관리한다. `PublicDataSo
 
 ### 음식점 상세의 카카오 지도
 
-기존 네이버 정적 지도 창(`ViewMap`, `NaverMapAPI`)은 음식점 상세 패널 안의 카카오 지도 탭으로 이관한다. 상세 화면에서 보유한 위도·경도로 중심과 마커를 설정한다. 기존 지도 호출 경로는 새 지도 패널의 검증을 끝낸 뒤 정리한다. [카카오 지도 Web SDK 가이드](https://apis.map.kakao.com/web/guide/)
+음식점 상세 패널 안의 카카오 지도 탭은 보유한 위도·경도로 중심과 마커를 설정한다. 기존 네이버 정적 지도 창(`ViewMap`, `NaverMapAPI`)과 호출 경로는 레거시 코드 정리에서 제거했다. [카카오 지도 Web SDK 가이드](https://apis.map.kakao.com/web/guide/)
 
 - **화면과 스레드** — Swing EDT에서 `JFXPanel`을 연결하고, JavaFX 스레드에서 `WebView`와 지도 JavaScript를 실행한다. 지도 탭을 처음 열 때 초기화하고, 음식점 선택이 바뀌면 현재 좌표와 마커를 갱신한다. 화면에서 나갈 때 로딩과 구독을 정리하고, 앱 종료 시 웹뷰와 로컬 서버를 순서대로 종료한다. [OpenJFX Swing 연동](https://openjfx.io/javadoc/21/javafx.swing/javafx/embed/swing/JFXPanel.html) · [WebEngine 스레딩](https://openjfx.io/javadoc/21/javafx.web/javafx/scene/web/WebEngine.html)
 - **로컬 주소와 키** — JDK의 `HttpServer`를 루프백에만 바인딩해 JAR에 포함된 지도 HTML을 제공한다. JavaScript 키에 앱이 사용하는 고정 주소와 포트(예: `http://localhost:18765`)를 등록하고, 키는 로컬 설정으로 전달한다. DB의 출처 정보와 실행 로그에는 키를 남기지 않는다.
@@ -383,7 +383,7 @@ API 주소는 DB에 저장하지 않고 코드에서 관리한다. `PublicDataSo
 
 ## 5. 라이브러리 최종 후보
 
-선정 기준은 Java 17, Windows와 CI의 동일한 빌드, 기존 Java/Kotlin 소스의 호환성, JAR 단독 실행, 실제 응답과 파일 DB의 검증 가능성이다. 첫 빌드 기반은 Gradle 9.9.2와 Kotlin 2.4.21이다. 실제 적용 버전은 `gradle/libs.versions.toml`과 의존성 잠금 파일에서 관리한다.
+선정 기준은 Java 17, Windows와 CI의 동일한 빌드, JAR 단독 실행, 실제 응답과 파일 DB의 검증 가능성이다. Gradle 9.9.2를 사용하며, Kotlin 빌드 플러그인은 레거시 소스 정리에서 제거했다. 실제 적용 버전은 `gradle/libs.versions.toml`과 의존성 잠금 파일에서 관리한다.
 
 ### 상태·UI·이미지
 
@@ -407,7 +407,7 @@ Lucide 아이콘은 필요한 SVG만 릴리스에서 골라 `src/main/resources/
 | 임베디드 DB | `com.h2database:h2:2.5.252`. 파일 DB로 초기화·재시작·락 처리를 확인한다. | H2 인메모리는 빠른 테스트용이다. 여러 PC가 한 DB를 공유해야 하면 백엔드 구성을 별도로 설계한다. [H2 릴리스](https://github.com/h2database/h2database/releases) · [Hibernate H2 방언](https://docs.hibernate.org/orm/7.4/dialect/) |
 | DB 마이그레이션 | `org.flywaydb:flyway-core:13.13.0` (H2 지원 포함, Java 17 이상). 스키마·기본값은 Flyway SQL, Hibernate는 `validate`만 수행한다. | Java 기반 마이그레이션은 SQL로 표현하기 어려운 데이터 변환이 생길 때만 사용한다. Fat JAR에서 `db/migration` 리소스 탐색과 Flyway 플러그인 서비스 디스크립터 병합을 확인한다. [Flyway 릴리스](https://central.sonatype.com/artifact/org.flywaydb/flyway-core) |
 | HTTP 클라이언트 | Retrofit 3.0.0 + OkHttp 5.5.1. OkHttp BOM으로 관련 모듈을 맞춘다. 기존 Retrofit 서비스는 이관에 재사용한다. | 새 공공 API의 요청 선언이 단순하면 OkHttp 직접 사용도 가능하다. JDK `HttpClient`는 외부 HTTP 의존성을 줄여야 하는 경우 비교한다. [Retrofit–OkHttp 호환 설명](https://github.com/square/retrofit/discussions/4684) · [OkHttp BOM](https://central.sonatype.com/artifact/com.squareup.okhttp3/okhttp-bom) |
-| JSON 파싱 | Jackson 2.23.0 BOM, `jackson-databind`, `jackson-module-kotlin`, Retrofit Jackson 변환기를 사용한다. | API별 `DatagoResponseParser`에서는 `JsonNode`로 구조, 성공 코드, 숫자·문자열 변환, 누락 필드를 명시적으로 검증한다. [Jackson 2.23 릴리스](https://github.com/FasterXML/jackson/wiki/Jackson-Release-2.23) · [Kotlin 모듈](https://github.com/FasterXML/jackson-module-kotlin) |
+| JSON 파싱 | Jackson 2.23.0 BOM과 `jackson-databind`를 사용한다. | API별 `DatagoResponseParser`에서는 `JsonNode`로 구조, 성공 코드, 숫자·문자열 변환, 누락 필드를 명시적으로 검증한다. [Jackson 2.23 릴리스](https://github.com/FasterXML/jackson/wiki/Jackson-Release-2.23) |
 | 설정·인증키 | Java `System.getenv`와 타입이 있는 앱 설정. 사용자 설정 파일이 필요한 경우 Java `Properties`를 사용한다. | IDE 또는 실행 스크립트에서 개발용 환경변수(`ODCLOUD_API_KEY`, `KAKAO_JS_KEY`)를 주입한다. `.env.template`에 두 키를 모두 적고, Fat JAR로 실행할 때 필요한 키 설정 절차를 README에 기록한다. |
 | 비밀번호 해시 | JDK `PBKDF2WithHmacSHA256` (외부 의존성 없음) | 반복 횟수 상향이나 메모리 하드 함수가 필요해지면 Bouncy Castle의 Argon2를 비교한다. |
 | 로깅 | `org.slf4j:slf4j-api:2.0.19` + `ch.qos.logback:logback-classic:1.6.8` 후보. SLF4J 안정 계열과 런타임 제공자 하나를 유지한다. | 기존 로깅 의존성의 전이 버전을 확인하고 Fat JAR에서 로깅을 검증한다. HTTP 로그에는 인증키가 포함된 요청 URL을 출력하지 않는다. [Logback 호환성](https://logback.qos.ch/download.html) |
@@ -418,7 +418,7 @@ Lucide 아이콘은 필요한 SVG만 릴리스에서 골라 `src/main/resources/
 
 | 영역 | 우선 후보 | 검증 범위 |
 | --- | --- | --- |
-| 단위·통합 테스트 | `org.junit:junit-bom:6.1.3`과 Jupiter. 가짜 저장소 및 임시 H2 파일 DB를 사용한다. | Java 17과 Kotlin 2.4로 실행한다. [JUnit 6.1.3](https://docs.junit.org/6.1.3/release-notes.html) |
+| 단위·통합 테스트 | `org.junit:junit-bom:6.1.3`과 Jupiter. 가짜 저장소 및 임시 H2 파일 DB를 사용한다. | Java 17로 실행한다. [JUnit 6.1.3](https://docs.junit.org/6.1.3/release-notes.html) |
 | HTTP 테스트 | `com.squareup.okhttp3:mockwebserver3`, 선택한 OkHttp 5 BOM과 같은 버전 | 부산 API 두 응답 구조, 느린 응답, 취소, HTTP 429, 응답 본문의 오류 코드, 이미지 조건부 요청을 로컬에서 검증한다. |
 | Fat JAR | Gradle `application` + Shadow 9.6.1 | Java 17과 Gradle 9.9.2에서 패키징한다. [Shadow 호환 표](https://gradleup.com/shadow/) · [플러그인 9.6.1](https://plugins.gradle.org/plugin/com.gradleup.shadow/9.6.1) |
 | 진단 | JDK의 JFR, Gradle `dependencies`와 `dependencyInsight` | EDT 지연, 메모리 및 캐시를 측정하고, Kotlin 표준 라이브러리·SLF4J·JSON 라이브러리의 중복 버전을 확인한다. |
@@ -426,7 +426,7 @@ Lucide 아이콘은 필요한 SVG만 릴리스에서 골라 `src/main/resources/
 첫 검증 빌드에서 다음 조합을 함께 확인한다.
 
 1. **DB** — 새 H2 파일에서 Flyway가 V1·V2를 적용하고 Hibernate `validate`와 조회가 통과한다. 재실행 시 추가 적용 없이 통과하고 초기 데이터가 중복되거나 이미 수정한 값이 덮어써지지 않는지 확인한다. 실행 JAR 안의 `db/migration/*.sql`, JDBC 드라이버, Flyway·Hibernate 서비스 디스크립터도 확인한다.
-2. **HTTP** — Retrofit과 OkHttp가 Java 17 및 Kotlin 2.4에서 함께 빌드되는지 확인한다. 두 실측 JSON과 오류 응답을 파싱하고, 캐시와 요청 취소를 테스트한다.
+2. **HTTP** — Retrofit과 OkHttp가 Java 17에서 함께 빌드되는지 확인한다. 실측 JSON과 오류 응답을 파싱하고, 캐시와 요청 취소를 테스트한다.
 3. **Swing** — JSVG가 패키징된 Lucide SVG를 100%·150% 배율에서 표시한다. 상태 구독·해제, 이미지 로딩, 창 전환이 EDT 규칙을 지키는지 확인한다.
 4. **배포** — 확정 버전을 Gradle 버전 카탈로그와 의존성 잠금 파일에 기록한다. 빈 폴더에서 Fat JAR를 실행하고 H2, API, 로그, 아이콘이 함께 동작하는 조합을 배포 기준으로 삼는다. [Gradle 의존성 잠금](https://docs.gradle.org/current/userguide/dependency_locking.html)
 
@@ -487,7 +487,14 @@ JUnit으로 서비스 단위 테스트와 H2 통합 테스트를 실행한다. R
 | 5–6 | Windows 상세에서 뒤로 가기 확인. 탐색 복원, 요청 순서 역전, 리스너 해제는 자동 테스트 확인 | |
 | 7–9 | 이미지 요청 병합·캐시 상한·오프라인 재사용, 세 출처 파서, 재수집·실패·취소·누락 복귀와 V6 이력 건수를 자동 테스트로 확인. Windows에서 인증키 미설정 안내 확인 | |
 | 10–11 | 최초 관리자 자동 로그인, 두 번째 실행 차단, 첫 창 유지, 정상 종료 후 같은 DB 다시 열기 확인. 탈퇴 리뷰·숨긴 매장·취소 시 H2 연결은 자동 테스트 확인 | |
-| 12 | Windows에서 탐색·상세·지도 폴백·동기화 안내 확인. 계정·메뉴·리뷰·관리 작업의 저장 및 권한 분기는 통합 테스트 확인 | 각 기능의 실제 창 성공·실패 흐름 전체 |
+| 12 | Windows에서 탐색·상세·메뉴·리뷰 표시, 지도 폴백, 동기화 안내와 임시 DB의 회원 역할 변경 저장 확인. 계정·메뉴·리뷰·관리 작업의 저장 및 권한 분기는 통합 테스트 확인 | 각 기능의 실제 창 성공·실패 흐름 전체 |
 | 13 | 키 미설정, 루프백 연결 실패 및 포트 충돌 폴백 확인 | 실제 카카오 지도와 마커는 키 없는 검증 범위에서 제외 |
 | 14 | 탐색·빈 결과·상세·동기화 Figma 대조. Java 17의 100%·150% Java2D 배율과 1024×700 최소 규격 검증 | 빈 결과는 현재 두 열을 유지하며, 동기화는 시안의 KPI·이력·출처 배치와 달리 세로 카드로 구성된다. 전체 화면 키보드 순회 검증도 남아 있다. |
 | 15 | Windows 설치 글꼴 목록에 Pretendard가 없는 상태에서 JAR에서 Pretendard 로딩과 한글 글리프를 확인하고 메인 창·중복 실행 대화상자를 표시 | |
+
+#### 레거시 제거 후 재검증
+
+- Windows Java 17에서 `clean test build exploreGallery detailGallery syncGallery`를 실행했다. 테스트 173개가 모두 통과했고, 탐색·상세·동기화 화면을 다시 렌더링했다.
+- Fat JAR에서 레거시 클래스와 전용 리소스가 제거됐음을 확인했다. 배포 JAR의 진입점은 `org.example.rsis.RsisApplication`이며 마이그레이션 6개, Pretendard 4개 웨이트, Windows JavaFX 네이티브 라이브러리와 지도 HTML을 확인했다.
+- 150% 배율에서 임시 H2 DB 초기화, 중복 실행 차단, 메뉴·리뷰 표시, 키 없는 카카오 지도 폴백, 회원 역할 변경 저장과 사이드바 Tab 포커스 이동을 확인했다.
+- 정상 종료 후 같은 DB를 100% 배율로 다시 열었다. Flyway 추가 적용 없이 탐색 화면이 표시됐고, 테스트 회원의 `STORE_ADMIN` 역할이 DB에 남아 있음을 확인했다.
