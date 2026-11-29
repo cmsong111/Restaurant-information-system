@@ -1,6 +1,7 @@
 package org.example.rsis.dev;
 
 import org.example.rsis.RsisApplication;
+import org.example.rsis.bootstrap.AppPaths;
 import org.example.rsis.ui.components.base.TabBar;
 import org.example.rsis.ui.navigation.MainFrame;
 import org.example.rsis.ui.navigation.ScreenRoute;
@@ -21,12 +22,14 @@ import java.awt.image.BufferedImage;
 import java.awt.image.MultiResolutionImage;
 import java.awt.image.RenderedImage;
 import java.io.File;
+import java.nio.file.Files;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
- * 개발용: 실제 앱(로컬 H2·이미지 캐시·카카오 지도 포함)을 띄워 README용 화면을 실제 화면에서 캡처한다.
- * 오프스크린 갤러리와 달리 JavaFX 지도와 원격 사진이 그대로 찍힌다. 창이 다른 창에 가려지지 않게 한다.
+ * 개발용: 시드 데이터로 시작한 실제 앱에서 README 화면을 캡처한다.
+ * 카카오 지도는 키 미설정 상태로 표시한다. 창이 다른 창에 가려지지 않게 한다.
  *
  * <pre>.\gradlew.bat readmeScreenshots   # img/v2/*.png (Light, Dark 두 번 실행)</pre>
  *
@@ -45,8 +48,11 @@ public final class ReadmeScreenshots {
         String theme = args.length > 1 ? args[1] : "LIGHT";
         long storeId = args.length > 2 ? Long.parseLong(args[2]) : 132L;
         outDir.mkdirs();
+        var screenshotHome = Files.createTempDirectory("rsis-readme-");
+        System.setProperty(AppPaths.APP_HOME_PROPERTY, screenshotHome.resolve("app").toString());
+        System.setProperty(AppPaths.DB_PATH_PROPERTY, screenshotHome.resolve("db").toString());
         System.setProperty(RsisApplication.THEME_PROPERTY, theme);
-        String suffix = theme.toLowerCase();
+        String suffix = theme.toLowerCase(Locale.ROOT);
 
         RsisApplication.main(new String[0]);
         MainFrame frame = awaitFrame();
@@ -55,6 +61,7 @@ public final class ReadmeScreenshots {
             frame.setAlwaysOnTop(true);
             frame.setSize(WIDTH, HEIGHT);
             frame.setLocationRelativeTo(null);
+            frame.setTopBannerVisible(false);
             frame.toFront();
         });
         Thread.sleep(6000); // 첫 검색·사진·지도 초기화
@@ -75,8 +82,11 @@ public final class ReadmeScreenshots {
         Thread.sleep(5000);
         capture(robot, frame, outDir, "recommend-" + suffix);
 
-        onEdt(() -> frame.router().navigateRoot(new ScreenRoute.Settings()));
-        Thread.sleep(800);
+        captureRoute(robot, frame, outDir, new ScreenRoute.DataSync(false), "sync-" + suffix);
+        captureRoute(robot, frame, outDir, new ScreenRoute.AdminStores(storeId), "admin-stores-" + suffix);
+        captureRoute(robot, frame, outDir, new ScreenRoute.AdminStoreDetail(storeId), "admin-store-detail-" + suffix);
+        captureRoute(robot, frame, outDir, new ScreenRoute.AdminUsers(), "admin-members-" + suffix);
+        captureRoute(robot, frame, outDir, new ScreenRoute.Settings(), "settings-" + suffix);
         onEdt(() -> frame.router().navigate(new ScreenRoute.Licenses()));
         Thread.sleep(1500);
         capture(robot, frame, outDir, "licenses-" + suffix);
@@ -89,6 +99,13 @@ public final class ReadmeScreenshots {
         Thread.sleep(4000);
         capture(robot, frame, outDir, "explore-compact-1024-" + suffix);
         System.exit(0);
+    }
+
+    private static void captureRoute(Robot robot, MainFrame frame, File outDir, ScreenRoute route,
+                                     String name) throws Exception {
+        onEdt(() -> frame.router().navigateRoot(route));
+        Thread.sleep(1500);
+        capture(robot, frame, outDir, name);
     }
 
     private static MainFrame awaitFrame() throws InterruptedException {

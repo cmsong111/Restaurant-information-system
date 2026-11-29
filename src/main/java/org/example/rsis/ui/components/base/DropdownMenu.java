@@ -15,6 +15,7 @@ import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
+import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
@@ -99,7 +100,7 @@ public final class DropdownMenu extends JPopupMenu {
         return new Dimension(Math.max(d.width, minimumWidth), d.height);
     }
 
-    private static boolean supportsTranslucency() {
+    static boolean supportsTranslucency() {
         try {
             GraphicsDevice device = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().getDefaultScreenDevice();
             return device.isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.PERPIXEL_TRANSLUCENT);
@@ -110,15 +111,18 @@ public final class DropdownMenu extends JPopupMenu {
 
     /** 팝업을 담은 경량 패널 또는 창을 투명하게 해 모서리 바깥과 그림자 여백에 뒤 화면이 보이게 한다. */
     private void makeContainerTransparent() {
-        if (!translucent) {
-            return;
+        if (translucent) {
+            makeContainerTransparent(this);
         }
-        Window window = SwingUtilities.getWindowAncestor(this);
-        Window owner = getInvoker() == null ? null : SwingUtilities.getWindowAncestor(getInvoker());
+    }
+
+    static void makeContainerTransparent(JPopupMenu popup) {
+        Window window = SwingUtilities.getWindowAncestor(popup);
+        Window owner = popup.getInvoker() == null ? null : SwingUtilities.getWindowAncestor(popup.getInvoker());
         if (window != null && window != owner) { // 프레임 밖으로 나가 별도 창(중량 팝업)이 된 경우
             window.setBackground(new Color(0, 0, 0, 0));
         }
-        for (Container c = getParent(); c != null && c != window; c = c.getParent()) {
+        for (Container c = popup.getParent(); c != null && c != window; c = c.getParent()) {
             if (c instanceof JComponent jc) {
                 jc.setOpaque(false);
             }
@@ -130,13 +134,18 @@ public final class DropdownMenu extends JPopupMenu {
 
     @Override
     protected void paintComponent(Graphics g) {
+        paintSurface(g, theme, translucent, side, top, bottom, getWidth(), getHeight());
+    }
+
+    static void paintSurface(Graphics g, AppTheme theme, boolean translucent,
+                             int side, int top, int bottom, int width, int height) {
         Graphics2D g2 = Painting.smooth(g);
         try {
             var p = theme.palette();
             float x = side;
             float y = top;
-            float w = getWidth() - 2f * side;
-            float h = getHeight() - top - bottom;
+            float w = width - 2f * side;
+            float h = height - top - bottom;
             float arc = AppMetrics.RADIUS_MD * 2f;
             if (translucent) {
                 var shadow = theme.elevation().dropdown();
@@ -158,6 +167,29 @@ public final class DropdownMenu extends JPopupMenu {
     @Override
     protected void paintBorder(Graphics g) {
         // 테두리는 paintComponent에서 둥글게 그린다.
+    }
+
+    static void paintOption(Graphics g, AppTheme theme, String label, Font font,
+                            int width, int height, boolean chosen, boolean hot, boolean enabled) {
+        Graphics2D g2 = Painting.smooth(g);
+        try {
+            var p = theme.palette();
+            int gap = AppMetrics.DROPDOWN_OPTION_GAP / 2;
+            float h = height - 2f * gap;
+            Color fill = chosen ? p.surface().selected() : hot ? p.surface().subtle() : null;
+            if (fill != null) {
+                Painting.control(g2, 0, gap, width, h, AppMetrics.RADIUS_SM, fill,
+                        chosen && hot ? p.border().selected() : null, 1f, null);
+            }
+            g2.setFont(font);
+            g2.setColor(!enabled ? p.text().muted() : chosen ? p.text().accent() : p.text().primary());
+            FontMetrics fm = g2.getFontMetrics();
+            int padding = AppMetrics.DROPDOWN_OPTION_PADDING_X;
+            String text = Painting.ellipsize(label, fm, width - 2 * padding);
+            g2.drawString(text, padding, gap + (h - fm.getHeight()) / 2f + fm.getAscent());
+        } finally {
+            g2.dispose();
+        }
     }
 
     /** 옵션 한 줄: 높이 32(+위아래 간격 1씩), 좌우 여백 10, 반경 6. */
@@ -193,25 +225,8 @@ public final class DropdownMenu extends JPopupMenu {
 
         @Override
         protected void paintComponent(Graphics g) {
-            Graphics2D g2 = Painting.smooth(g);
-            try {
-                var p = theme.palette();
-                int gap = AppMetrics.DROPDOWN_OPTION_GAP / 2;
-                float h = getHeight() - 2f * gap;
-                boolean hot = isArmed() || getModel().isRollover();
-                Color fill = chosen ? p.surface().selected() : hot ? p.surface().subtle() : null;
-                if (fill != null) {
-                    Painting.control(g2, 0, gap, getWidth(), h, AppMetrics.RADIUS_SM, fill,
-                            chosen && hot ? p.border().selected() : null, 1f, null);
-                }
-                g2.setFont(getFont());
-                g2.setColor(!isEnabled() ? p.text().muted() : chosen ? p.text().accent() : p.text().primary());
-                FontMetrics fm = g2.getFontMetrics();
-                String text = Painting.ellipsize(getText(), fm, getWidth() - 2 * AppMetrics.DROPDOWN_OPTION_PADDING_X);
-                g2.drawString(text, AppMetrics.DROPDOWN_OPTION_PADDING_X, gap + (h - fm.getHeight()) / 2f + fm.getAscent());
-            } finally {
-                g2.dispose();
-            }
+            paintOption(g, theme, getText(), getFont(), getWidth(), getHeight(),
+                    chosen, isArmed() || getModel().isRollover(), isEnabled());
         }
     }
 }

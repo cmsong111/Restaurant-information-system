@@ -1,6 +1,7 @@
 package org.example.rsis.ui.screens.about;
 
 import org.example.rsis.ui.components.base.RsisButton;
+import org.example.rsis.ui.components.base.RsisComboBox;
 import org.example.rsis.ui.navigation.ScreenLifecycle;
 import org.example.rsis.ui.navigation.ScreenRoute;
 import org.example.rsis.ui.theme.AppMetrics;
@@ -8,7 +9,6 @@ import org.example.rsis.ui.theme.AppTheme;
 import org.example.rsis.ui.theme.ThemeAware;
 
 import javax.swing.BorderFactory;
-import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -23,7 +23,7 @@ public final class LicensesScreen implements ScreenLifecycle, ThemeAware {
     private final JLabel title = new JLabel("앱 정보 · 오픈소스 라이선스");
     private final JLabel component = new JLabel("구성 요소");
     private final JTextArea text = new JTextArea();
-    private final JComboBox<String> notices;
+    private final RsisComboBox<String> notices;
     private final RsisButton back;
 
     public LicensesScreen(AppTheme theme, String version, Map<String, String> packagedNotices, Runnable onBack) {
@@ -35,7 +35,7 @@ public final class LicensesScreen implements ScreenLifecycle, ThemeAware {
         header.add(back, BorderLayout.WEST);
         header.add(title, BorderLayout.CENTER);
 
-        notices = new JComboBox<>(packagedNotices.keySet().toArray(String[]::new));
+        notices = new RsisComboBox<>(packagedNotices.keySet().toArray(String[]::new), theme);
         component.setLabelFor(notices);
         notices.getAccessibleContext().setAccessibleName("라이선스 구성 요소");
         JPanel selector = new JPanel(new BorderLayout(AppMetrics.SPACE_MD, 0));
@@ -84,9 +84,7 @@ public final class LicensesScreen implements ScreenLifecycle, ThemeAware {
         title.setForeground(palette.text().primary());
         component.setFont(theme.type().label().font());
         component.setForeground(palette.text().secondary());
-        notices.setFont(theme.type().body().font());
-        notices.setBackground(palette.surface().panel());
-        notices.setForeground(palette.text().primary());
+        notices.applyTheme(theme);
         text.setFont(theme.type().body().font());
         text.setBackground(palette.surface().panel());
         text.setForeground(palette.text().primary());

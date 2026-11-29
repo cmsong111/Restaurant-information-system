@@ -9,13 +9,13 @@ import org.example.rsis.domain.store.ManualStore;
 import org.example.rsis.ui.components.base.FieldBox;
 import org.example.rsis.ui.components.base.RsisButton;
 import org.example.rsis.ui.components.base.RsisCheckBox;
+import org.example.rsis.ui.components.base.RsisComboBox;
 import org.example.rsis.ui.components.base.WrappedLabel;
 import org.example.rsis.ui.theme.AppMetrics;
 import org.example.rsis.ui.theme.AppTheme;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
-import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
@@ -39,6 +39,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 final class AdminEditorDialog extends JDialog {
     private final JPanel fields = new JPanel();
@@ -140,16 +141,12 @@ final class AdminEditorDialog extends JDialog {
                 image.getText(), signature.isSelected()), submit);
     }
 
-    private <T> JComboBox<String> choices(String placeholder, T[] options, Function<T, String> label) {
-        var combo = new JComboBox<String>();
-        combo.setFont(theme.type().body().font());
-        combo.addItem(placeholder);
-        Arrays.stream(options).map(label).forEach(combo::addItem);
-        combo.setPreferredSize(new Dimension(combo.getPreferredSize().width, AppMetrics.CONTROL));
-        return combo;
+    private <T> RsisComboBox<String> choices(String placeholder, T[] options, Function<T, String> label) {
+        var labels = Stream.concat(Stream.of(placeholder), Arrays.stream(options).map(label)).toArray(String[]::new);
+        return new RsisComboBox<>(labels, theme);
     }
 
-    private static <T> T selected(JComboBox<String> combo, T[] options) {
+    private static <T> T selected(RsisComboBox<String> combo, T[] options) {
         int index = combo.getSelectedIndex() - 1;
         return index < 0 ? null : options[index];
     }

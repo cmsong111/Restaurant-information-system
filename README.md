@@ -59,7 +59,7 @@
 
 ## 📸 스크린샷
 
-> 아래 화면은 모두 실제 앱을 실행해 캡처했습니다(`.\gradlew.bat readmeScreenshots`). GitHub 테마(Light / Dark)에 따라 이미지가 자동으로 전환됩니다.
+> 아래 화면은 임시 DB에서 실제 앱을 실행해 캡처했습니다(`.\gradlew.bat readmeScreenshots`). GitHub 테마에 따라 Light·Dark 화면이 전환됩니다.
 
 ### 음식점 상세
 
@@ -72,6 +72,18 @@
 | 오늘의 추천 | 앱 정보 · 오픈소스 라이선스 |
 | :---: | :---: |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="./img/v2/recommend-dark.png"><source media="(prefers-color-scheme: light)" srcset="./img/v2/recommend-light.png"><img alt="오늘의 추천" src="./img/v2/recommend-light.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./img/v2/licenses-dark.png"><source media="(prefers-color-scheme: light)" srcset="./img/v2/licenses-light.png"><img alt="오픈소스 라이선스" src="./img/v2/licenses-light.png"></picture> |
+
+### 데이터 동기화 · 시스템 설정
+
+| 데이터 동기화 | 시스템 설정 |
+| :---: | :---: |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="./img/v2/sync-dark.png"><img alt="데이터 동기화와 출처 병합 검토" src="./img/v2/sync-light.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./img/v2/settings-dark.png"><img alt="테마와 시스템 설정" src="./img/v2/settings-light.png"></picture> |
+
+### 매장 · 회원 관리
+
+| 매장 관리 | 관리자 매장 상세 | 회원·권한·매장 소유권 |
+| :---: | :---: | :---: |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="./img/v2/admin-stores-dark.png"><img alt="관리 매장 목록과 정보 수정" src="./img/v2/admin-stores-light.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./img/v2/admin-store-detail-dark.png"><img alt="관리자 매장 상세의 메뉴·리뷰 관리" src="./img/v2/admin-store-detail-light.png"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="./img/v2/admin-members-dark.png"><img alt="회원 역할과 담당 매장 배정" src="./img/v2/admin-members-light.png"></picture> |
 
 <details>
 <summary><b>최소 창 크기(1024×700)에서의 탐색 화면</b></summary>
@@ -137,7 +149,7 @@ java -jar ".\build\libs\restaurant-information-system-2.0.0-SNAPSHOT-all.jar"
 java -jar build/libs/restaurant-information-system-2.0.0-SNAPSHOT-all.jar
 ```
 
-CI는 push마다 `ubuntu-latest`·`windows-latest`에서 빌드하고 Windows Fat JAR를 산출물로 올립니다.
+CI는 `ubuntu-latest`·`windows-latest`에서 각각 빌드하고 두 OS용 Fat JAR를 산출물로 올립니다. `v2.0.0`처럼 `vMAJOR.MINOR.PATCH` 형식의 태그를 푸시하면 해당 태그 기준으로 빌드합니다. 두 작업이 모두 통과하면 태그 버전이 들어간 JAR 두 개를 GitHub Release에 올립니다.
 
 ### 실행 시 만들어지는 파일
 
@@ -436,7 +448,7 @@ src/main/resources/
 
 - 의존성을 바꾸면 `.\gradlew.bat :dependencies --write-locks`로 잠금 파일을 갱신해 함께 커밋합니다.
 - 스키마 변경은 커밋된 마이그레이션을 고치지 않고 `V{번호}__{설명}.sql`을 새로 추가합니다.
-- `readmeScreenshots`는 데스크톱 화면이 필요하며 실제 사용자 홈의 H2 DB를 사용합니다. 캡처 중에는 창을 가리지 마세요. 루트 `.env`가 있으면 환경 변수로 넘깁니다.
+- `readmeScreenshots`는 데스크톱에서 임시 H2 DB를 사용하며 카카오 지도는 키 미설정 상태로 표시합니다. 캡처 중에는 앱 창을 가리지 마세요.
 - 에이전트·기여 규칙은 [AGENTS.md](./AGENTS.md)를 따릅니다.
 
 ---

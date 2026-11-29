@@ -3,6 +3,7 @@ name: Gradle CI
 on:
   push:
     branches: ['**']
+    tags: ['v*']
   pull_request:
 
 permissions:
@@ -14,7 +15,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        include:
+          - os: ubuntu-latest
+            platform: linux-x64
+            webkit: libjfxwebkit.so
+          - os: windows-latest
+            platform: windows-x64
+            webkit: jfxwebkit.dll
     runs-on: ${{ matrix.os }}
 
     steps:
@@ -31,6 +38,16 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v6
 
+      - name: Set release version from tag
+        if: github.ref_type == 'tag'
+        shell: bash
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "::error::Release tags must have the form vMAJOR.MINOR.PATCH"
+            exit 1
+          fi
+          printf 'RSIS_RELEASE_VERSION=%s\n' "${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+
       - name: Build and test on Linux
         if: runner.os == 'Linux'
         run: bash ./gradlew build
@@ -39,16 +56,65 @@ jobs:
         if: runner.os == 'Windows'
         run: .\gradlew.bat build
 
-      - name: Upload Windows Fat JAR
-        if: runner.os == 'Windows'
+      - name: Verify and name Fat JAR
+        shell: bash
+        env:
+          PLATFORM: ${{ matrix.platform }}
+          WEBKIT: ${{ matrix.webkit }}
+        run: |
+          shopt -s nullglob
+          jars=(build/libs/*-all.jar)
+          if [[ ${#jars[@]} -ne 1 ]]; then
+            echo "::error::Expected exactly one Fat JAR"
+            exit 1
+          fi
+          jar_path="${jars[0]}"
+          jar tf "$jar_path" > build/fat-jar-entries.txt
+          grep -Fxq "$WEBKIT" build/fat-jar-entries.txt
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            test "$jar_path" = "build/libs/restaurant-information-system-${RSIS_RELEASE_VERSION}-all.jar"
+          fi
+          jar_name="${jar_path##*/}"
+          mkdir -p build/release
+          cp "$jar_path" "build/release/${jar_name%-all.jar}-${PLATFORM}.jar"
+
+      - name: Upload Fat JAR
         uses: actions/upload-artifact@v7
         with:
-          name: restaurant-information-system-windows
-          path: build/libs/*-all.jar
+          name: restaurant-information-system-${{ matrix.platform }}
+          path: build/release/*.jar
           if-no-files-found: error
 
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download both Fat JARs
+        uses: actions/download-artifact@v8
+        with:
+          pattern: restaurant-information-system-*
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish tagged release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          windows_jar="release-assets/restaurant-information-system-${version}-windows-x64.jar"
+          linux_jar="release-assets/restaurant-information-system-${version}-linux-x64.jar"
+          test -s "$windows_jar"
+          test -s "$linux_jar"
+          gh release create "$GITHUB_REF_NAME" "$windows_jar" "$linux_jar" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --title "$GITHUB_REF_NAME" --generate-notes
+
   dependency-submission:
-    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
+    if: github.event_name == 'push' && github.ref_type == 'branch' && github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     permissions:
       contents: write

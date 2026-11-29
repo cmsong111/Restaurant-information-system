@@ -15,6 +15,7 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Set;
@@ -60,8 +61,24 @@ public final class DatabaseBootstrap {
 
     public EntityManagerFactory open() {
         prepareDirectory();
-        migrate();
-        return createEntityManagerFactory();
+        EntityManagerFactory factory = null;
+        // Flyway가 세션을 닫은 뒤에도 같은 H2 인스턴스에서 Hibernate가 컬럼 메타데이터를 검증하게 한다.
+        try (var startupConnection = DriverManager.getConnection(paths.jdbcUrl(), USER, PASSWORD)) {
+            migrate();
+            factory = createEntityManagerFactory();
+            return factory;
+        } catch (SQLException e) {
+            if (factory != null) {
+                try {
+                    factory.close();
+                } catch (RuntimeException closeFailure) {
+                    e.addSuppressed(closeFailure);
+                }
+            }
+            throw failure(isLockedOrReadOnly(e)
+                    ? DatabaseInitFailure.Kind.LOCKED_OR_READONLY
+                    : DatabaseInitFailure.Kind.UNKNOWN, e);
+        }
     }
 
     private void prepareDirectory() {

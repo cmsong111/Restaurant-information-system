@@ -9,6 +9,7 @@ import org.example.rsis.ui.components.base.Badge;
 import org.example.rsis.ui.components.base.DropdownMenu;
 import org.example.rsis.ui.components.base.FilterChip;
 import org.example.rsis.ui.components.base.RsisButton;
+import org.example.rsis.ui.components.base.RsisComboBox;
 import org.example.rsis.ui.components.widget.RestaurantList;
 import org.example.rsis.ui.theme.AppFonts;
 import org.example.rsis.ui.theme.AppIcons;
@@ -20,20 +21,24 @@ import org.example.rsis.ui.theme.AppTypography;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
+import javax.swing.JButton;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
 import java.awt.Color;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ComponentsTest {
@@ -94,6 +99,38 @@ class ComponentsTest {
             assertEquals(List.of(Optional.of(BusanDistrict.HAEUNDAE), Optional.empty()), events);
             assertEquals("전체 지역", chip.getText());
             assertEquals("전체 지역 필터: 전체 지역", chip.getAccessibleContext().getAccessibleName());
+        });
+    }
+
+    @Test
+    void comboBoxKeepsItsPopupAndSelectionAcrossThemeChanges() throws Exception {
+        onEdt(() -> {
+            var combo = new RsisComboBox<>(new String[] {"구·군을 선택하세요", "중구"}, theme);
+            combo.setSelectedIndex(1);
+            var popupType = combo.getUI().getAccessibleChild(combo, 0).getClass();
+            var dark = AppTheme.of(ResolvedTheme.DARK, theme.type());
+            try {
+                AppThemeDefaults.install(dark);
+                SwingUtilities.updateComponentTreeUI(combo);
+                combo.applyTheme(dark);
+
+                assertEquals(popupType, combo.getUI().getAccessibleChild(combo, 0).getClass());
+                assertEquals("중구", combo.getSelectedItem());
+                assertFalse(Arrays.stream(combo.getComponents()).filter(JButton.class::isInstance)
+                        .anyMatch(Component::isFocusable));
+                combo.setSize(combo.getPreferredSize());
+                var image = new BufferedImage(combo.getWidth(), combo.getHeight(), BufferedImage.TYPE_INT_ARGB);
+                Graphics2D graphics = image.createGraphics();
+                try {
+                    combo.paint(graphics);
+                } finally {
+                    graphics.dispose();
+                }
+                assertEquals(dark.palette().surface().panel().getRGB(),
+                        image.getRGB(combo.getWidth() / 2, AppMetrics.SPACE_SM));
+            } finally {
+                AppThemeDefaults.install(theme);
+            }
         });
     }
 

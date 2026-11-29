@@ -4,7 +4,7 @@ plugins {
 }
 
 group = 'org.example'
-version = '2.0.0-SNAPSHOT'
+version = providers.environmentVariable('RSIS_RELEASE_VERSION').getOrElse('2.0.0-SNAPSHOT')
 
 repositories {
     mavenCentral()
@@ -120,8 +120,7 @@ tasks.register('syncGallery', JavaExec) {
     systemProperty 'java.awt.headless', 'true'
 }
 
-// 개발용: 실제 앱을 띄워 README 화면을 캡처한다(로컬 H2·지도·사진 포함, 데스크톱 필요). img/v2/
-// 루트 .env가 있으면 환경변수로 넘긴다(값은 출력하지 않음). 화면을 가리지 않도록 실행 중에는 다른 창을 올리지 않는다.
+// 개발용: 임시 H2 DB로 실제 앱을 띄워 README 화면을 캡처한다(데스크톱 필요). img/v2/
 ['Light', 'Dark'].each { variant ->
     tasks.register("readmeScreenshots${variant}", JavaExec) {
         group = 'rsis dev'
@@ -129,17 +128,13 @@ tasks.register('syncGallery', JavaExec) {
         classpath = sourceSets.test.runtimeClasspath
         mainClass = 'org.example.rsis.dev.ReadmeScreenshots'
         args file('img/v2').absolutePath, variant.toUpperCase(Locale.ROOT)
+        systemProperty 'java.io.tmpdir', temporaryDir.absolutePath
         systemProperty 'file.encoding', 'UTF-8'
-        def dotenv = file('.env')
-        if (dotenv.exists()) {
-            dotenv.readLines('UTF-8').each { line ->
-                def trimmed = line.trim()
-                int eq = trimmed.indexOf('=')
-                if (!trimmed.startsWith('#') && eq > 0) {
-                    environment(trimmed.substring(0, eq).trim(), trimmed.substring(eq + 1).trim())
-                }
-            }
-        }
+        environment 'KAKAO_JS_KEY', ''
+        environment 'ODCLOUD_API_KEY', ''
+        environment 'RSIS_DATAGO_BUSAN_FOOD_KEY', ''
+        environment 'RSIS_DATAGO_BUSAN_EXEMPLARY_KEY', ''
+        environment 'RSIS_DATAGO_BUSAN_KIDS_CARD_KEY', ''
     }
 }
 tasks.register('readmeScreenshots') {
